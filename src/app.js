@@ -85,7 +85,7 @@ function nodeTemplate(term, side, index) {
   const status = match.result && linked ? (correct ? ' correct' : ' incorrect') : '';
   const text = side === 'left' ? term.expert : term.everyday;
   const badge = String(index + 1).padStart(2, '0');
-  return `<div class="node-wrap"><button class="node ${side}${selected?' selected':''}${linked?' connected':''}${status}" data-side="${side}" data-id="${term.id}" aria-pressed="${selected}" aria-label="${side==='left'?'전문용어':'일상어'} ${badge}, ${escapeHTML(text)}${linked?', 연결됨':''}" ${match.result?'disabled':''}><span class="node-index">${badge}</span><span class="node-label">${escapeHTML(text)}</span><span class="node-pin" aria-hidden="true"></span>${match.result?`<span class="answer-mark">${icon(correct?'check':'close',16)}</span>`:''}</button>${linked&&!match.result&&side==='left'?`<button class="unlink" data-action="disconnect" data-id="${term.id}" aria-label="전문용어 ${badge} 연결 해제">${icon('close',13)}</button>`:''}</div>`;
+  return `<div class="node-wrap"><button class="node ${side}${selected?' selected':''}${linked?' connected':''}${status}" data-side="${side}" data-id="${term.id}" aria-pressed="${selected}" aria-label="${side==='left'?'전문용어':'일상어'} ${badge}, ${escapeHTML(text)}${linked?', 연결됨':''}" ${match.result?'disabled':''}><span class="node-label">${escapeHTML(text)}</span><span class="node-pin" aria-hidden="true"></span>${match.result?`<span class="answer-mark">${icon(correct?'check':'close',16)}</span>`:''}</button>${linked&&!match.result&&side==='left'?`<button class="unlink" data-action="disconnect" data-id="${term.id}" aria-label="전문용어 ${badge} 연결 해제">${icon('close',13)}</button>`:''}</div>`;
 }
 function matchTemplate() {
   const linked = Object.keys(match.connections).length;

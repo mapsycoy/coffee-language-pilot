@@ -86,7 +86,6 @@ button { border: 0; background: transparent; }
 .node:hover:not(:disabled) { border-color: #b0a396; }
 .node.connected { border-color: #b7aa9c; }
 .node.selected { border-color: var(--accent); background: #f3eee7; box-shadow: 0 0 0 1px var(--accent); }
-.node-index { flex: none; font-size: 11px; color: #8a8279; font-variant-numeric: tabular-nums; }
 .node-label { font-size: 16px; line-height: 1.5; overflow-wrap: anywhere; }
 .node-pin { position: absolute; top: 50%; width: 9px; height: 9px; border: 1px solid #b7aa9c; border-radius: 50%; background: #fff; transform: translateY(-50%); }
 .left .node-pin { right: -5px; }
@@ -175,7 +174,6 @@ dialog::backdrop { background: #25242155; }
   .work-heading { margin-bottom: 28px; }
   .node-column, .board-column-labels span { width: 37%; }
   .node { padding: 15px 12px; gap: 7px; }
-  .node-index { font-size: 10px; }
   .node-label { font-size: 14px; }
   .node-column { gap: 14px; }
   .node.correct, .node.incorrect { padding-right: 8px; }
