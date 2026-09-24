@@ -70,7 +70,7 @@ export function resultsToCSV(records) {
     record.id, record.participant, record.mode === 'matching' ? '연결하기' : '단어장', record.datasetVersion, record.isDemo ? '예' : '아니요',
     record.startedAt, record.endedAt, record.durationMs, record.correct ?? '', record.total,
     record.accuracy ?? '', record.connectionCount ?? '', record.revisionCount ?? '',
-    record.flashcardsSeenBefore.join('|'), record.leftOrder?.join('|') ?? '', record.rightOrder?.join('|') ?? '',
+    record.flashcardsSeenBefore?.join('|') ?? '', record.leftOrder?.join('|') ?? '', record.rightOrder?.join('|') ?? '',
     item.termId, item.expert, item.chosenId ?? '', item.chosenEveryday ?? '', item.expectedEveryday,
     item.correct == null ? '' : item.correct ? '정답' : '오답', item.seen == null ? '' : item.seen ? '확인' : '미확인', record.completed ? '완료' : '미완료',
   ]));

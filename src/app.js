@@ -19,14 +19,13 @@ const STORAGE_KEY = 'coffee-in-words.pilot.v1';
 let records = [];
 try {
   const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
-  if (Array.isArray(saved)) records = saved.filter(record => record?.schema === 1 && Array.isArray(record.items) && Array.isArray(record.flashcardsSeenBefore));
+  if (Array.isArray(saved)) records = saved.filter(record => record?.schema === 1 && Array.isArray(record.items));
 } catch { /* A corrupt or unavailable browser store should not stop the pilot. */ }
 let dataset;
 let view = 'home';
 let participant = '';
 let recording = false;
 let count = 8;
-let exposure = new Set();
 let match;
 let cards;
 let drag = null;
@@ -44,7 +43,7 @@ function duration(ms) {
   return `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
 }
 function saveRecord(record) {
-  if (!record || record.recordingMode !== 'experiment' || !record.participant?.trim()) return false;
+  if (!record || record.mode !== 'matching' || record.recordingMode !== 'experiment' || !record.participant?.trim()) return false;
   if (records.some(saved => saved.id === record.id)) return true;
   records.push({ schema: 1, ...record });
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(records)); }
@@ -59,15 +58,18 @@ function header() {
   return '<header class="site-header"><button class="brand" data-action="home">커피 언어 실험</button><button class="text-button records-link" data-action="records">실험 기록</button></header>';
 }
 function footer() { return ''; }
-function demoNote() { return `<span class="demo-note">${recording ? `기록 모드 · ${escapeHTML(participant)}` : '연습 · 저장 안 함'}${dataset.isDemo ? ' · 예시' : ''}</span>`; }
+function demoNote() {
+  if (view === 'cards') return dataset.isDemo ? '<span class="demo-note">예시 문항</span>' : '';
+  return `<span class="demo-note">${recording ? `기록 모드 · ${escapeHTML(participant)}` : '연습 · 저장 안 함'}${dataset.isDemo ? ' · 예시' : ''}</span>`;
+}
 function homeTemplate() {
   return `<main id="main" class="home-page">
     <div class="home-heading"><h1>어떻게 살펴볼까요?</h1><p>두 가지 방식 중 하나를 선택해 주세요.</p></div>
     <section class="pilot-settings" aria-labelledby="settings-title"><h2 id="settings-title">실험 설정</h2><div class="settings-fields">
-      <label>진행 방식<select id="recording-mode" aria-describedby="recording-hint"><option value="practice" ${!recording?'selected':''}>연습</option><option value="experiment" ${recording?'selected':''}>기록 모드</option></select></label>
+      <label>연결하기 모드<select id="recording-mode" aria-describedby="recording-hint"><option value="practice" ${!recording?'selected':''}>연습</option><option value="experiment" ${recording?'selected':''}>기록 모드</option></select></label>
       <label>참여 번호<input id="participant" maxlength="40" value="${escapeHTML(participant)}" placeholder="예: 01" autocomplete="off" ${recording?'required':'disabled'} aria-describedby="recording-hint"></label>
       <label>문항 수<select id="term-count">${[8,10,12].filter(n=>n<=dataset.terms.length).concat(dataset.terms.length<8?[dataset.terms.length]:[]).map(n=>`<option value="${n}" ${n===count?'selected':''}>${n}쌍</option>`).join('')}</select></label>
-    </div><p id="recording-hint" class="settings-hint">${recording?'참여 번호를 입력해 주세요. 끝난 뒤 직접 저장할 수 있어요.':'연습에서는 기록을 저장하지 않아요.'}</p></section>
+    </div><p id="recording-hint" class="settings-hint">${recording?'연결하기는 참여 번호를 입력해야 기록할 수 있어요.':'연결하기는 기록을 남기지 않는 연습 모드예요.'}</p></section>
     <section class="mode-grid" aria-label="실험 선택">
       <button class="mode-card" data-action="start-match"><span class="mode-number" aria-hidden="true">01</span><h2>연결하기</h2><p>전문용어와 일상어를<br>선으로 연결해요.</p><span class="mode-arrow">${icon('arrow')}</span></button>
       <button class="mode-card" data-action="start-cards"><span class="mode-number" aria-hidden="true">02</span><h2>단어장</h2><p>카드를 뒤집어<br>일상어를 확인해요.</p><span class="mode-arrow">${icon('arrow')}</span></button>
@@ -106,12 +108,11 @@ function matchTemplate() {
 }
 function cardTemplate(term, index) {
   const flipped = cards.flipped.has(term.id);
-  const seen = cards.seen.has(term.id);
   const number = String(index + 1).padStart(2, '0');
   return `<button class="flash-card ${flipped?'is-flipped':''}" data-action="flip" data-id="${term.id}" aria-label="${index+1}번 카드, ${escapeHTML(flipped?term.everyday:term.expert)}, ${flipped?'전문용어':'일상어'} 보기" aria-pressed="${flipped}">
     <span class="flash-inner">
-      <span class="flash-face flash-front" aria-hidden="${flipped}"><span class="card-side">${number}</span><span class="card-status">${seen?'확인함':''}</span><span class="card-word">${escapeHTML(term.expert)}</span><span class="card-hint">${icon('flip',14)}뒤집기</span></span>
-      <span class="flash-face flash-back" aria-hidden="${!flipped}"><span class="card-side">${number}</span><span class="card-status">${seen?'확인함':''}</span><span class="card-word">${escapeHTML(term.everyday)}</span><span class="card-hint">${icon('flip',14)}뒤집기</span></span>
+      <span class="flash-face flash-front" aria-hidden="${flipped}"><span class="card-side">${number}</span><span class="card-word">${escapeHTML(term.expert)}</span><span class="card-hint">${icon('flip',14)}뒤집기</span></span>
+      <span class="flash-face flash-back" aria-hidden="${!flipped}"><span class="card-side">${number}</span><span class="card-word">${escapeHTML(term.everyday)}</span><span class="card-hint">${icon('flip',14)}뒤집기</span></span>
     </span>
   </button>`;
 }
@@ -120,7 +121,6 @@ function cardsTemplate() {
     <div class="work-topline"><button class="text-back" data-action="home">${icon('back',17)}처음으로</button>${demoNote()}</div>
     <div class="work-heading"><h1>단어장</h1><p>궁금한 카드를 눌러 일상어를 확인해 보세요.</p></div>
     <section class="flash-grid" aria-label="단어 카드 ${cards.order.length}장">${cards.order.map(cardTemplate).join('')}</section>
-    <div class="learning-footer"><span>${cards.seen.size} / ${cards.order.length}장 확인</span><button class="text-button" data-action="finish-cards" ${recording&&cards.seen.size===0?'disabled':''}>${recording?'기록하고 끝내기':'끝내기'}</button></div>
   </main>`;
 }
 function render(focus = false) {
@@ -132,7 +132,6 @@ function render(focus = false) {
 function readSettings(requireParticipant = false) {
   if (view !== 'home') return true;
   const next = $('#participant').value.trim();
-  if (next !== participant) exposure = new Set();
   participant = next;
   recording = $('#recording-mode').value === 'experiment';
   count = Number($('#term-count').value);
@@ -148,24 +147,13 @@ function startMatch() {
   if (!readSettings(true)) return;
   const terms = shuffle(dataset.terms).slice(0,count);
   match = { terms, right: shuffle(terms), connections: {}, selected: null, result: null, showSolutions: false,
-    started: performance.now(), startedAt: new Date().toISOString(), connectionCount: 0, revisionCount: 0, exposure: [...exposure], saved: false, record: null };
+    started: performance.now(), startedAt: new Date().toISOString(), connectionCount: 0, revisionCount: 0, saved: false, record: null };
   view = 'match'; render(true);
 }
 function startCards() {
-  if (!readSettings(true)) return;
-  cards = { order: shuffle(dataset.terms).slice(0,count), flipped: new Set(), seen: new Set(), saved: false,
-    started: performance.now(), startedAt: new Date().toISOString(), exposure: [...exposure] };
+  readSettings();
+  cards = { order: shuffle(dataset.terms).slice(0,count), flipped: new Set() };
   view = 'cards'; render(true);
-}
-function finishCards() {
-  if (view !== 'cards' || !cards) return false;
-  if (!recording || cards.saved) return true;
-  if (cards.seen.size === 0) return false;
-  cards.record ??= { ...sessionBase('flashcards', cards.startedAt, cards.started), total: cards.order.length,
-    completed: cards.seen.size === cards.order.length, flashcardsSeenBefore: cards.exposure,
-    items: cards.order.map(t => ({ termId: t.id, expert: t.expert, expectedEveryday: t.everyday, seen: cards.seen.has(t.id) })) };
-  cards.saved = saveRecord(cards.record);
-  return cards.saved;
 }
 function link(left, right) {
   if (match.result) return;
@@ -191,7 +179,7 @@ function submit() {
   const base = sessionBase('matching',match.startedAt,match.started); match.durationMs = base.durationMs;
   match.record = { ...base, total: match.result.total, correct: match.result.correct, accuracy: match.result.accuracy,
     completed: true, connectionCount: match.connectionCount, revisionCount: match.revisionCount,
-    flashcardsSeenBefore: match.exposure, leftOrder: match.terms.map(t=>t.id), rightOrder: match.right.map(t=>t.id), items: match.result.answers };
+    leftOrder: match.terms.map(t=>t.id), rightOrder: match.right.map(t=>t.id), items: match.result.answers };
   render(); $('.result-panel').tabIndex=-1; $('.result-panel').focus({ preventScroll: true });
   say(`${match.result.total}쌍 중 ${match.result.correct}쌍 정답, 정답률 ${match.result.accuracy}퍼센트입니다.`);
 }
@@ -217,7 +205,7 @@ function download(contents,type,name) {
 }
 function showRecords() {
   const dialog=$('#records-dialog');
-  dialog.innerHTML=`<div class="dialog-heading"><div><h2 id="records-title">실험 기록</h2></div><button class="icon-button" data-action="close-records" aria-label="기록 닫기">${icon('close')}</button></div><p class="dialog-description">저장한 결과를 모아볼 수 있어요. 이 브라우저에만 보관되며, 이전에 자동 저장된 기록도 유지됩니다.</p>${records.length?`<div class="record-list">${[...records].reverse().map(r=>`<article class="record-row"><div><strong>${r.mode==='matching'?'연결하기':'단어장'}</strong><span>${escapeHTML(r.participant||'참여 번호 없음')} · ${new Date(r.endedAt).toLocaleString('ko-KR')}</span></div><div><strong>${r.mode==='matching'?`${r.accuracy}%`:`${r.items.filter(i=>i.seen).length}/${r.total}장`}</strong><span>${duration(r.durationMs)}${r.isDemo?' · 예시':''}</span></div></article>`).join('')}</div>`:'<div class="empty-records">아직 저장된 기록이 없어요.<br>기록 모드에서 실험한 뒤 저장해 주세요.</div>'}<div class="dialog-actions"><button class="secondary-button" data-action="export-json" ${!records.length?'disabled':''}>원본 기록 내려받기</button><button class="primary-button" data-action="export-csv" ${!records.length?'disabled':''}>${icon('download',18)}표로 내려받기</button></div>`;
+  dialog.innerHTML=`<div class="dialog-heading"><div><h2 id="records-title">실험 기록</h2></div><button class="icon-button" data-action="close-records" aria-label="기록 닫기">${icon('close')}</button></div><p class="dialog-description">저장한 결과를 모아볼 수 있어요. 이 브라우저에만 보관되며, 이전에 자동 저장된 기록도 유지됩니다.</p>${records.length?`<div class="record-list">${[...records].reverse().map(r=>`<article class="record-row"><div><strong>${r.mode==='matching'?'연결하기':'이전 단어장 기록'}</strong><span>${escapeHTML(r.participant||'참여 번호 없음')} · ${new Date(r.endedAt).toLocaleString('ko-KR')}</span></div><div><strong>${r.mode==='matching'?`${r.accuracy}%`:`${r.items.filter(i=>i.seen).length}/${r.total}장`}</strong><span>${duration(r.durationMs)}${r.isDemo?' · 예시':''}</span></div></article>`).join('')}</div>`:'<div class="empty-records">아직 저장된 기록이 없어요.<br>기록 모드에서 실험한 뒤 저장해 주세요.</div>'}<div class="dialog-actions"><button class="secondary-button" data-action="export-json" ${!records.length?'disabled':''}>원본 기록 내려받기</button><button class="primary-button" data-action="export-csv" ${!records.length?'disabled':''}>${icon('download',18)}표로 내려받기</button></div>`;
   dialog.showModal();
 }
 
@@ -228,7 +216,7 @@ document.addEventListener('change',event=>{
   input.disabled = !recording;
   input.required = recording;
   input.setCustomValidity('');
-  $('#recording-hint').textContent = recording ? '참여 번호를 입력해 주세요. 끝난 뒤 직접 저장할 수 있어요.' : '연습에서는 기록을 저장하지 않아요.';
+  $('#recording-hint').textContent = recording ? '연결하기는 참여 번호를 입력해야 기록할 수 있어요.' : '연결하기는 기록을 남기지 않는 연습 모드예요.';
 });
 document.addEventListener('input',event=>{
   if (event.target.id === 'participant') event.target.setCustomValidity('');
@@ -249,7 +237,6 @@ document.addEventListener('click',event=>{
     case 'reset-connections':match.revisionCount+=Object.keys(match.connections).length;match.connections={};match.selected=null;render();say('연결을 초기화했습니다.');break;
     case 'toggle-solutions':match.showSolutions=!match.showSolutions;render();break;
     case 'flip':flipCard(button);break;
-    case 'finish-cards':if(finishCards()){view='home';render(true);}break;
     case 'export-csv':download(resultsToCSV(records),'text/csv;charset=utf-8',`coffee-pilot-${new Date().toISOString().slice(0,10)}.csv`);break;
     case 'export-json':download(JSON.stringify(records,null,2),'application/json',`coffee-pilot-${new Date().toISOString().slice(0,10)}.json`);break;
   }
@@ -259,16 +246,13 @@ function flipCard(card) {
   if (index < 0) return;
   const term = cards.order[index];
   const flipped = !cards.flipped.has(term.id);
-  if (flipped) { cards.flipped.add(term.id); cards.seen.add(term.id); exposure.add(term.id); }
+  if (flipped) cards.flipped.add(term.id);
   else cards.flipped.delete(term.id);
   card.classList.toggle('is-flipped', flipped);
   card.setAttribute('aria-pressed', String(flipped));
   card.setAttribute('aria-label', `${index+1}번 카드, ${flipped?term.everyday:term.expert}, ${flipped?'전문용어':'일상어'} 보기`);
   $('.flash-front',card).setAttribute('aria-hidden',String(flipped));
   $('.flash-back',card).setAttribute('aria-hidden',String(!flipped));
-  card.querySelectorAll('.card-status').forEach(status => { status.textContent = '확인함'; });
-  $('.learning-footer>span').textContent=`${cards.seen.size} / ${cards.order.length}장 확인`;
-  $('[data-action="finish-cards"]').disabled=recording&&cards.seen.size===0;
   say(`${index+1}번 카드, ${flipped?term.everyday:term.expert}`);
 }
 document.addEventListener('keydown',event=>{

@@ -42,6 +42,6 @@ test('incomplete, duplicate-target and unknown-target submissions cannot be scor
 test('CSV retains Korean, quotes and cell boundaries while neutralizing formulas',()=>{
   assert.equal(csvCell('말, "맛"'),'"말, ""맛"""');
   assert.equal(csvCell('=HYPERLINK("x")'),'"\'=HYPERLINK(""x"")"');
-  const csv=resultsToCSV([{id:'run1',participant:'=1+1',mode:'matching',datasetVersion:'demo-01',isDemo:true,startedAt:'a',endedAt:'b',durationMs:123,total:1,correct:1,accuracy:100,completed:true,flashcardsSeenBefore:[],items:[{termId:'t1',expert:'전문용어',chosenId:'t1',chosenEveryday:'일상어',expectedEveryday:'일상어',correct:true}]}]);
+  const csv=resultsToCSV([{id:'run1',participant:'=1+1',mode:'matching',datasetVersion:'demo-01',isDemo:true,startedAt:'a',endedAt:'b',durationMs:123,total:1,correct:1,accuracy:100,completed:true,items:[{termId:'t1',expert:'전문용어',chosenId:'t1',chosenEveryday:'일상어',expectedEveryday:'일상어',correct:true}]}]);
   assert.ok(csv.startsWith('\uFEFF'));assert.ok(csv.includes('전문용어'));assert.ok(csv.includes("'=1+1"));assert.equal(csv.split('\r\n').length,2);
 });

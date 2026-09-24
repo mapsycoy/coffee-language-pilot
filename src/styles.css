@@ -126,11 +126,9 @@ button { border: 0; background: transparent; }
 .flash-face { position: absolute; inset: 0; border: 1px solid var(--border); border-radius: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #fff; backface-visibility: hidden; -webkit-backface-visibility: hidden; padding: 36px 16px; }
 .flash-back { transform: rotateY(180deg); background: #f3eee7; border-color: #ded5c9; }
 .card-side { position: absolute; top: 16px; left: 16px; font-size: 11px; color: var(--muted); }
-.card-status { position: absolute; top: 16px; right: 16px; font-size: 11px; color: var(--muted); }
 .card-word { font-size: 23px; font-weight: 600; letter-spacing: -.7px; line-height: 1.45; overflow-wrap: anywhere; max-height: 100%; overflow-y: auto; }
 .card-hint { position: absolute; bottom: 15px; display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--muted); }
 .flash-card:hover .flash-face { border-color: #b7aa9c; }
-.learning-footer { margin-top: 30px; border-top: 1px solid var(--border); padding-top: 14px; display: flex; align-items: center; justify-content: space-between; color: var(--muted); font-size: 13px; }
 dialog { width: min(580px, calc(100% - 32px)); max-height: 85vh; padding: 28px; border: 1px solid var(--border); border-radius: 14px; background: #fdfcfb; color: inherit; }
 dialog::backdrop { background: #25242155; }
 .dialog-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
