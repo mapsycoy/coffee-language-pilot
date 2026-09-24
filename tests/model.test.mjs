@@ -7,10 +7,11 @@ const dataset = validateDataset(JSON.parse(await readFile(new URL('../data/terms
 const terms = dataset.terms.slice(0,4);
 const ids = terms.map(t=>t.id);
 
-test('example data uses only the requested placeholders and unique stable IDs',()=>{
+test('example data keeps placeholders with one sentence sample and unique stable IDs',()=>{
   assert.equal(dataset.isDemo,true);
   assert.equal(new Set(dataset.terms.map(t=>t.id)).size,12);
-  assert.ok(dataset.terms.every(t=>t.expert==='전문용어'&&t.everyday==='일상어'));
+  assert.ok(dataset.terms.every(t=>t.expert==='전문용어'));
+  assert.equal(dataset.terms.filter(t=>t.everyday!=='일상어').length,1);
 });
 test('invalid or ambiguous dataset identifiers cannot silently pass validation',()=>{
   assert.throws(()=>validateDataset({...dataset,terms:[terms[0],terms[0]]}));

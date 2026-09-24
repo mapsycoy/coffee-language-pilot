@@ -1,8 +1,8 @@
 {
-  "version": "demo-02",
+  "version": "demo-03",
   "isDemo": true,
   "terms": [
-    { "id": "term-01", "expert": "전문용어", "everyday": "일상어" },
+    { "id": "term-01", "expert": "전문용어", "everyday": "잘 익은 복숭아처럼 은은한 단맛과 산뜻한 신맛이 함께 느껴져요. 삼킨 뒤에는 볶은 견과류 같은 고소한 맛이 부드럽게 남아요." },
     { "id": "term-02", "expert": "전문용어", "everyday": "일상어" },
     { "id": "term-03", "expert": "전문용어", "everyday": "일상어" },
     { "id": "term-04", "expert": "전문용어", "everyday": "일상어" },
