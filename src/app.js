@@ -85,20 +85,20 @@ function nodeTemplate(term, side, index) {
   const status = match.result && linked ? (correct ? ' correct' : ' incorrect') : '';
   const text = side === 'left' ? term.expert : term.everyday;
   const badge = String(index + 1).padStart(2, '0');
-  return `<div class="node-wrap"><button class="node ${side}${selected?' selected':''}${linked?' connected':''}${status}" data-side="${side}" data-id="${term.id}" aria-pressed="${selected}" aria-label="${side==='left'?'전문용어':'일상어'} ${badge}, ${escapeHTML(text)}${linked?', 연결됨':''}" ${match.result?'disabled':''}><span class="node-label">${escapeHTML(text)}</span><span class="node-pin" aria-hidden="true"></span>${match.result?`<span class="answer-mark">${icon(correct?'check':'close',16)}</span>`:''}</button>${linked&&!match.result&&side==='left'?`<button class="unlink" data-action="disconnect" data-id="${term.id}" aria-label="전문용어 ${badge} 연결 해제">${icon('close',13)}</button>`:''}</div>`;
+  return `<div class="node-wrap ${side}-slot" style="grid-row:${index+1}"><button class="node ${side}${selected?' selected':''}${linked?' connected':''}${status}" data-side="${side}" data-id="${term.id}" aria-pressed="${selected}" aria-label="${side==='left'?'전문용어':'일상어'} ${badge}, ${escapeHTML(text)}${linked?', 연결됨':''}" ${match.result?'disabled':''}><span class="node-label">${escapeHTML(text)}</span><span class="node-pin" aria-hidden="true"></span>${match.result?`<span class="answer-mark">${icon(correct?'check':'close',16)}</span>`:''}</button>${linked&&!match.result&&side==='left'?`<button class="unlink" data-action="disconnect" data-id="${term.id}" aria-label="전문용어 ${badge} 연결 해제">${icon('close',13)}</button>`:''}</div>`;
 }
 function matchTemplate() {
   const linked = Object.keys(match.connections).length;
   const n = match.terms.length;
   const done = Boolean(match.result);
-  return `<main id="main" class="work-page">
+  return `<main id="main" class="work-page match-page">
     <div class="work-topline"><button class="text-back" data-action="home">${icon('back',17)}처음으로</button>${demoNote()}</div>
     <div class="work-heading"><h1>연결하기</h1><p>${done ? '연결한 결과를 확인해 주세요.' : '블록을 끌어 연결하거나, 양쪽을 차례로 눌러 주세요.'}</p></div>
     <section class="board-panel" aria-label="전문용어와 일상어 연결하기">
       <div class="board-column-labels"><span>전문용어</span><span>일상어</span></div>
       <div id="match-board" class="match-board"><svg id="connections" aria-hidden="true"></svg>
-        <div class="node-column left-column">${match.terms.map((t,i)=>nodeTemplate(t,'left',i)).join('')}</div>
-        <div class="node-column right-column">${match.right.map((t,i)=>nodeTemplate(t,'right',i)).join('')}</div>
+        ${match.terms.map((t,i)=>nodeTemplate(t,'left',i)).join('')}
+        ${match.right.map((t,i)=>nodeTemplate(t,'right',i)).join('')}
       </div>
       <div class="board-bottom"><span>${done?'채점 완료':`${linked} / ${n}쌍 연결`}</span><button class="text-button" data-action="${done?'toggle-solutions':'reset-connections'}" ${!linked&&!done?'disabled':''}>${done?(match.showSolutions?'정답선 숨기기':'정답선 보기'):'초기화'}</button></div>
     </section>
@@ -126,7 +126,7 @@ function cardsTemplate() {
 function render(focus = false) {
   resizeObserver?.disconnect();
   $('#app').innerHTML = header() + (view === 'home' ? homeTemplate() : view === 'match' ? matchTemplate() : cardsTemplate()) + footer();
-  if (view === 'match') { resizeObserver = new ResizeObserver(drawLines); resizeObserver.observe($('#match-board')); requestAnimationFrame(drawLines); }
+  if (view === 'match') { resizeObserver = new ResizeObserver(drawLines); resizeObserver.observe($('#match-board')); document.querySelectorAll('.node-wrap').forEach(node=>resizeObserver.observe(node)); requestAnimationFrame(drawLines); }
   if (focus) { const main = $('#main'); main.tabIndex = -1; main.focus({ preventScroll: true }); window.scrollTo(0,0); }
 }
 function readSettings(requireParticipant = false) {
