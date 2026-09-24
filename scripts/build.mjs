@@ -1,0 +1,24 @@
+import { cp, lstat, mkdir, readFile, realpath, rm } from 'node:fs/promises';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { validateDataset } from '../src/model.js';
+
+const root = await realpath(fileURLToPath(new URL('../', import.meta.url)));
+const output = resolve(root, 'dist');
+const dataset = validateDataset(JSON.parse(await readFile(resolve(root, 'data/terms.json'), 'utf8')));
+
+// Only replace the project's own build directory; never follow a linked output folder.
+if (dirname(output) !== root) throw new Error('빌드 출력 경로를 확인해 주세요.');
+const existing = await lstat(output).catch(error => {
+  if (error.code !== 'ENOENT') throw error;
+  return null;
+});
+if (existing && (!existing.isDirectory() || existing.isSymbolicLink())) {
+  throw new Error('dist 경로가 일반 폴더가 아닙니다. 빌드를 중단합니다.');
+}
+await rm(output, { recursive: true, force: true });
+await mkdir(output);
+await Promise.all(['index.html', 'src', 'data', 'public'].map(entry =>
+  cp(resolve(root, entry), resolve(output, entry), { recursive: true })
+));
+console.log(`빌드 완료: ${output}\n문항 ${dataset.terms.length}쌍 · ${dataset.version}`);
