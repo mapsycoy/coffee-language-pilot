@@ -65,14 +65,14 @@ function demoNote() {
 function homeTemplate() {
   return `<main id="main" class="home-page">
     <div class="home-heading"><h1>어떻게 살펴볼까요?</h1><p>두 가지 방식 중 하나를 선택해 주세요.</p></div>
-    <section class="pilot-settings" aria-labelledby="settings-title"><h2 id="settings-title">실험 설정</h2><div class="settings-fields">
+    <section class="pilot-settings" aria-labelledby="settings-title"><h2 id="settings-title">연결하기 설정</h2><div class="settings-fields">
       <label>연결하기 모드<select id="recording-mode" aria-describedby="recording-hint"><option value="practice" ${!recording?'selected':''}>연습</option><option value="experiment" ${recording?'selected':''}>기록 모드</option></select></label>
       <label>참여 번호<input id="participant" maxlength="40" value="${escapeHTML(participant)}" placeholder="예: 01" autocomplete="off" ${recording?'required':'disabled'} aria-describedby="recording-hint"></label>
       <label>문항 수<select id="term-count">${[8,10,12].filter(n=>n<=dataset.terms.length).concat(dataset.terms.length<8?[dataset.terms.length]:[]).map(n=>`<option value="${n}" ${n===count?'selected':''}>${n}쌍</option>`).join('')}</select></label>
     </div><p id="recording-hint" class="settings-hint">${recording?'연결하기는 참여 번호를 입력해야 기록할 수 있어요.':'연결하기는 기록을 남기지 않는 연습 모드예요.'}</p></section>
     <section class="mode-grid" aria-label="실험 선택">
       <button class="mode-card" data-action="start-match"><span class="mode-number" aria-hidden="true">01</span><h2>연결하기</h2><p>전문용어와 일상어를<br>선으로 연결해요.</p><span class="mode-arrow">${icon('arrow')}</span></button>
-      <button class="mode-card" data-action="start-cards"><span class="mode-number" aria-hidden="true">02</span><h2>단어장</h2><p>카드를 뒤집어<br>일상어를 확인해요.</p><span class="mode-arrow">${icon('arrow')}</span></button>
+      <button class="mode-card" data-action="start-cards"><span class="mode-number" aria-hidden="true">02</span><h2>단어장</h2><p>전체 카드를 뒤집어<br>일상어를 확인해요.</p><span class="mode-arrow">${icon('arrow')}</span></button>
     </section>
     ${dataset.isDemo?'<p class="home-note">현재 문항은 동작 확인용 예시입니다.</p>':''}
   </main>`;
@@ -152,7 +152,7 @@ function startMatch() {
 }
 function startCards() {
   readSettings();
-  cards = { order: shuffle(dataset.terms).slice(0,count), flipped: new Set() };
+  cards = { order: [...dataset.terms], flipped: new Set() };
   view = 'cards'; render(true);
 }
 function link(left, right) {
