@@ -9,7 +9,7 @@ const ids = terms.map(t=>t.id);
 
 test('example data uses only the requested placeholders and unique stable IDs',()=>{
   assert.equal(dataset.isDemo,true);
-  assert.equal(new Set(dataset.terms.map(t=>t.id)).size,8);
+  assert.equal(new Set(dataset.terms.map(t=>t.id)).size,12);
   assert.ok(dataset.terms.every(t=>t.expert==='전문용어'&&t.everyday==='일상어'));
 });
 test('invalid or ambiguous dataset identifiers cannot silently pass validation',()=>{

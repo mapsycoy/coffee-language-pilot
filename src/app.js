@@ -25,7 +25,7 @@ let dataset;
 let view = 'home';
 let participant = '';
 let recording = false;
-let count = 6;
+let count = 8;
 let exposure = new Set();
 let match;
 let cards;
@@ -66,7 +66,7 @@ function homeTemplate() {
     <section class="pilot-settings" aria-labelledby="settings-title"><h2 id="settings-title">실험 설정</h2><div class="settings-fields">
       <label>진행 방식<select id="recording-mode" aria-describedby="recording-hint"><option value="practice" ${!recording?'selected':''}>연습</option><option value="experiment" ${recording?'selected':''}>기록 모드</option></select></label>
       <label>참여 번호<input id="participant" maxlength="40" value="${escapeHTML(participant)}" placeholder="예: 01" autocomplete="off" ${recording?'required':'disabled'} aria-describedby="recording-hint"></label>
-      <label>문항 수<select id="term-count">${[4,6,8].filter(n=>n<=dataset.terms.length).concat(dataset.terms.length<4?[dataset.terms.length]:[]).map(n=>`<option value="${n}" ${n===count?'selected':''}>${n}쌍</option>`).join('')}</select></label>
+      <label>문항 수<select id="term-count">${[8,10,12].filter(n=>n<=dataset.terms.length).concat(dataset.terms.length<8?[dataset.terms.length]:[]).map(n=>`<option value="${n}" ${n===count?'selected':''}>${n}쌍</option>`).join('')}</select></label>
     </div><p id="recording-hint" class="settings-hint">${recording?'참여 번호를 입력해 주세요. 끝난 뒤 직접 저장할 수 있어요.':'연습에서는 기록을 저장하지 않아요.'}</p></section>
     <section class="mode-grid" aria-label="실험 선택">
       <button class="mode-card" data-action="start-match"><span class="mode-number" aria-hidden="true">01</span><h2>연결하기</h2><p>전문용어와 일상어를<br>선으로 연결해요.</p><span class="mode-arrow">${icon('arrow')}</span></button>
@@ -104,26 +104,25 @@ function matchTemplate() {
       `<div class="match-actions"><span class="timer">진행 시간 <span id="timer">${duration(performance.now()-match.started)}</span></span><button class="primary-button" data-action="submit" ${linked!==n?'disabled':''}>결과 확인</button></div>`}
   </main>`;
 }
+function cardTemplate(term, index) {
+  const flipped = cards.flipped.has(term.id);
+  const seen = cards.seen.has(term.id);
+  const number = String(index + 1).padStart(2, '0');
+  return `<button class="flash-card ${flipped?'is-flipped':''}" data-action="flip" data-id="${term.id}" aria-label="${index+1}번 카드, ${escapeHTML(flipped?term.everyday:term.expert)}, ${flipped?'전문용어':'일상어'} 보기" aria-pressed="${flipped}">
+    <span class="flash-inner">
+      <span class="flash-face flash-front" aria-hidden="${flipped}"><span class="card-side">${number}</span><span class="card-status">${seen?'확인함':''}</span><span class="card-word">${escapeHTML(term.expert)}</span><span class="card-hint">${icon('flip',14)}뒤집기</span></span>
+      <span class="flash-face flash-back" aria-hidden="${!flipped}"><span class="card-side">${number}</span><span class="card-status">${seen?'확인함':''}</span><span class="card-word">${escapeHTML(term.everyday)}</span><span class="card-hint">${icon('flip',14)}뒤집기</span></span>
+    </span>
+  </button>`;
+}
 function cardsTemplate() {
-  const term = cards.order[cards.index];
   return `<main id="main" class="work-page cards-page">
     <div class="work-topline"><button class="text-back" data-action="home">${icon('back',17)}처음으로</button>${demoNote()}</div>
-    <div class="work-heading"><h1>단어장</h1><p>카드를 누르면 일상어를 볼 수 있어요.</p></div>
-    <section class="flash-stage" aria-label="단어 카드">
-      <span class="stage-note sr-only">${cards.flipped?'일상어':'전문용어'}</span>
-      <button class="flash-card ${cards.flipped?'is-flipped':''}" data-action="flip" aria-label="${cards.flipped?`일상어 ${escapeHTML(term.everyday)}, 전문용어 보기`:`전문용어 ${escapeHTML(term.expert)}, 일상어 보기`}" aria-pressed="${cards.flipped}">
-        <span class="flash-inner">
-          <span class="flash-face flash-front" aria-hidden="${cards.flipped}"><span class="card-side">앞면</span><span class="card-word">${escapeHTML(term.expert)}</span><span class="card-hint">${icon('flip',16)}뒤집기</span></span>
-          <span class="flash-face flash-back" aria-hidden="${!cards.flipped}"><span class="card-side">뒷면</span><span class="card-word">${escapeHTML(term.everyday)}</span><span class="card-hint">${icon('flip',16)}뒤집기</span></span>
-        </span>
-      </button>
-      <div class="card-navigation"><button class="nav-arrow" data-action="prev-card" aria-label="이전 카드" ${cards.index===0?'disabled':''}>${icon('back',20)}</button><span>${cards.index+1} / ${cards.order.length}</span><button class="nav-arrow" data-action="next-card" aria-label="다음 카드" ${cards.index===cards.order.length-1?'disabled':''}>${icon('arrow',20)}</button></div>
-    </section>
+    <div class="work-heading"><h1>단어장</h1><p>궁금한 카드를 눌러 일상어를 확인해 보세요.</p></div>
+    <section class="flash-grid" aria-label="단어 카드 ${cards.order.length}장">${cards.order.map(cardTemplate).join('')}</section>
     <div class="learning-footer"><span>${cards.seen.size} / ${cards.order.length}장 확인</span><button class="text-button" data-action="finish-cards" ${recording&&cards.seen.size===0?'disabled':''}>${recording?'기록하고 끝내기':'끝내기'}</button></div>
   </main>`;
 }
-
-
 function render(focus = false) {
   resizeObserver?.disconnect();
   $('#app').innerHTML = header() + (view === 'home' ? homeTemplate() : view === 'match' ? matchTemplate() : cardsTemplate()) + footer();
@@ -154,7 +153,7 @@ function startMatch() {
 }
 function startCards() {
   if (!readSettings(true)) return;
-  cards = { order: shuffle(dataset.terms).slice(0,count), index: 0, flipped: false, seen: new Set(), saved: false,
+  cards = { order: shuffle(dataset.terms).slice(0,count), flipped: new Set(), seen: new Set(), saved: false,
     started: performance.now(), startedAt: new Date().toISOString(), exposure: [...exposure] };
   view = 'cards'; render(true);
 }
@@ -249,33 +248,31 @@ document.addEventListener('click',event=>{
     case 'disconnect':delete match.connections[button.dataset.id];match.revisionCount++;match.selected=null;render();say('연결을 해제했습니다.');break;
     case 'reset-connections':match.revisionCount+=Object.keys(match.connections).length;match.connections={};match.selected=null;render();say('연결을 초기화했습니다.');break;
     case 'toggle-solutions':match.showSolutions=!match.showSolutions;render();break;
-    case 'flip':flipCard();break;
-    case 'prev-card':moveCard(-1);break;
-    case 'next-card':moveCard(1);break;
-    case 'goto-card':cards.index=Number(button.dataset.index);cards.flipped=false;render();$('.flash-card').focus({preventScroll:true});break;
-    case 'shuffle-cards':cards.order=shuffle(cards.order);cards.index=0;cards.flipped=false;render();toast('카드 순서를 섞었어요.');break;
+    case 'flip':flipCard(button);break;
     case 'finish-cards':if(finishCards()){view='home';render(true);}break;
     case 'export-csv':download(resultsToCSV(records),'text/csv;charset=utf-8',`coffee-pilot-${new Date().toISOString().slice(0,10)}.csv`);break;
     case 'export-json':download(JSON.stringify(records,null,2),'application/json',`coffee-pilot-${new Date().toISOString().slice(0,10)}.json`);break;
   }
 });
-function moveCard(delta){cards.index=Math.max(0,Math.min(cards.order.length-1,cards.index+delta));cards.flipped=false;render();$('.flash-card').focus({preventScroll:true});}
-function flipCard(){
-  cards.flipped=!cards.flipped;
-  const term=cards.order[cards.index];
-  if(cards.flipped){cards.seen.add(term.id);exposure.add(term.id);}
-  const card=$('.flash-card');card.classList.toggle('is-flipped',cards.flipped);
-  card.setAttribute('aria-pressed',String(cards.flipped));
-  card.setAttribute('aria-label',cards.flipped?`일상어 ${term.everyday}, 전문용어 보기`:`전문용어 ${term.expert}, 일상어 보기`);
-  $('.flash-front').setAttribute('aria-hidden',String(cards.flipped));$('.flash-back').setAttribute('aria-hidden',String(!cards.flipped));
-  $('.stage-note').textContent=cards.flipped?'일상어':'전문용어';
+function flipCard(card) {
+  const index = cards.order.findIndex(term => term.id === card.dataset.id);
+  if (index < 0) return;
+  const term = cards.order[index];
+  const flipped = !cards.flipped.has(term.id);
+  if (flipped) { cards.flipped.add(term.id); cards.seen.add(term.id); exposure.add(term.id); }
+  else cards.flipped.delete(term.id);
+  card.classList.toggle('is-flipped', flipped);
+  card.setAttribute('aria-pressed', String(flipped));
+  card.setAttribute('aria-label', `${index+1}번 카드, ${flipped?term.everyday:term.expert}, ${flipped?'전문용어':'일상어'} 보기`);
+  $('.flash-front',card).setAttribute('aria-hidden',String(flipped));
+  $('.flash-back',card).setAttribute('aria-hidden',String(!flipped));
+  card.querySelectorAll('.card-status').forEach(status => { status.textContent = '확인함'; });
   $('.learning-footer>span').textContent=`${cards.seen.size} / ${cards.order.length}장 확인`;
   $('[data-action="finish-cards"]').disabled=recording&&cards.seen.size===0;
-  say(cards.flipped?term.everyday:term.expert);
+  say(`${index+1}번 카드, ${flipped?term.everyday:term.expert}`);
 }
 document.addEventListener('keydown',event=>{
   if($('#records-dialog').open||event.target.matches('input,textarea,select'))return;
-  if(view==='cards'&&['ArrowLeft','ArrowRight'].includes(event.key)){event.preventDefault();moveCard(event.key==='ArrowLeft'?-1:1);}
   if(view==='match'&&event.key==='Escape'&&match.selected){match.selected=null;render();say('선택을 취소했습니다.');}
 });
 document.addEventListener('pointerdown',event=>{
@@ -301,7 +298,7 @@ setInterval(()=>{if(view==='match'&&!match.result&&$('#timer'))$('#timer').textC
 try {
   const response=await fetch(new URL('../data/terms.json',import.meta.url));
   if(!response.ok)throw new Error('문항 데이터를 불러오지 못했습니다.');
-  dataset=validateDataset(await response.json());count=Math.min(6,dataset.terms.length);render();
+  dataset=validateDataset(await response.json());count=Math.min(8,dataset.terms.length);render();
 } catch(error) {
   $('#app').innerHTML=`<main class="loading error"><h1>잠시, 문항을 확인해 주세요.</h1><p>${escapeHTML(error.message)}</p><p>로컬 서버를 실행한 뒤 다시 열어 주세요.</p><button onclick="location.reload()">다시 불러오기</button></main>`;
 }
