@@ -23,7 +23,7 @@
   --accent: #594536;
 }
 * { box-sizing: border-box; }
-body { margin: 0; min-width: 320px; }
+body { margin: 0; min-width: 0; }
 button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 button:disabled { cursor: default; }
@@ -116,18 +116,20 @@ button { border: 0; background: transparent; }
 .result-actions { display: flex; align-items: center; gap: 18px; }
 .save-note { margin-top: 20px; font-size: 13px; color: var(--muted); }
 .result-note { margin-top: 18px; font-size: 12px; line-height: 1.7; color: var(--muted); }
-.cards-page { width: min(960px, calc(100% - 48px)); }
+.cards-page { width: min(1040px, calc(100% - 48px)); }
 .cards-page .work-topline { margin-bottom: 16px; }
 .cards-page .work-heading { margin-bottom: 24px; }
-.flash-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
-.flash-card { width: 100%; height: clamp(116px, calc((100dvh - 370px) / 3), 156px); padding: 0; perspective: 1000px; border-radius: 10px; }
-.flash-inner { position: relative; display: block; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform .4s ease; }
+.flash-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+.flash-card { width: 100%; min-width: 0; min-height: 240px; padding: 0; perspective: 1000px; border-radius: 10px; }
+/* Both faces size the same grid cell, so long copy fits before and after a flip. */
+.flash-inner { position: relative; display: grid; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform .4s ease; }
 .is-flipped .flash-inner { transform: rotateY(180deg); }
-.flash-face { position: absolute; inset: 0; border: 1px solid var(--border); border-radius: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #fff; backface-visibility: hidden; -webkit-backface-visibility: hidden; padding: 36px 16px; }
-.flash-back { transform: rotateY(180deg); background: #f3eee7; border-color: #ded5c9; }
-.card-side { position: absolute; top: 16px; left: 16px; font-size: 11px; color: var(--muted); }
-.card-word { font-size: 23px; font-weight: 600; letter-spacing: -.7px; line-height: 1.45; overflow-wrap: anywhere; max-height: 100%; overflow-y: auto; }
-.card-hint { position: absolute; bottom: 15px; display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--muted); }
+.flash-face { position: relative; grid-area: 1 / 1; min-width: 0; min-height: 240px; border: 1px solid var(--border); border-radius: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #fff; backface-visibility: hidden; -webkit-backface-visibility: hidden; padding: 54px 26px 52px; }
+.flash-back { transform: rotateY(180deg); background: #f3eee7; border-color: #ded5c9; align-items: stretch; justify-content: flex-start; text-align: left; }
+.card-side { position: absolute; top: 20px; left: 26px; font-size: 12px; color: var(--muted); }
+.card-word { max-width: 100%; font-size: 24px; font-weight: 600; letter-spacing: -.5px; line-height: 1.5; word-break: keep-all; overflow-wrap: anywhere; white-space: pre-line; }
+.flash-back .card-word { font-size: 17px; font-weight: 400; letter-spacing: -.15px; line-height: 1.8; }
+.card-hint { position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); white-space: nowrap; }
 .flash-card:hover .flash-face { border-color: #b7aa9c; }
 dialog { width: min(580px, calc(100% - 32px)); max-height: 85vh; padding: 28px; border: 1px solid var(--border); border-radius: 14px; background: #fdfcfb; color: inherit; }
 dialog::backdrop { background: #25242155; }
@@ -151,6 +153,9 @@ dialog::backdrop { background: #25242155; }
 .loading { margin: 100px auto; padding: 24px; max-width: 600px; line-height: 1.9; }
 .error h1 { font-size: 24px; }
 .error button { margin-top: 20px; border: 1px solid var(--border); padding: 10px 18px; border-radius: 6px; }
+@media (max-width: 900px) {
+  .flash-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+}
 @media (max-width: 600px) {
   .site-header { height: 72px; padding: 0 24px; }
   .brand { font-size: 16px; }
@@ -175,9 +180,9 @@ dialog::backdrop { background: #25242155; }
   .node-column { gap: 14px; }
   .node.correct, .node.incorrect { padding-right: 8px; }
   .answer-mark svg { width: 13px; height: 13px; }
-  .flash-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-  .flash-card { height: 148px; }
-  .card-word { font-size: 20px; }
+  .flash-grid { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .flash-face { padding-right: 22px; padding-left: 22px; }
+  .card-side { left: 22px; }
   .dialog-actions { flex-wrap: wrap; }
 }
 @media (prefers-reduced-motion: reduce) {
