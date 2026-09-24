@@ -24,6 +24,7 @@ try {
 let dataset;
 let view = 'home';
 let participant = '';
+let recording = false;
 let count = 6;
 let exposure = new Set();
 let match;
@@ -43,31 +44,34 @@ function duration(ms) {
   return `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
 }
 function saveRecord(record) {
+  if (!record || record.recordingMode !== 'experiment' || !record.participant?.trim()) return false;
+  if (records.some(saved => saved.id === record.id)) return true;
   records.push({ schema: 1, ...record });
-  records = records.slice(-200);
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(records)); }
   catch { toast('브라우저에 저장하지 못했어요. 창을 닫기 전에 기록을 내려받아 주세요.'); }
+  return true;
 }
 function sessionBase(mode, startedAt, started) {
-  return { id: crypto.randomUUID(), participant, mode, datasetVersion: dataset.version, isDemo: dataset.isDemo,
+  return { id: crypto.randomUUID(), participant, mode, recordingMode: recording ? 'experiment' : 'practice', datasetVersion: dataset.version, isDemo: dataset.isDemo,
     startedAt, endedAt: new Date().toISOString(), durationMs: Math.round(performance.now() - started) };
 }
 function header() {
   return '<header class="site-header"><button class="brand" data-action="home">커피 언어 실험</button><button class="text-button records-link" data-action="records">실험 기록</button></header>';
 }
 function footer() { return ''; }
-function demoNote() { return dataset.isDemo ? '<span class="demo-note">예시 문항</span>' : ''; }
+function demoNote() { return `<span class="demo-note">${recording ? `기록 모드 · ${escapeHTML(participant)}` : '연습 · 저장 안 함'}${dataset.isDemo ? ' · 예시' : ''}</span>`; }
 function homeTemplate() {
   return `<main id="main" class="home-page">
     <div class="home-heading"><h1>어떻게 살펴볼까요?</h1><p>두 가지 방식 중 하나를 선택해 주세요.</p></div>
+    <section class="pilot-settings" aria-labelledby="settings-title"><h2 id="settings-title">실험 설정</h2><div class="settings-fields">
+      <label>진행 방식<select id="recording-mode" aria-describedby="recording-hint"><option value="practice" ${!recording?'selected':''}>연습</option><option value="experiment" ${recording?'selected':''}>기록 모드</option></select></label>
+      <label>참여 번호<input id="participant" maxlength="40" value="${escapeHTML(participant)}" placeholder="예: 01" autocomplete="off" ${recording?'required':'disabled'} aria-describedby="recording-hint"></label>
+      <label>문항 수<select id="term-count">${[4,6,8].filter(n=>n<=dataset.terms.length).concat(dataset.terms.length<4?[dataset.terms.length]:[]).map(n=>`<option value="${n}" ${n===count?'selected':''}>${n}쌍</option>`).join('')}</select></label>
+    </div><p id="recording-hint" class="settings-hint">${recording?'참여 번호를 입력해 주세요. 끝난 뒤 직접 저장할 수 있어요.':'연습에서는 기록을 저장하지 않아요.'}</p></section>
     <section class="mode-grid" aria-label="실험 선택">
       <button class="mode-card" data-action="start-match"><span class="mode-number" aria-hidden="true">01</span><h2>연결하기</h2><p>전문용어와 일상어를<br>선으로 연결해요.</p><span class="mode-arrow">${icon('arrow')}</span></button>
       <button class="mode-card" data-action="start-cards"><span class="mode-number" aria-hidden="true">02</span><h2>단어장</h2><p>카드를 뒤집어<br>일상어를 확인해요.</p><span class="mode-arrow">${icon('arrow')}</span></button>
     </section>
-    <details class="pilot-settings"><summary>실험 설정</summary><div class="settings-fields">
-      <label>참여 번호 <span class="optional">선택</span><input id="participant" maxlength="40" value="${escapeHTML(participant)}" placeholder="예: 01" autocomplete="off"></label>
-      <label>문항 수<select id="term-count">${[4,6,8].filter(n=>n<=dataset.terms.length).concat(dataset.terms.length<4?[dataset.terms.length]:[]).map(n=>`<option value="${n}" ${n===count?'selected':''}>${n}쌍</option>`).join('')}</select></label>
-    </div></details>
     ${dataset.isDemo?'<p class="home-note">현재 문항은 동작 확인용 예시입니다.</p>':''}
   </main>`;
 }
@@ -96,7 +100,7 @@ function matchTemplate() {
       </div>
       <div class="board-bottom"><span>${done?'채점 완료':`${linked} / ${n}쌍 연결`}</span><button class="text-button" data-action="${done?'toggle-solutions':'reset-connections'}" ${!linked&&!done?'disabled':''}>${done?(match.showSolutions?'정답선 숨기기':'정답선 보기'):'초기화'}</button></div>
     </section>
-    ${done?`<section class="result-panel" aria-label="연결 결과"><div class="result-summary"><div><h2>정답률 <strong>${match.result.accuracy}%</strong></h2><p>${n}쌍 중 ${match.result.correct}쌍 정답 · ${duration(match.durationMs)}</p></div><button class="primary-button" data-action="start-match">다시 하기</button></div><p class="result-note">${dataset.isDemo?'예시 문항의 정답률로, 실제 이해도를 나타내지 않습니다.':'등록된 정답 쌍을 기준으로 채점했습니다.'}</p></section>`:
+    ${done?`<section class="result-panel" aria-label="연결 결과"><div class="result-summary"><div><h2>정답률 <strong>${match.result.accuracy}%</strong></h2><p>${n}쌍 중 ${match.result.correct}쌍 정답 · ${duration(match.durationMs)}</p></div><div class="result-actions">${recording?`<button class="primary-button" data-action="save-match" ${match.saved?'disabled':''}>${match.saved?'저장됨':'결과 저장'}</button>`:''}<button class="${recording?'text-button':'primary-button'}" data-action="start-match">다시 하기</button></div></div><p class="save-note">${recording?(match.saved?'이 결과를 실험 기록에 저장했어요.':'결과 저장을 눌러야 기록에 남아요.'):'연습 결과는 저장하지 않아요.'}</p><p class="result-note">${dataset.isDemo?'예시 문항의 정답률로, 실제 이해도를 나타내지 않습니다.':'등록된 정답 쌍을 기준으로 채점했습니다.'}</p></section>`:
       `<div class="match-actions"><span class="timer">진행 시간 <span id="timer">${duration(performance.now()-match.started)}</span></span><button class="primary-button" data-action="submit" ${linked!==n?'disabled':''}>결과 확인</button></div>`}
   </main>`;
 }
@@ -115,7 +119,7 @@ function cardsTemplate() {
       </button>
       <div class="card-navigation"><button class="nav-arrow" data-action="prev-card" aria-label="이전 카드" ${cards.index===0?'disabled':''}>${icon('back',20)}</button><span>${cards.index+1} / ${cards.order.length}</span><button class="nav-arrow" data-action="next-card" aria-label="다음 카드" ${cards.index===cards.order.length-1?'disabled':''}>${icon('arrow',20)}</button></div>
     </section>
-    <div class="learning-footer"><span>${cards.seen.size} / ${cards.order.length}장 확인</span><button class="text-button" data-action="finish-cards">끝내기</button></div>
+    <div class="learning-footer"><span>${cards.seen.size} / ${cards.order.length}장 확인</span><button class="text-button" data-action="finish-cards" ${recording&&cards.seen.size===0?'disabled':''}>${recording?'기록하고 끝내기':'끝내기'}</button></div>
   </main>`;
 }
 
@@ -126,32 +130,43 @@ function render(focus = false) {
   if (view === 'match') { resizeObserver = new ResizeObserver(drawLines); resizeObserver.observe($('#match-board')); requestAnimationFrame(drawLines); }
   if (focus) { const main = $('#main'); main.tabIndex = -1; main.focus({ preventScroll: true }); window.scrollTo(0,0); }
 }
-function readSettings() {
-  if (view !== 'home') return;
+function readSettings(requireParticipant = false) {
+  if (view !== 'home') return true;
   const next = $('#participant').value.trim();
   if (next !== participant) exposure = new Set();
   participant = next;
+  recording = $('#recording-mode').value === 'experiment';
   count = Number($('#term-count').value);
+  if (requireParticipant && recording && !participant) {
+    $('#participant').setCustomValidity('기록 모드에서는 참여 번호가 필요합니다.');
+    $('#participant').reportValidity();
+    $('#participant').focus();
+    return false;
+  }
+  return true;
 }
 function startMatch() {
-  readSettings(); finishCards();
+  if (!readSettings(true)) return;
   const terms = shuffle(dataset.terms).slice(0,count);
   match = { terms, right: shuffle(terms), connections: {}, selected: null, result: null, showSolutions: false,
-    started: performance.now(), startedAt: new Date().toISOString(), connectionCount: 0, revisionCount: 0, exposure: [...exposure] };
+    started: performance.now(), startedAt: new Date().toISOString(), connectionCount: 0, revisionCount: 0, exposure: [...exposure], saved: false, record: null };
   view = 'match'; render(true);
 }
 function startCards() {
-  readSettings();
+  if (!readSettings(true)) return;
   cards = { order: shuffle(dataset.terms).slice(0,count), index: 0, flipped: false, seen: new Set(), saved: false,
     started: performance.now(), startedAt: new Date().toISOString(), exposure: [...exposure] };
   view = 'cards'; render(true);
 }
 function finishCards() {
-  if (view !== 'cards' || !cards || cards.saved || cards.seen.size === 0) return;
-  cards.saved = true;
-  saveRecord({ ...sessionBase('flashcards', cards.startedAt, cards.started), total: cards.order.length,
+  if (view !== 'cards' || !cards) return false;
+  if (!recording || cards.saved) return true;
+  if (cards.seen.size === 0) return false;
+  cards.record ??= { ...sessionBase('flashcards', cards.startedAt, cards.started), total: cards.order.length,
     completed: cards.seen.size === cards.order.length, flashcardsSeenBefore: cards.exposure,
-    items: cards.order.map(t => ({ termId: t.id, expert: t.expert, expectedEveryday: t.everyday, seen: cards.seen.has(t.id) })) });
+    items: cards.order.map(t => ({ termId: t.id, expert: t.expert, expectedEveryday: t.everyday, seen: cards.seen.has(t.id) })) };
+  cards.saved = saveRecord(cards.record);
+  return cards.saved;
 }
 function link(left, right) {
   if (match.result) return;
@@ -175,9 +190,9 @@ function submit() {
   if (match.result) return;
   try { match.result = evaluate(match.terms,match.connections); } catch(error) { toast(error.message); return; }
   const base = sessionBase('matching',match.startedAt,match.started); match.durationMs = base.durationMs;
-  saveRecord({ ...base, total: match.result.total, correct: match.result.correct, accuracy: match.result.accuracy,
+  match.record = { ...base, total: match.result.total, correct: match.result.correct, accuracy: match.result.accuracy,
     completed: true, connectionCount: match.connectionCount, revisionCount: match.revisionCount,
-    flashcardsSeenBefore: match.exposure, leftOrder: match.terms.map(t=>t.id), rightOrder: match.right.map(t=>t.id), items: match.result.answers });
+    flashcardsSeenBefore: match.exposure, leftOrder: match.terms.map(t=>t.id), rightOrder: match.right.map(t=>t.id), items: match.result.answers };
   render(); $('.result-panel').tabIndex=-1; $('.result-panel').focus({ preventScroll: true });
   say(`${match.result.total}쌍 중 ${match.result.correct}쌍 정답, 정답률 ${match.result.accuracy}퍼센트입니다.`);
 }
@@ -203,21 +218,34 @@ function download(contents,type,name) {
 }
 function showRecords() {
   const dialog=$('#records-dialog');
-  dialog.innerHTML=`<div class="dialog-heading"><div><h2 id="records-title">실험 기록</h2></div><button class="icon-button" data-action="close-records" aria-label="기록 닫기">${icon('close')}</button></div><p class="dialog-description">완료한 연결과 단어장 이용 기록입니다. 최대 200회가 이 브라우저에 저장되며 서버로 전송되지 않습니다.</p>${records.length?`<div class="record-list">${[...records].reverse().map(r=>`<article class="record-row"><div><strong>${r.mode==='matching'?'연결하기':'단어장'}</strong><span>${escapeHTML(r.participant||'참여 번호 없음')} · ${new Date(r.endedAt).toLocaleString('ko-KR')}</span></div><div><strong>${r.mode==='matching'?`${r.accuracy}%`:`${r.items.filter(i=>i.seen).length}/${r.total}장`}</strong><span>${duration(r.durationMs)}${r.isDemo?' · 예시':''}</span></div></article>`).join('')}</div>`:'<div class="empty-records">아직 저장된 기록이 없어요.<br>연결하기를 완료하거나 단어장을 살펴보세요.</div>'}<div class="dialog-actions"><button class="secondary-button" data-action="export-json" ${!records.length?'disabled':''}>원본 기록 내려받기</button><button class="primary-button" data-action="export-csv" ${!records.length?'disabled':''}>${icon('download',18)}표로 내려받기</button></div>`;
+  dialog.innerHTML=`<div class="dialog-heading"><div><h2 id="records-title">실험 기록</h2></div><button class="icon-button" data-action="close-records" aria-label="기록 닫기">${icon('close')}</button></div><p class="dialog-description">저장한 결과를 모아볼 수 있어요. 이 브라우저에만 보관되며, 이전에 자동 저장된 기록도 유지됩니다.</p>${records.length?`<div class="record-list">${[...records].reverse().map(r=>`<article class="record-row"><div><strong>${r.mode==='matching'?'연결하기':'단어장'}</strong><span>${escapeHTML(r.participant||'참여 번호 없음')} · ${new Date(r.endedAt).toLocaleString('ko-KR')}</span></div><div><strong>${r.mode==='matching'?`${r.accuracy}%`:`${r.items.filter(i=>i.seen).length}/${r.total}장`}</strong><span>${duration(r.durationMs)}${r.isDemo?' · 예시':''}</span></div></article>`).join('')}</div>`:'<div class="empty-records">아직 저장된 기록이 없어요.<br>기록 모드에서 실험한 뒤 저장해 주세요.</div>'}<div class="dialog-actions"><button class="secondary-button" data-action="export-json" ${!records.length?'disabled':''}>원본 기록 내려받기</button><button class="primary-button" data-action="export-csv" ${!records.length?'disabled':''}>${icon('download',18)}표로 내려받기</button></div>`;
   dialog.showModal();
 }
 
+document.addEventListener('change',event=>{
+  if (event.target.id !== 'recording-mode') return;
+  recording = event.target.value === 'experiment';
+  const input = $('#participant');
+  input.disabled = !recording;
+  input.required = recording;
+  input.setCustomValidity('');
+  $('#recording-hint').textContent = recording ? '참여 번호를 입력해 주세요. 끝난 뒤 직접 저장할 수 있어요.' : '연습에서는 기록을 저장하지 않아요.';
+});
+document.addEventListener('input',event=>{
+  if (event.target.id === 'participant') event.target.setCustomValidity('');
+});
 document.addEventListener('click',event=>{
   if(suppressClick)return;
   const button=event.target.closest('button');if(!button||button.disabled)return;
   if(button.matches('.node')){chooseNode(button.dataset.side,button.dataset.id);return;}
   switch(button.dataset.action){
-    case 'home': readSettings();finishCards();view='home';render(true);break;
+    case 'home': readSettings();view='home';render(true);break;
     case 'start-match':startMatch();break;
     case 'start-cards':startCards();break;
     case 'records':showRecords();break;
     case 'close-records':$('#records-dialog').close();break;
     case 'submit':submit();break;
+    case 'save-match':if(match.result&&!match.saved&&recording){match.saved=saveRecord(match.record);render();say(match.saved?'결과를 저장했습니다.':'결과를 저장하지 못했습니다.');}break;
     case 'disconnect':delete match.connections[button.dataset.id];match.revisionCount++;match.selected=null;render();say('연결을 해제했습니다.');break;
     case 'reset-connections':match.revisionCount+=Object.keys(match.connections).length;match.connections={};match.selected=null;render();say('연결을 초기화했습니다.');break;
     case 'toggle-solutions':match.showSolutions=!match.showSolutions;render();break;
@@ -226,7 +254,7 @@ document.addEventListener('click',event=>{
     case 'next-card':moveCard(1);break;
     case 'goto-card':cards.index=Number(button.dataset.index);cards.flipped=false;render();$('.flash-card').focus({preventScroll:true});break;
     case 'shuffle-cards':cards.order=shuffle(cards.order);cards.index=0;cards.flipped=false;render();toast('카드 순서를 섞었어요.');break;
-    case 'finish-cards':finishCards();view='home';render(true);break;
+    case 'finish-cards':if(finishCards()){view='home';render(true);}break;
     case 'export-csv':download(resultsToCSV(records),'text/csv;charset=utf-8',`coffee-pilot-${new Date().toISOString().slice(0,10)}.csv`);break;
     case 'export-json':download(JSON.stringify(records,null,2),'application/json',`coffee-pilot-${new Date().toISOString().slice(0,10)}.json`);break;
   }
@@ -242,6 +270,7 @@ function flipCard(){
   $('.flash-front').setAttribute('aria-hidden',String(cards.flipped));$('.flash-back').setAttribute('aria-hidden',String(!cards.flipped));
   $('.stage-note').textContent=cards.flipped?'일상어':'전문용어';
   $('.learning-footer>span').textContent=`${cards.seen.size} / ${cards.order.length}장 확인`;
+  $('[data-action="finish-cards"]').disabled=recording&&cards.seen.size===0;
   say(cards.flipped?term.everyday:term.expert);
 }
 document.addEventListener('keydown',event=>{
