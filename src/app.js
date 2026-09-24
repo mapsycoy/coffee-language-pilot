@@ -32,6 +32,29 @@ let drag = null;
 let suppressClick = false;
 let toastTimeout;
 let resizeObserver;
+const supportedScreen = window.matchMedia('(min-width: 1024px)');
+
+function syncDeviceSupport() {
+  const blocked = !supportedScreen.matches;
+  $('.skip-link').href = blocked ? '#device-main' : '#main';
+  if (view === 'match' && !match.result) {
+    if (blocked && match.pausedAt === null) match.pausedAt = performance.now();
+    else if (!blocked && match.pausedAt !== null) {
+      match.started += performance.now() - match.pausedAt;
+      match.pausedAt = null;
+    }
+  }
+  $('#device-pause-note').hidden = !(blocked && view === 'match' && !match.result);
+  if (blocked) {
+    drag = null;
+    suppressClick = false;
+    $('#records-dialog').close();
+    $('#toast').hidden = true;
+    if (document.activeElement !== document.body && !$('#device-gate').contains(document.activeElement)) $('#device-main').focus({ preventScroll: true });
+  } else if (view === 'match') requestAnimationFrame(drawLines);
+}
+supportedScreen.addEventListener('change', syncDeviceSupport);
+syncDeviceSupport();
 
 function say(text) { $('#announcer').textContent = text; }
 function toast(text) {
@@ -64,7 +87,7 @@ function demoNote() {
 }
 function homeTemplate() {
   return `<main id="main" class="home-page">
-    <div class="home-heading"><h1>어떻게 살펴볼까요?</h1><p>두 가지 방식 중 하나를 선택해 주세요.</p></div>
+    <div class="home-heading"><h1>어떻게 살펴볼까요?</h1><p>두 가지 방식 중 하나를 선택해 주세요.</p><p class="device-support-note">컴퓨터·태블릿의 넓은 화면에서 참여해 주세요. 휴대폰은 지원하지 않아요.</p></div>
     <section class="pilot-settings" aria-labelledby="settings-title"><h2 id="settings-title">연결하기 설정</h2><div class="settings-fields">
       <label>연결하기 모드<select id="recording-mode" aria-describedby="recording-hint"><option value="practice" ${!recording?'selected':''}>연습</option><option value="experiment" ${recording?'selected':''}>기록 모드</option></select></label>
       <label>참여 번호<input id="participant" maxlength="40" value="${escapeHTML(participant)}" placeholder="예: 01" autocomplete="off" ${recording?'required':'disabled'} aria-describedby="recording-hint"></label>
@@ -144,13 +167,15 @@ function readSettings(requireParticipant = false) {
   return true;
 }
 function startMatch() {
+  if (!supportedScreen.matches) return;
   if (!readSettings(true)) return;
   const terms = shuffle(dataset.terms).slice(0,count);
   match = { terms, right: shuffle(terms), connections: {}, selected: null, result: null, showSolutions: false,
-    started: performance.now(), startedAt: new Date().toISOString(), connectionCount: 0, revisionCount: 0, saved: false, record: null };
+    started: performance.now(), startedAt: new Date().toISOString(), pausedAt: null, connectionCount: 0, revisionCount: 0, saved: false, record: null };
   view = 'match'; render(true);
 }
 function startCards() {
+  if (!supportedScreen.matches) return;
   readSettings();
   cards = { order: [...dataset.terms], flipped: new Set() };
   view = 'cards'; render(true);
@@ -190,7 +215,7 @@ function anchor(side,id) {
 }
 function curve(a,b,cls='') { const d=Math.max(30,Math.abs(b.x-a.x)*.52); return `<path class="${cls}" d="M${a.x},${a.y} C${a.x+d},${a.y} ${b.x-d},${b.y} ${b.x},${b.y}"/>`; }
 function drawLines() {
-  if(view!=='match' || !$('#connections')) return;
+  if(!supportedScreen.matches || view!=='match' || !$('#connections')) return;
   const board=$('#match-board'), svg=$('#connections'); svg.setAttribute('viewBox',`0 0 ${board.clientWidth} ${board.clientHeight}`);
   let paths=Object.entries(match.connections).map(([l,r])=>curve(anchor('left',l),anchor('right',r),match.result?(l===r?'correct-line':'incorrect-line'):'')).join('');
   if(match.result&&match.showSolutions) paths+=match.terms.filter(t=>match.connections[t.id]!==t.id).map(t=>curve(anchor('left',t.id),anchor('right',t.id),'solution-line')).join('');
@@ -222,7 +247,7 @@ document.addEventListener('input',event=>{
   if (event.target.id === 'participant') event.target.setCustomValidity('');
 });
 document.addEventListener('click',event=>{
-  if(suppressClick)return;
+  if(!supportedScreen.matches||suppressClick)return;
   const button=event.target.closest('button');if(!button||button.disabled)return;
   if(button.matches('.node')){chooseNode(button.dataset.side,button.dataset.id);return;}
   switch(button.dataset.action){
@@ -256,10 +281,12 @@ function flipCard(card) {
   say(`${index+1}번 카드, ${flipped?term.everyday:term.expert}`);
 }
 document.addEventListener('keydown',event=>{
+  if(!supportedScreen.matches)return;
   if($('#records-dialog').open||event.target.matches('input,textarea,select'))return;
   if(view==='match'&&event.key==='Escape'&&match.selected){match.selected=null;render();say('선택을 취소했습니다.');}
 });
 document.addEventListener('pointerdown',event=>{
+  if(!supportedScreen.matches)return;
   const node=event.target.closest('.node');if(!node||view!=='match'||match.result||event.button!==0)return;
   drag={side:node.dataset.side,id:node.dataset.id,startX:event.clientX,startY:event.clientY,x:event.clientX,y:event.clientY,moving:false,pointerId:event.pointerId};
   node.setPointerCapture(event.pointerId);
@@ -277,7 +304,7 @@ document.addEventListener('pointerup',event=>{
     if(target&&target.dataset.side!==current.side)link(current.side==='left'?current.id:target.dataset.id,current.side==='right'?current.id:target.dataset.id);else drawLines();}
 });
 document.addEventListener('pointercancel',()=>{drag=null;drawLines();});
-setInterval(()=>{if(view==='match'&&!match.result&&$('#timer'))$('#timer').textContent=duration(performance.now()-match.started);},1000);
+setInterval(()=>{if(supportedScreen.matches&&view==='match'&&!match.result&&$('#timer'))$('#timer').textContent=duration(performance.now()-match.started);},1000);
 
 try {
   const response=await fetch(new URL('../data/terms.json',import.meta.url));
