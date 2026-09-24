@@ -1,0 +1,14 @@
+{
+  "version": "demo-01",
+  "isDemo": true,
+  "terms": [
+    { "id": "term-01", "expert": "전문용어", "everyday": "일상어" },
+    { "id": "term-02", "expert": "전문용어", "everyday": "일상어" },
+    { "id": "term-03", "expert": "전문용어", "everyday": "일상어" },
+    { "id": "term-04", "expert": "전문용어", "everyday": "일상어" },
+    { "id": "term-05", "expert": "전문용어", "everyday": "일상어" },
+    { "id": "term-06", "expert": "전문용어", "everyday": "일상어" },
+    { "id": "term-07", "expert": "전문용어", "everyday": "일상어" },
+    { "id": "term-08", "expert": "전문용어", "everyday": "일상어" }
+  ]
+}

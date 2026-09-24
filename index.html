@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fdfcfb">
+  <meta name="description" content="전문용어와 일상어를 연결하고 카드로 살펴보는 커피 언어 파일럿.">
+  <title>커피 언어 실험</title>
+  <link rel="icon" href="./public/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./src/styles.css">
+  <script type="module" src="./src/app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">본문으로 이동</a>
+  <div id="app"><main class="loading">커피 언어 실험을 준비하고 있어요.</main></div>
+  <div id="announcer" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+  <div id="toast" class="toast" role="status" hidden></div>
+  <dialog id="records-dialog" aria-labelledby="records-title"></dialog>
+</body>
+</html>
