@@ -15,6 +15,6 @@ npm start
 
 ## 문항 교체
 
-[원본 시트](https://docs.google.com/spreadsheets/d/1OIjBk8CFBUalBe5jabPWOWUe48Yyuxa6/edit?gid=567838450#gid=567838450)의 **Flavor Wheel Data(pilot)** 82쌍을 사용합니다. 단어장은 전체 또는 대·중분류별로 볼 수 있으며 일상어 아래 구어체를 표시합니다. 분류명은 한국어로 표시합니다. 연결하기는 전문용어·일상어 8·10·12쌍을 표시합니다.
+[원본 시트](https://docs.google.com/spreadsheets/d/1OIjBk8CFBUalBe5jabPWOWUe48Yyuxa6/edit?gid=567838450#gid=567838450)의 **Flavor Wheel Data(pilot)** 82쌍을 사용합니다. 단어장은 대·중·소분류에 한국어와 영어 원문을 함께 표시하고, 카드 뒷면에 일상어·구어체를 보여줍니다. 연결하기는 전문용어와 구어체 대사 8·10·12쌍을 표시합니다.
 
-문항은 [data/terms.json](data/terms.json)의 `expert`·`everyday`·`conversational`을 수정하고 `version`을 갱신한 뒤 다시 빌드합니다.
+문항은 [data/terms.json](data/terms.json)의 `expert`·`expertOriginal`·`everyday`·`conversational`을 수정하고 `version`을 갱신한 뒤 다시 빌드합니다.

@@ -94,7 +94,7 @@ function homeTemplate() {
       <label>문항 수<select id="term-count">${[8,10,12].filter(n=>n<=dataset.terms.length).concat(dataset.terms.length<8?[dataset.terms.length]:[]).map(n=>`<option value="${n}" ${n===count?'selected':''}>${n}쌍</option>`).join('')}</select></label>
     </div><p id="recording-hint" class="settings-hint">${recording?'연결하기는 참여 번호를 입력해야 기록할 수 있어요.':'연결하기는 기록을 남기지 않는 연습 모드예요.'}</p></section>
     <section class="mode-grid" aria-label="실험 선택">
-      <button class="mode-card" data-action="start-match"><span class="mode-number" aria-hidden="true">01</span><h2>연결하기</h2><p>전문용어와 일상어를<br>선으로 연결해요.</p><span class="mode-arrow">${icon('arrow')}</span></button>
+      <button class="mode-card" data-action="start-match"><span class="mode-number" aria-hidden="true">01</span><h2>연결하기</h2><p>전문용어와 대사를<br>선으로 연결해요.</p><span class="mode-arrow">${icon('arrow')}</span></button>
       <button class="mode-card" data-action="start-cards"><span class="mode-number" aria-hidden="true">02</span><h2>단어장</h2><p>전체 카드를 뒤집어<br>일상어를 확인해요.</p><span class="mode-arrow">${icon('arrow')}</span></button>
     </section>
     ${dataset.isDemo?'<p class="home-note">현재 문항은 동작 확인용 예시입니다.</p>':''}
@@ -106,9 +106,9 @@ function nodeTemplate(term, side, index) {
   const linked = Boolean(pairedId);
   const correct = pairedId === term.id;
   const status = match.result && linked ? (correct ? ' correct' : ' incorrect') : '';
-  const text = side === 'left' ? term.expert : term.everyday;
+  const text = side === 'left' ? term.expert : term.conversational;
   const badge = String(index + 1).padStart(2, '0');
-  return `<div class="node-wrap ${side}-slot" style="grid-row:${index+1}"><button class="node ${side}${selected?' selected':''}${linked?' connected':''}${status}" data-side="${side}" data-id="${term.id}" aria-pressed="${selected}" aria-label="${side==='left'?'전문용어':'일상어'} ${badge}, ${escapeHTML(text)}${linked?', 연결됨':''}" ${match.result?'disabled':''}><span class="node-label">${escapeHTML(text)}</span><span class="node-pin" aria-hidden="true"></span>${match.result?`<span class="answer-mark">${icon(correct?'check':'close',16)}</span>`:''}</button>${linked&&!match.result&&side==='left'?`<button class="unlink" data-action="disconnect" data-id="${term.id}" aria-label="전문용어 ${badge} 연결 해제">${icon('close',13)}</button>`:''}</div>`;
+  return `<div class="node-wrap ${side}-slot" style="grid-row:${index+1}"><button class="node ${side}${selected?' selected':''}${linked?' connected':''}${status}" data-side="${side}" data-id="${term.id}" aria-pressed="${selected}" aria-label="${side==='left'?'전문용어':'대사'} ${badge}, ${escapeHTML(text)}${linked?', 연결됨':''}" ${match.result?'disabled':''}><span class="node-label">${escapeHTML(text)}</span><span class="node-pin" aria-hidden="true"></span>${match.result?`<span class="answer-mark">${icon(correct?'check':'close',16)}</span>`:''}</button>${linked&&!match.result&&side==='left'?`<button class="unlink" data-action="disconnect" data-id="${term.id}" aria-label="전문용어 ${badge} 연결 해제">${icon('close',13)}</button>`:''}</div>`;
 }
 function matchTemplate() {
   const linked = Object.keys(match.connections).length;
@@ -117,8 +117,8 @@ function matchTemplate() {
   return `<main id="main" class="work-page match-page">
     <div class="work-topline"><button class="text-back" data-action="home">${icon('back',17)}처음으로</button>${demoNote()}</div>
     <div class="work-heading"><h1>연결하기</h1><p>${done ? '연결한 결과를 확인해 주세요.' : '블록을 끌어 연결하거나, 양쪽을 차례로 눌러 주세요.'}</p></div>
-    <section class="board-panel" aria-label="전문용어와 일상어 연결하기">
-      <div class="board-column-labels"><span>전문용어</span><span>일상어</span></div>
+    <section class="board-panel" aria-label="전문용어와 대사 연결하기">
+      <div class="board-column-labels"><span>전문용어</span><span>대사</span></div>
       <div id="match-board" class="match-board"><svg id="connections" aria-hidden="true"></svg>
         ${match.terms.map((t,i)=>nodeTemplate(t,'left',i)).join('')}
         ${match.right.map((t,i)=>nodeTemplate(t,'right',i)).join('')}
@@ -135,15 +135,18 @@ function cardBackText(term) {
 function categoryName(name) {
   return dataset.categoryLabels?.[name] || name || '미분류';
 }
+function categoryLabel(name) {
+  return `<span class="category-label"><span>${escapeHTML(categoryName(name))}</span><span class="category-original" lang="en">${escapeHTML(name)}</span></span>`;
+}
 function cardLabel(term, flipped) {
-  return `${categoryName(term.category)}, ${categoryName(term.subcategory)}, ${term.expert}, ${flipped?`${cardBackText(term)}, 전문용어 보기`:'일상어와 구어체 보기'}`;
+  return `${categoryName(term.category)}, ${categoryName(term.subcategory)}, ${term.expert}, ${term.expertOriginal}, ${flipped?`${cardBackText(term)}, 전문용어 보기`:'일상어와 구어체 보기'}`;
 }
 function cardTemplate(term) {
   const flipped = cards.flipped.has(term.id);
   return `<button class="flash-card ${flipped?'is-flipped':''}" data-action="flip" data-id="${term.id}" aria-label="${escapeHTML(cardLabel(term,flipped))}" aria-pressed="${flipped}">
     <span class="flash-inner">
-      <span class="flash-face flash-front" aria-hidden="${flipped}"><span class="card-word">${escapeHTML(term.expert)}</span><span class="card-hint">${icon('flip',14)}뒤집기</span></span>
-      <span class="flash-face flash-back" aria-hidden="${!flipped}"><span class="card-side">${escapeHTML(term.expert)}</span><span class="card-copy"><span class="card-word">${escapeHTML(term.everyday)}</span>${term.conversational?`<span class="card-conversational">${escapeHTML(term.conversational)}</span>`:''}</span><span class="card-hint">${icon('flip',14)}뒤집기</span></span>
+      <span class="flash-face flash-front" aria-hidden="${flipped}"><span class="card-term"><span class="card-word">${escapeHTML(term.expert)}</span><span class="card-original" lang="en">${escapeHTML(term.expertOriginal)}</span></span><span class="card-hint">${icon('flip',14)}뒤집기</span></span>
+      <span class="flash-face flash-back" aria-hidden="${!flipped}"><span class="card-side">${escapeHTML(term.expert)} · <span lang="en">${escapeHTML(term.expertOriginal)}</span></span><span class="card-copy"><span class="card-word">${escapeHTML(term.everyday)}</span>${term.conversational?`<span class="card-conversational">${escapeHTML(term.conversational)}</span>`:''}</span><span class="card-hint">${icon('flip',14)}뒤집기</span></span>
     </span>
   </button>`;
 }
@@ -153,7 +156,7 @@ function visibleCardTerms() {
 function subcategoryOptionsTemplate() {
   const selectedGroup = groupTermsByCategory(cards.order).find(group => group.name === cards.category);
   return `<button class="category-filter" data-action="filter-subcategory" data-subcategory="" aria-pressed="${!cards.subcategory}" ${selectedGroup?'':'disabled'}>전체</button>
-    ${selectedGroup?selectedGroup.subgroups.map(group=>`<button class="category-filter" data-action="filter-subcategory" data-subcategory="${escapeHTML(group.name)}" aria-pressed="${cards.subcategory===group.name}">${escapeHTML(categoryName(group.name))}</button>`).join(''):'<span class="filter-placeholder">대분류를 선택해 주세요.</span>'}`;
+    ${selectedGroup?selectedGroup.subgroups.map(group=>`<button class="category-filter" data-action="filter-subcategory" data-subcategory="${escapeHTML(group.name)}" aria-pressed="${cards.subcategory===group.name}">${categoryLabel(group.name)}</button>`).join(''):'<span class="filter-placeholder">대분류를 선택해 주세요.</span>'}`;
 }
 function filterCards(button) {
   const major = button.dataset.action === 'filter-category';
@@ -190,15 +193,15 @@ function cardsTemplate() {
     <div class="wordbook-filters">
       <div class="category-filter-row"><span class="filter-label" id="major-filter-label">대분류</span><div class="category-options" role="group" aria-labelledby="major-filter-label">
         <button class="category-filter" data-action="filter-category" data-category="" aria-pressed="${!cards.category}">전체</button>
-        ${allGroups.map(group=>`<button class="category-filter" data-action="filter-category" data-category="${escapeHTML(group.name)}" aria-pressed="${cards.category===group.name}">${escapeHTML(categoryName(group.name))}</button>`).join('')}
+        ${allGroups.map(group=>`<button class="category-filter" data-action="filter-category" data-category="${escapeHTML(group.name)}" aria-pressed="${cards.category===group.name}">${categoryLabel(group.name)}</button>`).join('')}
       </div></div>
       <div class="category-filter-row"><span class="filter-label" id="minor-filter-label">중분류</span><div id="subcategory-options" class="category-options" role="group" aria-labelledby="minor-filter-label">${subcategoryOptionsTemplate()}</div></div>
     </div>
     <div class="wordbook-groups" aria-label="단어 카드 ${visibleTerms.length}장">${allGroups.map((group,i)=>`
       <section class="wordbook-group" data-category="${escapeHTML(group.name)}" aria-labelledby="category-${i}" ${cards.category&&cards.category!==group.name?'hidden':''}>
-        <h2 class="wordbook-group-title" id="category-${i}"><span class="classification-level">대분류</span>${escapeHTML(categoryName(group.name))}</h2>
+        <h2 class="wordbook-group-title" id="category-${i}"><span class="classification-level">대분류</span>${categoryLabel(group.name)}</h2>
         ${group.subgroups.map((subgroup,j)=>`<section class="wordbook-subgroup" data-subcategory="${escapeHTML(subgroup.name)}" aria-labelledby="subcategory-${i}-${j}" ${cards.subcategory&&cards.subcategory!==subgroup.name?'hidden':''}>
-          <h3 class="wordbook-subgroup-title" id="subcategory-${i}-${j}"><span class="classification-level">중분류</span>${escapeHTML(categoryName(subgroup.name))}</h3>
+          <h3 class="wordbook-subgroup-title" id="subcategory-${i}-${j}"><span class="classification-level">중분류</span>${categoryLabel(subgroup.name)}</h3>
           <div class="flash-grid">${subgroup.terms.map(cardTemplate).join('')}</div>
         </section>`).join('')}
       </section>`).join('')}</div>
@@ -260,7 +263,7 @@ function submit() {
   if (match.result) return;
   try { match.result = evaluate(match.terms,match.connections); } catch(error) { toast(error.message); return; }
   const base = sessionBase('matching',match.startedAt,match.started); match.durationMs = base.durationMs;
-  match.record = { ...base, total: match.result.total, correct: match.result.correct, accuracy: match.result.accuracy,
+  match.record = { ...base, responseType: 'conversational', total: match.result.total, correct: match.result.correct, accuracy: match.result.accuracy,
     completed: true, connectionCount: match.connectionCount, revisionCount: match.revisionCount,
     leftOrder: match.terms.map(t=>t.id), rightOrder: match.right.map(t=>t.id), items: match.result.answers };
   render(); $('.result-panel').tabIndex=-1; $('.result-panel').focus({ preventScroll: true });

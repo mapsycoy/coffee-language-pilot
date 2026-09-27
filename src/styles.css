@@ -134,9 +134,12 @@ button { border: 0; background: transparent; }
 .wordbook-filters { padding: 0 0 24px; margin-bottom: 28px; border-bottom: 1px solid var(--border); }
 .category-filter-row { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 12px; align-items: start; }
 .category-filter-row + .category-filter-row { margin-top: 12px; }
-.filter-label { padding-top: 12px; color: var(--muted); font-size: 12px; }
-.category-options { display: flex; flex-wrap: wrap; gap: 8px; min-height: 40px; }
-.category-filter { min-height: 40px; border: 1px solid var(--border); border-radius: 6px; padding: 8px 12px; background: #fff; font-size: 13px; }
+.filter-label { padding-top: 20px; color: var(--muted); font-size: 12px; }
+.category-options { display: flex; flex-wrap: wrap; gap: 8px; min-height: 56px; }
+.category-filter { min-height: 56px; border: 1px solid var(--border); border-radius: 6px; padding: 8px 12px; background: #fff; font-size: 13px; }
+.category-label { display: inline-flex; flex-direction: column; gap: 4px; line-height: 1.4; }
+.category-original { font-size: 11px; font-weight: 400; color: var(--muted); letter-spacing: 0; }
+.category-filter[aria-pressed="true"] .category-original { color: #f0e8e0; }
 .category-filter:hover:not(:disabled) { border-color: #b7aa9c; }
 .category-filter[aria-pressed="true"] { color: #fff; background: var(--accent); border-color: var(--accent); }
 .category-filter:disabled { color: var(--muted); background: #f5f3f0; border-color: var(--border); }
@@ -146,15 +149,18 @@ button { border: 0; background: transparent; }
 .classification-level { color: var(--muted); font-size: 12px; font-weight: 400; letter-spacing: 0; }
 .wordbook-subgroup { margin-top: 24px; }
 .wordbook-subgroup-title { display: flex; align-items: baseline; gap: 12px; margin: 0 0 12px; font-size: 16px; font-weight: 600; }
+.wordbook-group-title .category-original, .wordbook-subgroup-title .category-original { font-size: 13px; }
 .flash-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; align-items: start; }
 .flash-card { width: 100%; min-width: 0; min-height: 220px; padding: 0; perspective: 1000px; border-radius: 10px; }
 /* Both faces size the same grid cell, so long copy fits before and after a flip. */
 .flash-inner { position: relative; display: grid; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform .4s ease; }
 .is-flipped .flash-inner { transform: rotateY(180deg); }
 .flash-face { position: relative; grid-area: 1 / 1; min-width: 0; min-height: 220px; border: 1px solid var(--border); border-radius: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #fff; backface-visibility: hidden; -webkit-backface-visibility: hidden; padding: 50px 26px 48px; }
-.flash-back { transform: rotateY(180deg); background: #f3eee7; border-color: #ded5c9; align-items: center; justify-content: center; text-align: center; }
+.flash-back { transform: rotateY(180deg); background: #f3eee7; border-color: #ded5c9; align-items: center; justify-content: center; text-align: center; padding-top: 66px; }
 .card-side { position: absolute; top: 20px; left: 26px; right: 26px; font-size: 12px; line-height: 1.5; color: var(--muted); text-align: left; word-break: keep-all; overflow-wrap: anywhere; }
 .card-word { max-width: 100%; font-size: 24px; font-weight: 600; letter-spacing: -.5px; line-height: 1.5; word-break: keep-all; overflow-wrap: anywhere; white-space: pre-line; }
+.card-term { display: flex; flex-direction: column; align-items: center; gap: 8px; max-width: 100%; text-align: center; }
+.card-original { max-width: 100%; color: var(--muted); font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
 .flash-back .card-word { font-size: 16px; font-weight: 400; letter-spacing: -.15px; line-height: 1.75; }
 .card-copy { display: flex; flex-direction: column; align-items: center; gap: 12px; max-width: 100%; }
 .card-conversational { max-width: 100%; font-size: 14px; font-weight: 400; line-height: 1.7; color: #686058; word-break: keep-all; overflow-wrap: anywhere; white-space: pre-line; }

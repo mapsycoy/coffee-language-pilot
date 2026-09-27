@@ -1,5 +1,5 @@
 {
-  "version": "flavor-wheel-pilot-2026-09-27-v2",
+  "version": "flavor-wheel-pilot-2026-09-27-v3",
   "isDemo": false,
   "source": {
     "url": "https://docs.google.com/spreadsheets/d/1OIjBk8CFBUalBe5jabPWOWUe48Yyuxa6/edit?gid=567838450#gid=567838450",
@@ -10,12 +10,14 @@
     "importedOn": "2026-09-27",
     "conversationalColumn": "소분류 구어체 (Conversational Korean)",
     "categoryColumn": "대분류 (Tier 1)",
-    "subcategoryColumn": "중분류 (Tier 2)"
+    "subcategoryColumn": "중분류 (Tier 2)",
+    "expertOriginalColumn": "소분류 (Tier 3)"
   },
   "terms": [
     {
       "id": "flavor-vanilla",
       "expert": "바닐라",
+      "expertOriginal": "Vanilla",
       "everyday": "바닐라 아이스크림",
       "conversational": "바닐라 아이스크림 먹는 것 같아요",
       "category": "Sweet",
@@ -24,6 +26,7 @@
     {
       "id": "flavor-vanillin",
       "expert": "바닐린",
+      "expertOriginal": "Vanillin",
       "everyday": "인공 바닐라향",
       "conversational": "약간 인공적인 바닐라 향이 나요",
       "category": "Sweet",
@@ -32,6 +35,7 @@
     {
       "id": "flavor-overall-sweet",
       "expert": "전체적인 단맛",
+      "expertOriginal": "Overall Sweet",
       "everyday": "기분 좋은 단맛",
       "conversational": "기분 좋게 달달해요",
       "category": "Sweet",
@@ -40,6 +44,7 @@
     {
       "id": "flavor-molasses",
       "expert": "당밀",
+      "expertOriginal": "Molasses",
       "everyday": "흑당, 진득한 단맛",
       "conversational": "흑당 시럽처럼 엄청 끈적하고 달아요",
       "category": "Sweet",
@@ -48,6 +53,7 @@
     {
       "id": "flavor-maple-syrup",
       "expert": "메이플 시럽",
+      "expertOriginal": "Maple Syrup",
       "everyday": "핫케이크 시럽, 메이플 시럽",
       "conversational": "핫케이크 시럽 뿌린 듯한 단맛이에요",
       "category": "Sweet",
@@ -56,6 +62,7 @@
     {
       "id": "flavor-caramelized",
       "expert": "캐러멜화된",
+      "expertOriginal": "Caramelized",
       "everyday": "달고나, 카라멜 마끼아또",
       "conversational": "달고나나 카라멜처럼 찐득하고 달콤해요",
       "category": "Sweet",
@@ -64,6 +71,7 @@
     {
       "id": "flavor-honey",
       "expert": "꿀",
+      "expertOriginal": "Honey",
       "everyday": "꿀물, 조청",
       "conversational": "달달한 꿀물 같아요",
       "category": "Sweet",
@@ -72,6 +80,7 @@
     {
       "id": "flavor-black-tea",
       "expert": "홍차",
+      "expertOriginal": "Black Tea",
       "everyday": "실론티, 홍차",
       "conversational": "은은한 홍차 마시는 느낌이에요",
       "category": "Floral",
@@ -80,6 +89,7 @@
     {
       "id": "flavor-chamomile",
       "expert": "캐모마일",
+      "expertOriginal": "Chamomile",
       "everyday": "국화차, 허브티",
       "conversational": "따뜻한 캐모마일 티 같아요",
       "category": "Floral",
@@ -88,6 +98,7 @@
     {
       "id": "flavor-rose",
       "expert": "장미",
+      "expertOriginal": "Rose",
       "everyday": "장미향, 은은한 꽃향기",
       "conversational": "은은하게 장미꽃 향기가 올라와요",
       "category": "Floral",
@@ -96,6 +107,7 @@
     {
       "id": "flavor-jasmine",
       "expert": "재스민",
+      "expertOriginal": "Jasmine",
       "everyday": "자스민차, 꽃차",
       "conversational": "향긋한 자스민 꽃차 같아요",
       "category": "Floral",
@@ -104,6 +116,7 @@
     {
       "id": "flavor-blackberry",
       "expert": "블랙베리",
+      "expertOriginal": "Blackberry",
       "everyday": "진하고 어두운 베리맛",
       "conversational": "새콤달콤하고 진한 베리맛이에요",
       "category": "Fruity",
@@ -112,6 +125,7 @@
     {
       "id": "flavor-raspberry",
       "expert": "라즈베리",
+      "expertOriginal": "Raspberry",
       "everyday": "산딸기, 새콤한 베리맛",
       "conversational": "산딸기처럼 새콤상큼해요",
       "category": "Fruity",
@@ -120,6 +134,7 @@
     {
       "id": "flavor-blueberry",
       "expert": "블루베리",
+      "expertOriginal": "Blueberry",
       "everyday": "블루베리 껌, 블루베리 주스",
       "conversational": "진한 블루베리 주스 같아요",
       "category": "Fruity",
@@ -128,6 +143,7 @@
     {
       "id": "flavor-strawberry",
       "expert": "딸기",
+      "expertOriginal": "Strawberry",
       "everyday": "딸기잼, 딸기 주스",
       "conversational": "달콤한 딸기잼 같아요",
       "category": "Fruity",
@@ -136,6 +152,7 @@
     {
       "id": "flavor-raisin",
       "expert": "건포도",
+      "expertOriginal": "Raisin",
       "everyday": "건포도, 말린 과일 단맛",
       "conversational": "건포도처럼 쫀득하고 달달해요",
       "category": "Fruity",
@@ -144,6 +161,7 @@
     {
       "id": "flavor-prune",
       "expert": "건자두 (푸룬)",
+      "expertOriginal": "Prune",
       "everyday": "말린 자두(푸룬), 진득한 과일맛",
       "conversational": "말린 자두처럼 묵직한 단맛이 나요",
       "category": "Fruity",
@@ -152,6 +170,7 @@
     {
       "id": "flavor-coconut",
       "expert": "코코넛",
+      "expertOriginal": "Coconut",
       "everyday": "코코넛 칩, 빠다코코낫 과자",
       "conversational": "고소하고 달달한 코코넛 과자 같아요",
       "category": "Fruity",
@@ -160,6 +179,7 @@
     {
       "id": "flavor-cherry",
       "expert": "체리",
+      "expertOriginal": "Cherry",
       "everyday": "체리 사탕, 통조림 체리",
       "conversational": "체리 사탕이나 통조림 체리 맛이에요",
       "category": "Fruity",
@@ -168,6 +188,7 @@
     {
       "id": "flavor-pomegranate",
       "expert": "석류",
+      "expertOriginal": "Pomegranate",
       "everyday": "석류즙, 새콤달콤한 맛",
       "conversational": "석류처럼 새콤달콤해요",
       "category": "Fruity",
@@ -176,6 +197,7 @@
     {
       "id": "flavor-pineapple",
       "expert": "파인애플",
+      "expertOriginal": "Pineapple",
       "everyday": "파인애플 통조림, 환타 파인애플",
       "conversational": "파인애플 통조림처럼 달고 상큼해요",
       "category": "Fruity",
@@ -184,6 +206,7 @@
     {
       "id": "flavor-grape",
       "expert": "포도",
+      "expertOriginal": "Grape",
       "everyday": "포도 주스, 폴라포",
       "conversational": "찐득한 포도 주스 맛이 나요",
       "category": "Fruity",
@@ -192,6 +215,7 @@
     {
       "id": "flavor-apple",
       "expert": "사과",
+      "expertOriginal": "Apple",
       "everyday": "사과즙, 피크닉(사과 음료)",
       "conversational": "상큼달달한 사과즙 같아요",
       "category": "Fruity",
@@ -200,6 +224,7 @@
     {
       "id": "flavor-peach",
       "expert": "복숭아",
+      "expertOriginal": "Peach",
       "everyday": "황도 통조림, 쿨피스(복숭아)",
       "conversational": "복숭아 통조림처럼 달콤해요",
       "category": "Fruity",
@@ -208,6 +233,7 @@
     {
       "id": "flavor-pear",
       "expert": "배",
+      "expertOriginal": "Pear",
       "everyday": "갈아만든 배, 배즙",
       "conversational": "시원한 배즙이나 갈아만든 배 같아요",
       "category": "Fruity",
@@ -216,6 +242,7 @@
     {
       "id": "flavor-grapefruit",
       "expert": "자몽",
+      "expertOriginal": "Grapefruit",
       "everyday": "자몽 에이드, 쌉싸름한 귤",
       "conversational": "자몽처럼 쌉싸름하고 상큼해요",
       "category": "Fruity",
@@ -224,6 +251,7 @@
     {
       "id": "flavor-orange",
       "expert": "오렌지",
+      "expertOriginal": "Orange",
       "everyday": "오렌지 주스, 감귤",
       "conversational": "새콤달콤한 오렌지 주스 맛이에요",
       "category": "Fruity",
@@ -232,6 +260,7 @@
     {
       "id": "flavor-lemon",
       "expert": "레몬",
+      "expertOriginal": "Lemon",
       "everyday": "레몬즙, 레모나",
       "conversational": "레몬처럼 침 고이게 셔요",
       "category": "Fruity",
@@ -240,6 +269,7 @@
     {
       "id": "flavor-lime",
       "expert": "라임",
+      "expertOriginal": "Lime",
       "everyday": "모히또, 라임 탄산수",
       "conversational": "모히또에 들어간 라임처럼 상쾌해요",
       "category": "Fruity",
@@ -248,6 +278,7 @@
     {
       "id": "flavor-sour-aromatics",
       "expert": "신향",
+      "expertOriginal": "Sour Aromatics",
       "everyday": "시큼한 냄새",
       "conversational": "시큼한 냄새가 훅 나요",
       "category": "Sour/Fermented",
@@ -256,6 +287,7 @@
     {
       "id": "flavor-acetic-acid",
       "expert": "아세트산 (초산)",
+      "expertOriginal": "Acetic Acid",
       "everyday": "식초 같이 찌르는 신맛",
       "conversational": "식초처럼 코를 찌르는 신맛이에요",
       "category": "Sour/Fermented",
@@ -264,6 +296,7 @@
     {
       "id": "flavor-butyric-acid",
       "expert": "부티르산 (낙산)",
+      "expertOriginal": "Butyric Acid",
       "everyday": "발 냄새, 치즈 썩은내",
       "conversational": "꼬릿꼬릿한 발 냄새나 상한 치즈 냄새나요",
       "category": "Sour/Fermented",
@@ -272,6 +305,7 @@
     {
       "id": "flavor-isovaleric-acid",
       "expert": "이소발레르산",
+      "expertOriginal": "Isovaleric Acid",
       "everyday": "땀 냄새, 꼬릿한 냄새",
       "conversational": "땀 냄새처럼 퀴퀴하고 꼬릿해요",
       "category": "Sour/Fermented",
@@ -280,6 +314,7 @@
     {
       "id": "flavor-citric-acid",
       "expert": "구연산 (시트르산)",
+      "expertOriginal": "Citric Acid",
       "everyday": "귤껍질이나 레몬 같은 상큼한 신맛",
       "conversational": "레몬이나 귤처럼 상큼하게 셔요",
       "category": "Sour/Fermented",
@@ -288,6 +323,7 @@
     {
       "id": "flavor-malic-acid",
       "expert": "사과산 (말산)",
+      "expertOriginal": "Malic Acid",
       "everyday": "풋사과나 청포도 같은 신맛",
       "conversational": "풋사과 베어 문 것처럼 새콤해요",
       "category": "Sour/Fermented",
@@ -296,6 +332,7 @@
     {
       "id": "flavor-winey",
       "expert": "와인 같은",
+      "expertOriginal": "Winey",
       "everyday": "레드 와인, 포도주 발효된 맛",
       "conversational": "잘 익은 레드 와인 마시는 것 같아요",
       "category": "Sour/Fermented",
@@ -304,6 +341,7 @@
     {
       "id": "flavor-whiskey",
       "expert": "위스키",
+      "expertOriginal": "Whiskey",
       "everyday": "위스키, 양주 느낌",
       "conversational": "위스키처럼 술 향이 싹 돌아요",
       "category": "Sour/Fermented",
@@ -312,6 +350,7 @@
     {
       "id": "flavor-fermented",
       "expert": "발효된",
+      "expertOriginal": "Fermented",
       "everyday": "술빵, 콤부차 같은 발효된 맛",
       "conversational": "콤부차나 술빵처럼 발효된 맛이 나요",
       "category": "Sour/Fermented",
@@ -320,6 +359,7 @@
     {
       "id": "flavor-overripe",
       "expert": "과숙된",
+      "expertOriginal": "Overripe",
       "everyday": "물러진 과일, 너무 푹 익은 과일",
       "conversational": "과일이 너무 푹 익어서 물러진 느낌이에요",
       "category": "Sour/Fermented",
@@ -328,6 +368,7 @@
     {
       "id": "flavor-olive-oil",
       "expert": "올리브 오일",
+      "expertOriginal": "Olive Oil",
       "everyday": "올리브유",
       "conversational": "부드러운 올리브 오일 향이 나요",
       "category": "Green/Vegetative",
@@ -336,6 +377,7 @@
     {
       "id": "flavor-raw",
       "expert": "날것의",
+      "expertOriginal": "Raw",
       "everyday": "생고구마, 익히지 않은 맛",
       "conversational": "안 익힌 생고구마 먹는 것 같아요",
       "category": "Green/Vegetative",
@@ -344,6 +386,7 @@
     {
       "id": "flavor-under-roasted",
       "expert": "덜 로스팅된",
+      "expertOriginal": "Under-roasted",
       "everyday": "덜 볶아진 풋내",
       "conversational": "덜 볶아져서 풋내가 살짝 나요",
       "category": "Green/Vegetative",
@@ -352,6 +395,7 @@
     {
       "id": "flavor-peapod",
       "expert": "완두콩 꼬투리",
+      "expertOriginal": "Peapod",
       "everyday": "삶은 완두콩, 풋콩",
       "conversational": "삶은 완두콩 냄새가 나요",
       "category": "Green/Vegetative",
@@ -360,6 +404,7 @@
     {
       "id": "flavor-fresh",
       "expert": "신선한",
+      "expertOriginal": "Fresh",
       "everyday": "싱그러운 풀잎 내음",
       "conversational": "방금 벤 풀처럼 싱그러운 냄새예요",
       "category": "Green/Vegetative",
@@ -368,6 +413,7 @@
     {
       "id": "flavor-dark-green",
       "expert": "짙은 녹색",
+      "expertOriginal": "Dark Green",
       "everyday": "진한 녹즙, 풀비린내",
       "conversational": "진한 녹즙이나 풀비린내가 나요",
       "category": "Green/Vegetative",
@@ -376,6 +422,7 @@
     {
       "id": "flavor-vegetative",
       "expert": "식물성",
+      "expertOriginal": "Vegetative",
       "everyday": "채소 간 물, 야채 느낌",
       "conversational": "야채 달인 물 같은 느낌이에요",
       "category": "Green/Vegetative",
@@ -384,6 +431,7 @@
     {
       "id": "flavor-hay-like",
       "expert": "건초 같은",
+      "expertOriginal": "Hay-like",
       "everyday": "마른 지푸라기, 건초 냄새",
       "conversational": "바짝 마른 지푸라기 냄새 같아요",
       "category": "Green/Vegetative",
@@ -392,6 +440,7 @@
     {
       "id": "flavor-herb-like",
       "expert": "허브 같은",
+      "expertOriginal": "Herb-like",
       "everyday": "허브티, 한약재(쑥 등)",
       "conversational": "건강한 허브티나 약초 냄새가 나요",
       "category": "Green/Vegetative",
@@ -400,6 +449,7 @@
     {
       "id": "flavor-beany",
       "expert": "콩 같은",
+      "expertOriginal": "Beany",
       "everyday": "콩국수, 두유, 콩 비린내",
       "conversational": "콩국수나 두유처럼 콩 냄새가 확 나요",
       "category": "Green/Vegetative",
@@ -408,6 +458,7 @@
     {
       "id": "flavor-stale",
       "expert": "오래된 (군내)",
+      "expertOriginal": "Stale",
       "everyday": "오래 방치된 묵은내, 쩐내",
       "conversational": "오래 방치해둬서 묵은내가 나요",
       "category": "Other",
@@ -416,6 +467,7 @@
     {
       "id": "flavor-cardboard",
       "expert": "판지",
+      "expertOriginal": "Cardboard",
       "everyday": "택배 상자(종이 박스) 냄새",
       "conversational": "종이 박스나 택배 상자 냄새가 나요",
       "category": "Other",
@@ -424,6 +476,7 @@
     {
       "id": "flavor-papery",
       "expert": "종이 같은",
+      "expertOriginal": "Papery",
       "everyday": "젖은 종이, 종이 씹는 맛",
       "conversational": "젖은 종이 씹는 느낌이에요",
       "category": "Other",
@@ -432,6 +485,7 @@
     {
       "id": "flavor-woody",
       "expert": "나무 같은",
+      "expertOriginal": "Woody",
       "everyday": "나무젓가락, 연필심, 나무껍질",
       "conversational": "나무 젓가락이나 연필심 냄새 같아요",
       "category": "Other",
@@ -440,6 +494,7 @@
     {
       "id": "flavor-moldy-damp",
       "expert": "곰팡이 핀 / 축축한",
+      "expertOriginal": "Moldy/Damp",
       "everyday": "반지하 냄새, 축축한 지하실",
       "conversational": "비 오는 날 반지하처럼 축축해요",
       "category": "Other",
@@ -448,6 +503,7 @@
     {
       "id": "flavor-musty-dusty",
       "expert": "곰팡내 / 먼지 냄새",
+      "expertOriginal": "Musty/Dusty",
       "everyday": "오래된 다락방, 먼지 냄새",
       "conversational": "먼지 쌓인 다락방 냄새 같아요",
       "category": "Other",
@@ -456,6 +512,7 @@
     {
       "id": "flavor-musty-earthy",
       "expert": "곰팡내 / 흙내",
+      "expertOriginal": "Musty/Earthy",
       "everyday": "비 온 뒤 흙내음, 흙 묻은 감자",
       "conversational": "비 온 뒤 흙 냄새나 흙 묻은 감자 같아요",
       "category": "Other",
@@ -464,6 +521,7 @@
     {
       "id": "flavor-animalic",
       "expert": "동물성",
+      "expertOriginal": "Animalic",
       "everyday": "가죽 소파, 짐승 냄새",
       "conversational": "가죽 소파나 동물 냄새 같은 게 나요",
       "category": "Other",
@@ -472,6 +530,7 @@
     {
       "id": "flavor-bitter",
       "expert": "쓴맛",
+      "expertOriginal": "Bitter",
       "everyday": "한약, 사약 같은 강한 쓴맛",
       "conversational": "한약이나 사약처럼 엄청 써요",
       "category": "Other",
@@ -480,6 +539,7 @@
     {
       "id": "flavor-salty",
       "expert": "짠맛",
+      "expertOriginal": "Salty",
       "everyday": "소금기, 짭짤한 맛",
       "conversational": "짭짤하게 소금기가 느껴져요",
       "category": "Other",
@@ -488,6 +548,7 @@
     {
       "id": "flavor-medicinal",
       "expert": "약 같은",
+      "expertOriginal": "Medicinal",
       "everyday": "치과 냄새, 물약, 병원 냄새",
       "conversational": "치과나 소독약 같은 병원 냄새가 나요",
       "category": "Other",
@@ -496,6 +557,7 @@
     {
       "id": "flavor-petroleum",
       "expert": "석유",
+      "expertOriginal": "Petroleum",
       "everyday": "주유소(기름) 냄새",
       "conversational": "주유소 가면 나는 기름 냄새 같아요",
       "category": "Other",
@@ -504,6 +566,7 @@
     {
       "id": "flavor-skunky",
       "expert": "스컹크 같은",
+      "expertOriginal": "Skunky",
       "everyday": "노린내",
       "conversational": "스컹크 방귀처럼 노린내가 나요",
       "category": "Other",
@@ -512,6 +575,7 @@
     {
       "id": "flavor-rubber",
       "expert": "고무",
+      "expertOriginal": "Rubber",
       "everyday": "고무줄, 타이어 타는 냄새",
       "conversational": "고무줄이나 타이어 타는 냄새가 나요",
       "category": "Other",
@@ -520,6 +584,7 @@
     {
       "id": "flavor-pipe-tobacco",
       "expert": "파이프 담배",
+      "expertOriginal": "Pipe Tobacco",
       "everyday": "두꺼운 시가 향",
       "conversational": "두꺼운 시가 피울 때 나는 냄새 같아요",
       "category": "Roasted",
@@ -528,6 +593,7 @@
     {
       "id": "flavor-tobacco",
       "expert": "담배",
+      "expertOriginal": "Tobacco",
       "everyday": "담뱃잎, 재떨이 냄새",
       "conversational": "담뱃잎이나 재떨이 냄새가 나요",
       "category": "Roasted",
@@ -536,6 +602,7 @@
     {
       "id": "flavor-acrid",
       "expert": "매캐한",
+      "expertOriginal": "Acrid",
       "everyday": "매캐하고 코를 찌르는 연기",
       "conversational": "코를 찌르는 매캐한 연기 같아요",
       "category": "Roasted",
@@ -544,6 +611,7 @@
     {
       "id": "flavor-ashy",
       "expert": "재 같은",
+      "expertOriginal": "Ashy",
       "everyday": "담뱃재 냄새",
       "conversational": "담뱃재 냄새 같아요",
       "category": "Roasted",
@@ -552,6 +620,7 @@
     {
       "id": "flavor-smoky",
       "expert": "훈연의 (스모키)",
+      "expertOriginal": "Smoky",
       "everyday": "바베큐장 연기, 훈제(스모키)향",
       "conversational": "캠핑장에서 맡는 바베큐 연기 향이에요",
       "category": "Roasted",
@@ -560,6 +629,7 @@
     {
       "id": "flavor-brown-roast",
       "expert": "갈색, 로스팅",
+      "expertOriginal": "Brown, Roast",
       "everyday": "구수한 누룽지, 볶은 곡물",
       "conversational": "누룽지 끓인 것처럼 구수해요",
       "category": "Roasted",
@@ -568,6 +638,7 @@
     {
       "id": "flavor-grain",
       "expert": "곡류",
+      "expertOriginal": "Grain",
       "everyday": "미숫가루, 율무차",
       "conversational": "미숫가루 타 먹는 것처럼 고소해요",
       "category": "Roasted",
@@ -576,6 +647,7 @@
     {
       "id": "flavor-malt",
       "expert": "맥아",
+      "expertOriginal": "Malt",
       "everyday": "보리차, 엿기름",
       "conversational": "진하게 끓인 보리차 같아요",
       "category": "Roasted",
@@ -584,6 +656,7 @@
     {
       "id": "flavor-pungent",
       "expert": "톡 쏘는 (자극적인)",
+      "expertOriginal": "Pungent",
       "everyday": "코가 찡하고 자극적인 향",
       "conversational": "코끝이 찡해질 정도로 향이 강해요",
       "category": "Spices",
@@ -592,6 +665,7 @@
     {
       "id": "flavor-pepper",
       "expert": "후추",
+      "expertOriginal": "Pepper",
       "everyday": "통후추, 알싸한 맛",
       "conversational": "통후추처럼 알싸한 느낌이에요",
       "category": "Spices",
@@ -600,6 +674,7 @@
     {
       "id": "flavor-anise",
       "expert": "아니스",
+      "expertOriginal": "Anise",
       "everyday": "팔각, 강한 향신료(마라탕 향)",
       "conversational": "마라탕에 들어간 팔각처럼 향신료 냄새가 나요",
       "category": "Spices",
@@ -608,6 +683,7 @@
     {
       "id": "flavor-nutmeg",
       "expert": "육두구",
+      "expertOriginal": "Nutmeg",
       "everyday": "육두구(카레 스파이스 향)",
       "conversational": "카레에 들어가는 향신료 느낌이에요",
       "category": "Spices",
@@ -616,6 +692,7 @@
     {
       "id": "flavor-cinnamon",
       "expert": "계피",
+      "expertOriginal": "Cinnamon",
       "everyday": "수정과, 시나몬롤, 츄러스",
       "conversational": "츄러스나 수정과 먹을 때 나는 계피 향이에요",
       "category": "Spices",
@@ -624,6 +701,7 @@
     {
       "id": "flavor-clove",
       "expert": "정향",
+      "expertOriginal": "Clove",
       "everyday": "정향(치과 소독약 향), 향신료",
       "conversational": "치과 소독약 같은 진한 향신료 냄새예요",
       "category": "Spices",
@@ -632,6 +710,7 @@
     {
       "id": "flavor-peanuts",
       "expert": "땅콩",
+      "expertOriginal": "Peanuts",
       "everyday": "구운 땅콩, 땅콩버터",
       "conversational": "구운 땅콩이나 땅콩버터처럼 고소해요",
       "category": "Nutty/Cocoa",
@@ -640,6 +719,7 @@
     {
       "id": "flavor-hazelnut",
       "expert": "헤이즐넛",
+      "expertOriginal": "Hazelnut",
       "everyday": "헤이즐넛 시럽, 페레로로쉐",
       "conversational": "카페에서 파는 헤이즐넛 시럽 향이에요",
       "category": "Nutty/Cocoa",
@@ -648,6 +728,7 @@
     {
       "id": "flavor-almond",
       "expert": "아몬드",
+      "expertOriginal": "Almond",
       "everyday": "구운 아몬드, 하루견과",
       "conversational": "오도독 씹어먹는 구운 아몬드 같아요",
       "category": "Nutty/Cocoa",
@@ -656,6 +737,7 @@
     {
       "id": "flavor-chocolate",
       "expert": "초콜릿",
+      "expertOriginal": "Chocolate",
       "everyday": "밀크 초콜릿, 핫초코(코코아)",
       "conversational": "부드럽고 달콤한 밀크 초콜릿 같아요",
       "category": "Nutty/Cocoa",
@@ -664,6 +746,7 @@
     {
       "id": "flavor-dark-chocolate",
       "expert": "다크 초콜릿",
+      "expertOriginal": "Dark Chocolate",
       "everyday": "카카오닙스, 쌉싸름한 다크 초콜릿",
       "conversational": "카카오닙스처럼 쌉싸름한 초콜릿 맛이에요",
       "category": "Nutty/Cocoa",
