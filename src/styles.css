@@ -23,6 +23,7 @@
   --accent: #594536;
 }
 * { box-sizing: border-box; }
+html { scrollbar-gutter: stable; }
 body { margin: 0; min-width: 0; }
 button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
@@ -127,18 +128,20 @@ button { border: 0; background: transparent; }
 .result-actions { display: flex; align-items: center; gap: 18px; }
 .save-note { margin-top: 20px; font-size: 13px; color: var(--muted); }
 .result-note { margin-top: 18px; font-size: 12px; line-height: 1.7; color: var(--muted); }
-.cards-page { width: min(1040px, calc(100% - 48px)); }
+.cards-page { width: min(1040px, calc(100% - 48px)); overflow-anchor: none; }
 .cards-page .work-topline { margin-bottom: 16px; }
 .cards-page .work-heading { margin-bottom: 24px; }
 .wordbook-filters { padding: 0 0 24px; margin-bottom: 28px; border-bottom: 1px solid var(--border); }
 .category-filter-row { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 12px; align-items: start; }
 .category-filter-row + .category-filter-row { margin-top: 12px; }
 .filter-label { padding-top: 12px; color: var(--muted); font-size: 12px; }
-.category-options { display: flex; flex-wrap: wrap; gap: 8px; }
+.category-options { display: flex; flex-wrap: wrap; gap: 8px; min-height: 40px; }
 .category-filter { min-height: 40px; border: 1px solid var(--border); border-radius: 6px; padding: 8px 12px; background: #fff; font-size: 13px; }
-.category-filter:hover { border-color: #b7aa9c; }
+.category-filter:hover:not(:disabled) { border-color: #b7aa9c; }
 .category-filter[aria-pressed="true"] { color: #fff; background: var(--accent); border-color: var(--accent); }
-.wordbook-group + .wordbook-group { margin-top: 48px; padding-top: 32px; border-top: 1px solid var(--border); }
+.category-filter:disabled { color: var(--muted); background: #f5f3f0; border-color: var(--border); }
+.filter-placeholder { align-self: center; color: var(--muted); font-size: 12px; padding: 8px 4px; }
+.wordbook-group:not([hidden]) ~ .wordbook-group:not([hidden]) { margin-top: 48px; padding-top: 32px; border-top: 1px solid var(--border); }
 .wordbook-group-title { display: flex; align-items: baseline; gap: 12px; margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -.5px; }
 .classification-level { color: var(--muted); font-size: 12px; font-weight: 400; letter-spacing: 0; }
 .wordbook-subgroup { margin-top: 24px; }
