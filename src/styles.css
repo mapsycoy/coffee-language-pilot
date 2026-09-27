@@ -100,6 +100,7 @@ button { border: 0; background: transparent; }
 .node.connected { border-color: #b7aa9c; }
 .node.selected { border-color: var(--accent); background: #f3eee7; box-shadow: 0 0 0 1px var(--accent); }
 .node-label { min-width: 0; font-size: 16px; line-height: 1.7; word-break: keep-all; overflow-wrap: anywhere; white-space: pre-line; }
+.node-translation { color: var(--muted); font-size: 14px; }
 .node-pin { position: absolute; top: 50%; width: 9px; height: 9px; border: 1px solid #b7aa9c; border-radius: 50%; background: #fff; transform: translateY(-50%); }
 .left .node-pin { right: -5px; }
 .right .node-pin { left: -5px; }
