@@ -1,4 +1,4 @@
-import { cp, lstat, mkdir, readFile, realpath, rm } from 'node:fs/promises';
+import { cp, lstat, mkdir, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { validateDataset } from '../src/model.js';
@@ -21,4 +21,8 @@ await mkdir(output);
 await Promise.all(['index.html', 'src', 'data', 'public'].map(entry =>
   cp(resolve(root, entry), resolve(output, entry), { recursive: true })
 ));
+// The browser needs the vocabulary, not the private source sheet's metadata.
+const publicDataset = { ...dataset };
+delete publicDataset.source;
+await writeFile(resolve(output, 'data/terms.json'), JSON.stringify(publicDataset, null, 2) + '\n');
 console.log(`빌드 완료: ${output}\n문항 ${dataset.terms.length}쌍 · ${dataset.version}`);
