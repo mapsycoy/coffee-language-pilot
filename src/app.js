@@ -1,4 +1,4 @@
-import { validateDataset, shuffle, connectPair, evaluate, resultsToCSV } from './model.js';
+import { validateDataset, shuffle, connectPair, evaluate, resultsToCSV, groupTermsByCategory } from './model.js';
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const escapeHTML = value => String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
@@ -129,21 +129,53 @@ function matchTemplate() {
       `<div class="match-actions"><span class="timer">진행 시간 <span id="timer">${duration(performance.now()-match.started)}</span></span><button class="primary-button" data-action="submit" ${linked!==n?'disabled':''}>결과 확인</button></div>`}
   </main>`;
 }
-function cardTemplate(term, index) {
+function cardBackText(term) {
+  return [term.everyday, term.conversational].filter(Boolean).join(', ');
+}
+function categoryName(name) {
+  return dataset.categoryLabels?.[name] || name || '미분류';
+}
+function cardLabel(term, flipped) {
+  return `${categoryName(term.category)}, ${categoryName(term.subcategory)}, ${term.expert}, ${flipped?`${cardBackText(term)}, 전문용어 보기`:'일상어와 구어체 보기'}`;
+}
+function cardTemplate(term) {
   const flipped = cards.flipped.has(term.id);
-  const number = String(index + 1).padStart(2, '0');
-  return `<button class="flash-card ${flipped?'is-flipped':''}" data-action="flip" data-id="${term.id}" aria-label="${index+1}번 카드, ${escapeHTML(flipped?term.everyday:term.expert)}, ${flipped?'전문용어':'일상어'} 보기" aria-pressed="${flipped}">
+  return `<button class="flash-card ${flipped?'is-flipped':''}" data-action="flip" data-id="${term.id}" aria-label="${escapeHTML(cardLabel(term,flipped))}" aria-pressed="${flipped}">
     <span class="flash-inner">
-      <span class="flash-face flash-front" aria-hidden="${flipped}"><span class="card-side">${number}</span><span class="card-word">${escapeHTML(term.expert)}</span><span class="card-hint">${icon('flip',14)}뒤집기</span></span>
-      <span class="flash-face flash-back" aria-hidden="${!flipped}"><span class="card-side">${number}</span><span class="card-word">${escapeHTML(term.everyday)}</span><span class="card-hint">${icon('flip',14)}뒤집기</span></span>
+      <span class="flash-face flash-front" aria-hidden="${flipped}"><span class="card-word">${escapeHTML(term.expert)}</span><span class="card-hint">${icon('flip',14)}뒤집기</span></span>
+      <span class="flash-face flash-back" aria-hidden="${!flipped}"><span class="card-side">${escapeHTML(term.expert)}</span><span class="card-copy"><span class="card-word">${escapeHTML(term.everyday)}</span>${term.conversational?`<span class="card-conversational">${escapeHTML(term.conversational)}</span>`:''}</span><span class="card-hint">${icon('flip',14)}뒤집기</span></span>
     </span>
   </button>`;
 }
+function visibleCardTerms() {
+  return cards.order.filter(term => (!cards.category || term.category === cards.category) && (!cards.subcategory || term.subcategory === cards.subcategory));
+}
 function cardsTemplate() {
+  const allGroups = groupTermsByCategory(cards.order);
+  const selectedGroup = allGroups.find(group => group.name === cards.category);
+  const visibleTerms = visibleCardTerms();
+  const groups = groupTermsByCategory(visibleTerms);
   return `<main id="main" class="work-page cards-page">
     <div class="work-topline"><button class="text-back" data-action="home">${icon('back',17)}처음으로</button>${demoNote()}</div>
-    <div class="work-heading"><h1>단어장</h1><p>궁금한 카드를 눌러 일상어를 확인해 보세요.</p></div>
-    <section class="flash-grid" aria-label="단어 카드 ${cards.order.length}장">${cards.order.map(cardTemplate).join('')}</section>
+    <div class="work-heading"><h1>단어장</h1><p>궁금한 카드를 눌러 일상어와 구어체 표현을 확인해 보세요.</p></div>
+    <div class="wordbook-filters">
+      <div class="category-filter-row"><span class="filter-label" id="major-filter-label">대분류</span><div class="category-options" role="group" aria-labelledby="major-filter-label">
+        <button class="category-filter" data-action="filter-category" data-category="" aria-pressed="${!cards.category}">전체</button>
+        ${allGroups.map(group=>`<button class="category-filter" data-action="filter-category" data-category="${escapeHTML(group.name)}" aria-pressed="${cards.category===group.name}">${escapeHTML(categoryName(group.name))}</button>`).join('')}
+      </div></div>
+      ${selectedGroup?`<div class="category-filter-row"><span class="filter-label" id="minor-filter-label">중분류</span><div class="category-options" role="group" aria-labelledby="minor-filter-label">
+        <button class="category-filter" data-action="filter-subcategory" data-subcategory="" aria-pressed="${!cards.subcategory}">전체</button>
+        ${selectedGroup.subgroups.map(group=>`<button class="category-filter" data-action="filter-subcategory" data-subcategory="${escapeHTML(group.name)}" aria-pressed="${cards.subcategory===group.name}">${escapeHTML(categoryName(group.name))}</button>`).join('')}
+      </div></div>`:''}
+    </div>
+    <div class="wordbook-groups" aria-label="단어 카드 ${visibleTerms.length}장">${groups.map((group,i)=>`
+      <section class="wordbook-group" aria-labelledby="category-${i}">
+        <h2 class="wordbook-group-title" id="category-${i}"><span class="classification-level">대분류</span>${escapeHTML(categoryName(group.name))}</h2>
+        ${group.subgroups.map((subgroup,j)=>`<section class="wordbook-subgroup" aria-labelledby="subcategory-${i}-${j}">
+          <h3 class="wordbook-subgroup-title" id="subcategory-${i}-${j}"><span class="classification-level">중분류</span>${escapeHTML(categoryName(subgroup.name))}</h3>
+          <div class="flash-grid">${subgroup.terms.map(cardTemplate).join('')}</div>
+        </section>`).join('')}
+      </section>`).join('')}</div>
   </main>`;
 }
 function render(focus = false) {
@@ -177,7 +209,7 @@ function startMatch() {
 function startCards() {
   if (!supportedScreen.matches) return;
   readSettings();
-  cards = { order: [...dataset.terms], flipped: new Set() };
+  cards = { order: [...dataset.terms], flipped: new Set(), category: null, subcategory: null };
   view = 'cards'; render(true);
 }
 function link(left, right) {
@@ -262,6 +294,14 @@ document.addEventListener('click',event=>{
     case 'reset-connections':match.revisionCount+=Object.keys(match.connections).length;match.connections={};match.selected=null;render();say('연결을 초기화했습니다.');break;
     case 'toggle-solutions':match.showSolutions=!match.showSolutions;render();break;
     case 'flip':flipCard(button);break;
+    case 'filter-category':
+      cards.category=button.dataset.category||null;cards.subcategory=null;render();
+      $('[data-action="filter-category"][aria-pressed="true"]').focus({preventScroll:true});
+      say(`${cards.category?categoryName(cards.category):'전체'}, 단어 카드 ${visibleCardTerms().length}장`);break;
+    case 'filter-subcategory':
+      cards.subcategory=button.dataset.subcategory||null;render();
+      $('[data-action="filter-subcategory"][aria-pressed="true"]').focus({preventScroll:true});
+      say(`${cards.subcategory?categoryName(cards.subcategory):'중분류 전체'}, 단어 카드 ${visibleCardTerms().length}장`);break;
     case 'export-csv':download(resultsToCSV(records),'text/csv;charset=utf-8',`coffee-pilot-${new Date().toISOString().slice(0,10)}.csv`);break;
     case 'export-json':download(JSON.stringify(records,null,2),'application/json',`coffee-pilot-${new Date().toISOString().slice(0,10)}.json`);break;
   }
@@ -275,10 +315,10 @@ function flipCard(card) {
   else cards.flipped.delete(term.id);
   card.classList.toggle('is-flipped', flipped);
   card.setAttribute('aria-pressed', String(flipped));
-  card.setAttribute('aria-label', `${index+1}번 카드, ${flipped?term.everyday:term.expert}, ${flipped?'전문용어':'일상어'} 보기`);
+  card.setAttribute('aria-label', cardLabel(term,flipped));
   $('.flash-front',card).setAttribute('aria-hidden',String(flipped));
   $('.flash-back',card).setAttribute('aria-hidden',String(!flipped));
-  say(`${index+1}번 카드, ${flipped?term.everyday:term.expert}`);
+  say(`${term.expert}, ${flipped?cardBackText(term):'전문용어'}`);
 }
 document.addEventListener('keydown',event=>{
   if(!supportedScreen.matches)return;

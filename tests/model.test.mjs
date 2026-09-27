@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { validateDataset, shuffle, connectPair, evaluate, csvCell, resultsToCSV } from '../src/model.js';
+import { validateDataset, shuffle, connectPair, evaluate, csvCell, resultsToCSV, groupTermsByCategory } from '../src/model.js';
 
 const dataset = validateDataset(JSON.parse(await readFile(new URL('../data/terms.json', import.meta.url),'utf8')));
 const terms = dataset.terms.slice(0,4);
@@ -15,12 +15,26 @@ test('pilot dataset contains all 82 unambiguous pairs without demo placeholders'
   assert.equal(new Set(dataset.terms.map(t=>t.expert)).size,82);
   assert.equal(new Set(dataset.terms.map(t=>t.everyday)).size,82);
   assert.ok(dataset.terms.every(t=>t.expert!=='전문용어'&&t.everyday!=='일상어'));
+  assert.ok(dataset.terms.every(t=>typeof t.conversational==='string'&&t.conversational.trim()));
+  assert.ok(dataset.terms.every(t=>dataset.categoryLabels[t.category]&&dataset.categoryLabels[t.subcategory]));
+});
+
+test('wordbook hierarchy preserves all terms and keeps same-named subgroups under their own parents',()=>{
+  const groups=groupTermsByCategory(dataset.terms);
+  assert.equal(groups.length,9);
+  assert.equal(groups.flatMap(g=>g.subgroups).length,25);
+  assert.deepEqual(groups.flatMap(g=>g.subgroups.flatMap(s=>s.terms)),dataset.terms);
+  const samples=[{id:'a',category:'첫째',subcategory:'공통'},{id:'b',category:'둘째',subcategory:'공통'},{id:'c',category:'첫째',subcategory:'공통'}];
+  const grouped=groupTermsByCategory(samples);
+  assert.deepEqual(grouped.map(g=>g.subgroups[0].terms.map(t=>t.id)),[['a','c'],['b']]);
+  assert.deepEqual(samples.map(t=>t.id),['a','b','c']);
 });
 test('invalid or ambiguous dataset identifiers cannot silently pass validation',()=>{
   assert.throws(()=>validateDataset({...dataset,terms:[terms[0],terms[0]]}));
   assert.throws(()=>validateDataset({...dataset,terms:[{...terms[0],expert:''},terms[1]]}));
   assert.throws(()=>validateDataset({...dataset,terms:[{...terms[0],id:'__proto__'},terms[1]]}));
   assert.throws(()=>validateDataset({...dataset,terms:[null,terms[1]]}));
+  assert.throws(()=>validateDataset({...dataset,terms:[{...terms[0],conversational:''},terms[1]]}));
 });
 test('shuffle preserves all items without mutating its input',()=>{
   const before=[...ids];const result=shuffle(ids,()=>0);

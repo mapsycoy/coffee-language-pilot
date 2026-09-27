@@ -11,9 +11,28 @@ export function validateDataset(data) {
     if (![term.expert, term.everyday].every(value => typeof value === 'string' && value.trim() && value.length <= 300)) {
       throw new Error('전문용어와 일상어는 비어 있지 않은 300자 이내 문장이어야 합니다.');
     }
+    if (term.conversational !== undefined && (typeof term.conversational !== 'string' || !term.conversational.trim() || term.conversational.length > 300)) {
+      throw new Error('구어체는 비어 있지 않은 300자 이내 문장이어야 합니다.');
+    }
+    for (const field of ['category', 'subcategory']) {
+      if (term[field] !== undefined && (typeof term[field] !== 'string' || !term[field].trim())) throw new Error('분류 이름을 확인해 주세요.');
+    }
     ids.add(term.id);
   }
   return data;
+}
+
+export function groupTermsByCategory(terms) {
+  const categories = new Map();
+  for (const term of terms) {
+    const category = term.category || '미분류';
+    const subcategory = term.subcategory || '미분류';
+    if (!categories.has(category)) categories.set(category, new Map());
+    const subgroups = categories.get(category);
+    if (!subgroups.has(subcategory)) subgroups.set(subcategory, []);
+    subgroups.get(subcategory).push(term);
+  }
+  return [...categories].map(([name, subgroups]) => ({ name, subgroups: [...subgroups].map(([name, terms]) => ({ name, terms })) }));
 }
 
 export function shuffle(items, random = Math.random) {
