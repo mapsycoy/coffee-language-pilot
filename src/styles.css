@@ -158,10 +158,11 @@ button { border: 0; background: transparent; }
 .is-flipped .flash-inner { transform: rotateY(180deg); }
 .flash-face { position: relative; grid-area: 1 / 1; min-width: 0; min-height: 220px; border: 1px solid var(--border); border-radius: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #fff; backface-visibility: hidden; -webkit-backface-visibility: hidden; padding: 50px 26px 48px; }
 .flash-back { transform: rotateY(180deg); background: #f3eee7; border-color: #ded5c9; align-items: center; justify-content: center; text-align: center; padding-top: 66px; }
-.card-side { position: absolute; top: 20px; left: 26px; right: 26px; font-size: 12px; line-height: 1.5; color: var(--muted); text-align: left; word-break: keep-all; overflow-wrap: anywhere; }
+.card-side { position: absolute; top: 20px; left: 26px; right: 26px; font-size: 12px; line-height: 1.5; text-align: left; word-break: keep-all; overflow-wrap: anywhere; }
 .card-word { max-width: 100%; font-size: 24px; font-weight: 600; letter-spacing: -.5px; line-height: 1.5; word-break: keep-all; overflow-wrap: anywhere; white-space: pre-line; }
 .card-term { display: flex; flex-direction: column; align-items: center; gap: 8px; max-width: 100%; text-align: center; }
-.card-original { max-width: 100%; color: var(--muted); font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+.card-translation { max-width: 100%; color: var(--muted); font-size: 14px; line-height: 1.5; word-break: keep-all; overflow-wrap: anywhere; }
+.card-side .card-translation { font-size: 12px; }
 .flash-back .card-word { font-size: 16px; font-weight: 400; letter-spacing: -.15px; line-height: 1.75; }
 .card-copy { display: flex; flex-direction: column; align-items: center; gap: 12px; max-width: 100%; }
 .card-conversational { max-width: 100%; font-size: 14px; font-weight: 400; line-height: 1.7; color: #686058; word-break: keep-all; overflow-wrap: anywhere; white-space: pre-line; }

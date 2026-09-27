@@ -142,14 +142,14 @@ function categoryLabel(name) {
   return `<span class="category-label"><span>${escapeHTML(categoryName(name))}</span><span class="category-original" lang="en">${escapeHTML(name)}</span></span>`;
 }
 function cardLabel(term, flipped) {
-  return `${categoryName(term.category)}, ${categoryName(term.subcategory)}, ${term.expert}, ${term.expertOriginal}, ${flipped?`${cardBackText(term)}, 전문용어 보기`:'일상어와 구어체 보기'}`;
+  return `${categoryName(term.category)}, ${categoryName(term.subcategory)}, ${term.expertOriginal} (${term.expert}), ${flipped?`${cardBackText(term)}, 전문용어 보기`:'일상어와 구어체 보기'}`;
 }
 function cardTemplate(term) {
   const flipped = cards.flipped.has(term.id);
   return `<button class="flash-card ${flipped?'is-flipped':''}" data-action="flip" data-id="${term.id}" aria-label="${escapeHTML(cardLabel(term,flipped))}" aria-pressed="${flipped}">
     <span class="flash-inner">
-      <span class="flash-face flash-front" aria-hidden="${flipped}"><span class="card-term"><span class="card-word">${escapeHTML(term.expert)}</span><span class="card-original" lang="en">${escapeHTML(term.expertOriginal)}</span></span><span class="card-hint">${icon('flip',14)}뒤집기</span></span>
-      <span class="flash-face flash-back" aria-hidden="${!flipped}"><span class="card-side">${escapeHTML(term.expert)} · <span lang="en">${escapeHTML(term.expertOriginal)}</span></span><span class="card-copy"><span class="card-word">${escapeHTML(term.everyday)}</span>${term.conversational?`<span class="card-conversational">${escapeHTML(term.conversational)}</span>`:''}</span><span class="card-hint">${icon('flip',14)}뒤집기</span></span>
+      <span class="flash-face flash-front" aria-hidden="${flipped}"><span class="card-term"><span class="card-word" lang="en">${escapeHTML(term.expertOriginal)}</span><span class="card-translation">(${escapeHTML(term.expert)})</span></span><span class="card-hint">${icon('flip',14)}뒤집기</span></span>
+      <span class="flash-face flash-back" aria-hidden="${!flipped}"><span class="card-side"><span lang="en">${escapeHTML(term.expertOriginal)}</span> <span class="card-translation">(${escapeHTML(term.expert)})</span></span><span class="card-copy"><span class="card-word">${escapeHTML(term.everyday)}</span>${term.conversational?`<span class="card-conversational">${escapeHTML(term.conversational)}</span>`:''}</span><span class="card-hint">${icon('flip',14)}뒤집기</span></span>
     </span>
   </button>`;
 }
@@ -344,7 +344,7 @@ function flipCard(card) {
   card.setAttribute('aria-label', cardLabel(term,flipped));
   $('.flash-front',card).setAttribute('aria-hidden',String(flipped));
   $('.flash-back',card).setAttribute('aria-hidden',String(!flipped));
-  say(`${term.expert}, ${flipped?cardBackText(term):'전문용어'}`);
+  say(`${term.expertOriginal} (${term.expert}), ${flipped?cardBackText(term):'전문용어'}`);
 }
 document.addEventListener('keydown',event=>{
   if(!supportedScreen.matches)return;
