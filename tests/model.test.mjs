@@ -7,11 +7,14 @@ const dataset = validateDataset(JSON.parse(await readFile(new URL('../data/terms
 const terms = dataset.terms.slice(0,4);
 const ids = terms.map(t=>t.id);
 
-test('example data keeps placeholders with one sentence sample and unique stable IDs',()=>{
-  assert.equal(dataset.isDemo,true);
-  assert.equal(new Set(dataset.terms.map(t=>t.id)).size,12);
-  assert.ok(dataset.terms.every(t=>t.expert==='전문용어'));
-  assert.equal(dataset.terms.filter(t=>t.everyday!=='일상어').length,1);
+test('pilot dataset contains all 82 unambiguous pairs without demo placeholders',()=>{
+  assert.equal(dataset.isDemo,false);
+  assert.equal(dataset.source.sheet,'Flavor Wheel Data(pilot)');
+  assert.equal(dataset.terms.length,82);
+  assert.equal(new Set(dataset.terms.map(t=>t.id)).size,82);
+  assert.equal(new Set(dataset.terms.map(t=>t.expert)).size,82);
+  assert.equal(new Set(dataset.terms.map(t=>t.everyday)).size,82);
+  assert.ok(dataset.terms.every(t=>t.expert!=='전문용어'&&t.everyday!=='일상어'));
 });
 test('invalid or ambiguous dataset identifiers cannot silently pass validation',()=>{
   assert.throws(()=>validateDataset({...dataset,terms:[terms[0],terms[0]]}));
@@ -30,9 +33,11 @@ test('reconnecting releases both occupied ends and preserves unrelated links',()
   assert.equal(initial[ids[1]],ids[2]);
   assert.throws(()=>connectPair(initial,'missing',ids[0],ids));
 });
-test('scoring uses stable pair IDs, including indistinguishable demo labels',()=>{
+test('scoring uses stable pair IDs and reports chosen and expected wording',()=>{
   const score=evaluate(terms,{[ids[0]]:ids[0],[ids[1]]:ids[1],[ids[2]]:ids[3],[ids[3]]:ids[2]});
   assert.equal(score.correct,2);assert.equal(score.accuracy,50);assert.equal(score.answers.length,4);
+  assert.equal(score.answers[2].chosenEveryday,terms[3].everyday);
+  assert.equal(score.answers[2].expectedEveryday,terms[2].everyday);
   assert.equal(evaluate(terms,Object.fromEntries(ids.map(id=>[id,id]))).accuracy,100);
 });
 test('incomplete, duplicate-target and unknown-target submissions cannot be scored',()=>{

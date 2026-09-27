@@ -1,18 +1,424 @@
 {
-  "version": "demo-03",
-  "isDemo": true,
+  "version": "flavor-wheel-pilot-2026-09-27-v1",
+  "isDemo": false,
+  "source": {
+    "url": "https://docs.google.com/spreadsheets/d/1OIjBk8CFBUalBe5jabPWOWUe48Yyuxa6/edit?gid=567838450#gid=567838450",
+    "sheet": "Flavor Wheel Data(pilot)",
+    "range": "D2:E83",
+    "expertColumn": "소분류 번역 (Tier 3 Korean)",
+    "everydayColumn": "소분류 일상어 (Everyday Korean)",
+    "importedOn": "2026-09-27"
+  },
   "terms": [
-    { "id": "term-01", "expert": "전문용어", "everyday": "잘 익은 복숭아처럼 은은한 단맛과 산뜻한 신맛이 함께 느껴져요. 삼킨 뒤에는 볶은 견과류 같은 고소한 맛이 부드럽게 남아요." },
-    { "id": "term-02", "expert": "전문용어", "everyday": "일상어" },
-    { "id": "term-03", "expert": "전문용어", "everyday": "일상어" },
-    { "id": "term-04", "expert": "전문용어", "everyday": "일상어" },
-    { "id": "term-05", "expert": "전문용어", "everyday": "일상어" },
-    { "id": "term-06", "expert": "전문용어", "everyday": "일상어" },
-    { "id": "term-07", "expert": "전문용어", "everyday": "일상어" },
-    { "id": "term-08", "expert": "전문용어", "everyday": "일상어" },
-    { "id": "term-09", "expert": "전문용어", "everyday": "일상어" },
-    { "id": "term-10", "expert": "전문용어", "everyday": "일상어" },
-    { "id": "term-11", "expert": "전문용어", "everyday": "일상어" },
-    { "id": "term-12", "expert": "전문용어", "everyday": "일상어" }
+    {
+      "id": "flavor-vanilla",
+      "expert": "바닐라",
+      "everyday": "바닐라 아이스크림"
+    },
+    {
+      "id": "flavor-vanillin",
+      "expert": "바닐린",
+      "everyday": "인공 바닐라향"
+    },
+    {
+      "id": "flavor-overall-sweet",
+      "expert": "전체적인 단맛",
+      "everyday": "기분 좋은 단맛"
+    },
+    {
+      "id": "flavor-molasses",
+      "expert": "당밀",
+      "everyday": "흑당, 진득한 단맛"
+    },
+    {
+      "id": "flavor-maple-syrup",
+      "expert": "메이플 시럽",
+      "everyday": "핫케이크 시럽, 메이플 시럽"
+    },
+    {
+      "id": "flavor-caramelized",
+      "expert": "캐러멜화된",
+      "everyday": "달고나, 카라멜 마끼아또"
+    },
+    {
+      "id": "flavor-honey",
+      "expert": "꿀",
+      "everyday": "꿀물, 조청"
+    },
+    {
+      "id": "flavor-black-tea",
+      "expert": "홍차",
+      "everyday": "실론티, 홍차"
+    },
+    {
+      "id": "flavor-chamomile",
+      "expert": "캐모마일",
+      "everyday": "국화차, 허브티"
+    },
+    {
+      "id": "flavor-rose",
+      "expert": "장미",
+      "everyday": "장미향, 은은한 꽃향기"
+    },
+    {
+      "id": "flavor-jasmine",
+      "expert": "재스민",
+      "everyday": "자스민차, 꽃차"
+    },
+    {
+      "id": "flavor-blackberry",
+      "expert": "블랙베리",
+      "everyday": "진하고 어두운 베리맛"
+    },
+    {
+      "id": "flavor-raspberry",
+      "expert": "라즈베리",
+      "everyday": "산딸기, 새콤한 베리맛"
+    },
+    {
+      "id": "flavor-blueberry",
+      "expert": "블루베리",
+      "everyday": "블루베리 껌, 블루베리 주스"
+    },
+    {
+      "id": "flavor-strawberry",
+      "expert": "딸기",
+      "everyday": "딸기잼, 딸기 주스"
+    },
+    {
+      "id": "flavor-raisin",
+      "expert": "건포도",
+      "everyday": "건포도, 말린 과일 단맛"
+    },
+    {
+      "id": "flavor-prune",
+      "expert": "건자두 (푸룬)",
+      "everyday": "말린 자두(푸룬), 진득한 과일맛"
+    },
+    {
+      "id": "flavor-coconut",
+      "expert": "코코넛",
+      "everyday": "코코넛 칩, 빠다코코낫 과자"
+    },
+    {
+      "id": "flavor-cherry",
+      "expert": "체리",
+      "everyday": "체리 사탕, 통조림 체리"
+    },
+    {
+      "id": "flavor-pomegranate",
+      "expert": "석류",
+      "everyday": "석류즙, 새콤달콤한 맛"
+    },
+    {
+      "id": "flavor-pineapple",
+      "expert": "파인애플",
+      "everyday": "파인애플 통조림, 환타 파인애플"
+    },
+    {
+      "id": "flavor-grape",
+      "expert": "포도",
+      "everyday": "포도 주스, 폴라포"
+    },
+    {
+      "id": "flavor-apple",
+      "expert": "사과",
+      "everyday": "사과즙, 피크닉(사과 음료)"
+    },
+    {
+      "id": "flavor-peach",
+      "expert": "복숭아",
+      "everyday": "황도 통조림, 쿨피스(복숭아)"
+    },
+    {
+      "id": "flavor-pear",
+      "expert": "배",
+      "everyday": "갈아만든 배, 배즙"
+    },
+    {
+      "id": "flavor-grapefruit",
+      "expert": "자몽",
+      "everyday": "자몽 에이드, 쌉싸름한 귤"
+    },
+    {
+      "id": "flavor-orange",
+      "expert": "오렌지",
+      "everyday": "오렌지 주스, 감귤"
+    },
+    {
+      "id": "flavor-lemon",
+      "expert": "레몬",
+      "everyday": "레몬즙, 레모나"
+    },
+    {
+      "id": "flavor-lime",
+      "expert": "라임",
+      "everyday": "모히또, 라임 탄산수"
+    },
+    {
+      "id": "flavor-sour-aromatics",
+      "expert": "신향",
+      "everyday": "시큼한 냄새"
+    },
+    {
+      "id": "flavor-acetic-acid",
+      "expert": "아세트산 (초산)",
+      "everyday": "식초 같이 찌르는 신맛"
+    },
+    {
+      "id": "flavor-butyric-acid",
+      "expert": "부티르산 (낙산)",
+      "everyday": "발 냄새, 치즈 썩은내"
+    },
+    {
+      "id": "flavor-isovaleric-acid",
+      "expert": "이소발레르산",
+      "everyday": "땀 냄새, 꼬릿한 냄새"
+    },
+    {
+      "id": "flavor-citric-acid",
+      "expert": "구연산 (시트르산)",
+      "everyday": "귤껍질이나 레몬 같은 상큼한 신맛"
+    },
+    {
+      "id": "flavor-malic-acid",
+      "expert": "사과산 (말산)",
+      "everyday": "풋사과나 청포도 같은 신맛"
+    },
+    {
+      "id": "flavor-winey",
+      "expert": "와인 같은",
+      "everyday": "레드 와인, 포도주 발효된 맛"
+    },
+    {
+      "id": "flavor-whiskey",
+      "expert": "위스키",
+      "everyday": "위스키, 양주 느낌"
+    },
+    {
+      "id": "flavor-fermented",
+      "expert": "발효된",
+      "everyday": "술빵, 콤부차 같은 발효된 맛"
+    },
+    {
+      "id": "flavor-overripe",
+      "expert": "과숙된",
+      "everyday": "물러진 과일, 너무 푹 익은 과일"
+    },
+    {
+      "id": "flavor-olive-oil",
+      "expert": "올리브 오일",
+      "everyday": "올리브유"
+    },
+    {
+      "id": "flavor-raw",
+      "expert": "날것의",
+      "everyday": "생고구마, 익히지 않은 맛"
+    },
+    {
+      "id": "flavor-under-roasted",
+      "expert": "덜 로스팅된",
+      "everyday": "덜 볶아진 풋내"
+    },
+    {
+      "id": "flavor-peapod",
+      "expert": "완두콩 꼬투리",
+      "everyday": "삶은 완두콩, 풋콩"
+    },
+    {
+      "id": "flavor-fresh",
+      "expert": "신선한",
+      "everyday": "싱그러운 풀잎 내음"
+    },
+    {
+      "id": "flavor-dark-green",
+      "expert": "짙은 녹색",
+      "everyday": "진한 녹즙, 풀비린내"
+    },
+    {
+      "id": "flavor-vegetative",
+      "expert": "식물성",
+      "everyday": "채소 간 물, 야채 느낌"
+    },
+    {
+      "id": "flavor-hay-like",
+      "expert": "건초 같은",
+      "everyday": "마른 지푸라기, 건초 냄새"
+    },
+    {
+      "id": "flavor-herb-like",
+      "expert": "허브 같은",
+      "everyday": "허브티, 한약재(쑥 등)"
+    },
+    {
+      "id": "flavor-beany",
+      "expert": "콩 같은",
+      "everyday": "콩국수, 두유, 콩 비린내"
+    },
+    {
+      "id": "flavor-stale",
+      "expert": "오래된 (군내)",
+      "everyday": "오래 방치된 묵은내, 쩐내"
+    },
+    {
+      "id": "flavor-cardboard",
+      "expert": "판지",
+      "everyday": "택배 상자(종이 박스) 냄새"
+    },
+    {
+      "id": "flavor-papery",
+      "expert": "종이 같은",
+      "everyday": "젖은 종이, 종이 씹는 맛"
+    },
+    {
+      "id": "flavor-woody",
+      "expert": "나무 같은",
+      "everyday": "나무젓가락, 연필심, 나무껍질"
+    },
+    {
+      "id": "flavor-moldy-damp",
+      "expert": "곰팡이 핀 / 축축한",
+      "everyday": "반지하 냄새, 축축한 지하실"
+    },
+    {
+      "id": "flavor-musty-dusty",
+      "expert": "곰팡내 / 먼지 냄새",
+      "everyday": "오래된 다락방, 먼지 냄새"
+    },
+    {
+      "id": "flavor-musty-earthy",
+      "expert": "곰팡내 / 흙내",
+      "everyday": "비 온 뒤 흙내음, 흙 묻은 감자"
+    },
+    {
+      "id": "flavor-animalic",
+      "expert": "동물성",
+      "everyday": "가죽 소파, 짐승 냄새"
+    },
+    {
+      "id": "flavor-bitter",
+      "expert": "쓴맛",
+      "everyday": "한약, 사약 같은 강한 쓴맛"
+    },
+    {
+      "id": "flavor-salty",
+      "expert": "짠맛",
+      "everyday": "소금기, 짭짤한 맛"
+    },
+    {
+      "id": "flavor-medicinal",
+      "expert": "약 같은",
+      "everyday": "치과 냄새, 물약, 병원 냄새"
+    },
+    {
+      "id": "flavor-petroleum",
+      "expert": "석유",
+      "everyday": "주유소(기름) 냄새"
+    },
+    {
+      "id": "flavor-skunky",
+      "expert": "스컹크 같은",
+      "everyday": "노린내"
+    },
+    {
+      "id": "flavor-rubber",
+      "expert": "고무",
+      "everyday": "고무줄, 타이어 타는 냄새"
+    },
+    {
+      "id": "flavor-pipe-tobacco",
+      "expert": "파이프 담배",
+      "everyday": "두꺼운 시가 향"
+    },
+    {
+      "id": "flavor-tobacco",
+      "expert": "담배",
+      "everyday": "담뱃잎, 재떨이 냄새"
+    },
+    {
+      "id": "flavor-acrid",
+      "expert": "매캐한",
+      "everyday": "매캐하고 코를 찌르는 연기"
+    },
+    {
+      "id": "flavor-ashy",
+      "expert": "재 같은",
+      "everyday": "담뱃재 냄새"
+    },
+    {
+      "id": "flavor-smoky",
+      "expert": "훈연의 (스모키)",
+      "everyday": "바베큐장 연기, 훈제(스모키)향"
+    },
+    {
+      "id": "flavor-brown-roast",
+      "expert": "갈색, 로스팅",
+      "everyday": "구수한 누룽지, 볶은 곡물"
+    },
+    {
+      "id": "flavor-grain",
+      "expert": "곡류",
+      "everyday": "미숫가루, 율무차"
+    },
+    {
+      "id": "flavor-malt",
+      "expert": "맥아",
+      "everyday": "보리차, 엿기름"
+    },
+    {
+      "id": "flavor-pungent",
+      "expert": "톡 쏘는 (자극적인)",
+      "everyday": "코가 찡하고 자극적인 향"
+    },
+    {
+      "id": "flavor-pepper",
+      "expert": "후추",
+      "everyday": "통후추, 알싸한 맛"
+    },
+    {
+      "id": "flavor-anise",
+      "expert": "아니스",
+      "everyday": "팔각, 강한 향신료(마라탕 향)"
+    },
+    {
+      "id": "flavor-nutmeg",
+      "expert": "육두구",
+      "everyday": "육두구(카레 스파이스 향)"
+    },
+    {
+      "id": "flavor-cinnamon",
+      "expert": "계피",
+      "everyday": "수정과, 시나몬롤, 츄러스"
+    },
+    {
+      "id": "flavor-clove",
+      "expert": "정향",
+      "everyday": "정향(치과 소독약 향), 향신료"
+    },
+    {
+      "id": "flavor-peanuts",
+      "expert": "땅콩",
+      "everyday": "구운 땅콩, 땅콩버터"
+    },
+    {
+      "id": "flavor-hazelnut",
+      "expert": "헤이즐넛",
+      "everyday": "헤이즐넛 시럽, 페레로로쉐"
+    },
+    {
+      "id": "flavor-almond",
+      "expert": "아몬드",
+      "everyday": "구운 아몬드, 하루견과"
+    },
+    {
+      "id": "flavor-chocolate",
+      "expert": "초콜릿",
+      "everyday": "밀크 초콜릿, 핫초코(코코아)"
+    },
+    {
+      "id": "flavor-dark-chocolate",
+      "expert": "다크 초콜릿",
+      "everyday": "카카오닙스, 쌉싸름한 다크 초콜릿"
+    }
   ]
 }

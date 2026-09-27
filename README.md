@@ -15,4 +15,6 @@ npm start
 
 ## 문항 교체
 
-현재는 예시 데이터입니다. 용어가 확정되면 [data/terms.json](data/terms.json)의 전문용어(`expert`)와 일상어(`everyday`)를 정답 쌍으로 교체하고, `version`을 갱신한 뒤 `isDemo`를 `false`로 바꿉니다.
+[원본 시트](https://docs.google.com/spreadsheets/d/1OIjBk8CFBUalBe5jabPWOWUe48Yyuxa6/edit?gid=567838450#gid=567838450)의 **Flavor Wheel Data(pilot)** D·E열 82쌍을 사용합니다. 단어장은 전체, 연결하기는 8·10·12쌍을 표시합니다.
+
+문항은 [data/terms.json](data/terms.json)의 `expert`·`everyday`를 수정하고 `version`을 갱신한 뒤 다시 빌드합니다.
