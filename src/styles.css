@@ -139,8 +139,8 @@ button { border: 0; background: transparent; }
 .category-options { display: flex; flex-wrap: wrap; gap: 8px; min-height: 56px; }
 .category-filter { min-height: 56px; border: 1px solid var(--border); border-radius: 6px; padding: 8px 12px; background: #fff; font-size: 13px; }
 .category-label { display: inline-flex; flex-direction: column; gap: 4px; line-height: 1.4; }
-.category-original { font-size: 11px; font-weight: 400; color: var(--muted); letter-spacing: 0; }
-.category-filter[aria-pressed="true"] .category-original { color: #f0e8e0; }
+.category-translation { font-size: 11px; font-weight: 400; color: var(--muted); letter-spacing: 0; }
+.category-filter[aria-pressed="true"] .category-translation { color: #f0e8e0; }
 .category-filter:hover:not(:disabled) { border-color: #b7aa9c; }
 .category-filter[aria-pressed="true"] { color: #fff; background: var(--accent); border-color: var(--accent); }
 .category-filter:disabled { color: var(--muted); background: #f5f3f0; border-color: var(--border); }
@@ -150,7 +150,7 @@ button { border: 0; background: transparent; }
 .classification-level { color: var(--muted); font-size: 12px; font-weight: 400; letter-spacing: 0; }
 .wordbook-subgroup { margin-top: 24px; }
 .wordbook-subgroup-title { display: flex; align-items: baseline; gap: 12px; margin: 0 0 12px; font-size: 16px; font-weight: 600; }
-.wordbook-group-title .category-original, .wordbook-subgroup-title .category-original { font-size: 13px; }
+.wordbook-group-title .category-translation, .wordbook-subgroup-title .category-translation { font-size: 13px; }
 .flash-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; align-items: start; }
 .flash-card { width: 100%; min-width: 0; min-height: 220px; padding: 0; perspective: 1000px; border-radius: 10px; }
 /* Both faces size the same grid cell, so long copy fits before and after a flip. */

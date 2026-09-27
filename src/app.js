@@ -139,7 +139,7 @@ function categoryName(name) {
   return dataset.categoryLabels?.[name] || name || '미분류';
 }
 function categoryLabel(name) {
-  return `<span class="category-label"><span>${escapeHTML(categoryName(name))}</span><span class="category-original" lang="en">${escapeHTML(name)}</span></span>`;
+  return `<span class="category-label"><span lang="en">${escapeHTML(name)}</span><span class="category-translation">(${escapeHTML(categoryName(name))})</span></span>`;
 }
 function cardLabel(term, flipped) {
   return `${categoryName(term.category)}, ${categoryName(term.subcategory)}, ${term.expertOriginal} (${term.expert}), ${flipped?`${cardBackText(term)}, 전문용어 보기`:'일상어와 구어체 보기'}`;
