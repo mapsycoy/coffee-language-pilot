@@ -1,8 +1,10 @@
 import { createSpeechController } from './speech.js';
 import { tastingTurns, voiceTastingPayload } from './voice-model.js';
+import { createVoiceOrb, voiceOrbMarkup } from './voice-orb.js';
 
 export function createVoiceTasting({getSession,getPilot,shell,scale,radios,button,escapeHTML,render,finish,pauseClock,resumeClock}) {
   let advanceTimer = null;
+  const orb = createVoiceOrb();
   const mic = '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="8" y="2" width="8" height="13" rx="4"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-4 0h8"/></svg>';
   const pauseIcon = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>';
   const engine = createSpeechController({onState:update,onFinal:text => accept(text,'answered')});
@@ -44,6 +46,7 @@ export function createVoiceTasting({getSession,getPilot,shell,scale,radios,butto
     const s = active(), root = document.querySelector('.voice-room');
     if (!s || !root) return;
     root.dataset.state = state.status;
+    orb.update(root.querySelector('.voice-orb'),state.status,state.transcript);
     const stateText = root.querySelector('#voice-status');
     stateText.textContent = state.message;
     const currentButton = root.querySelector('[data-action="voice-main"]');
@@ -72,7 +75,7 @@ export function createVoiceTasting({getSession,getPilot,shell,scale,radios,butto
     }
     const all = turns(s), turn = all[s.voiceTurn], state = engine.getState();
     return `<main id="main" class="voice-page" tabindex="-1"><div class="voice-topline"><button class="text-back" data-action="home" aria-label="대화를 멈추고 처음으로">← 처음으로</button><span class="voice-session-note">${s.recordingMode === 'experiment' ? '기록 모드 · '+escapeHTML(s.participant) : '연습 · 기록하지 않음'}</span></div><div class="voice-stage"><span>시음 음성 대화</span><span>${s.voiceTurn+1} / ${all.length}</span></div><div class="voice-track" role="progressbar" aria-label="시음 대화 진행" aria-valuenow="${s.voiceTurn}" aria-valuemin="0" aria-valuemax="${all.length}"><span style="width:${s.voiceTurn/all.length*100}%"></span></div>
-    <section class="voice-room" data-state="${state.status}" aria-labelledby="voice-topic"><p class="voice-topic-label">지금 나눌 이야기</p><h1 id="voice-topic">${escapeHTML(turn.label)}</h1><div class="voice-orb" aria-hidden="true"><div class="voice-orb-core"></div><div class="voice-wave">${[1,2,3,4,5].map(i => `<i style="--i:${i}"></i>`).join('')}</div></div><p id="voice-status" class="voice-status" role="status">${escapeHTML(state.message)}</p><div class="voice-caption" ${!s.voiceCaptions ? 'hidden' : ''}><p class="caption-role">시음 도우미</p><p>${escapeHTML(turn.question)}</p><p id="voice-speaker-label" class="caption-role">방금 한 말</p><p id="voice-transcript">말씀하신 내용이 여기에 표시됩니다.</p></div><div class="voice-controls"><button class="voice-small-control" data-action="voice-repeat" aria-label="현재 질문 다시 듣기"><span aria-hidden="true">↻</span>다시 듣기</button><div class="voice-mic-wrap"><button class="voice-mic" data-action="voice-main" aria-label="${mainLabel(state)}" aria-pressed="false">${mic}</button><span id="voice-main-label">${mainLabel(state)}</span></div><button class="voice-small-control" data-action="voice-pause" aria-label="대화와 마이크 잠시 멈추기">${pauseIcon}잠시 멈춤</button></div><div class="voice-utilities"><button data-action="voice-captions" aria-pressed="${s.voiceCaptions}">자막 ${s.voiceCaptions ? '끄기' : '켜기'}</button><button data-action="voice-back" ${s.voiceTurn === 0 ? 'disabled' : ''}>이전 답변 다시</button><button data-action="voice-skip">질문 건너뛰기</button></div><p class="voice-demo-label">예시 대본 · 원본 음성 저장 없음</p></section></main>`;
+    <section class="voice-room" data-state="${state.status}" aria-labelledby="voice-topic"><p class="voice-topic-label">지금 나눌 이야기</p><h1 id="voice-topic">${escapeHTML(turn.label)}</h1><div class="voice-orb" aria-hidden="true">${voiceOrbMarkup()}</div><p id="voice-status" class="voice-status" role="status">${escapeHTML(state.message)}</p><div class="voice-caption" ${!s.voiceCaptions ? 'hidden' : ''}><p class="caption-role">시음 도우미</p><p>${escapeHTML(turn.question)}</p><p id="voice-speaker-label" class="caption-role">방금 한 말</p><p id="voice-transcript">말씀하신 내용이 여기에 표시됩니다.</p></div><div class="voice-controls"><button class="voice-small-control" data-action="voice-repeat" aria-label="현재 질문 다시 듣기"><span aria-hidden="true">↻</span>다시 듣기</button><div class="voice-mic-wrap"><button class="voice-mic" data-action="voice-main" aria-label="${mainLabel(state)}" aria-pressed="false">${mic}</button><span id="voice-main-label">${mainLabel(state)}</span></div><button class="voice-small-control" data-action="voice-pause" aria-label="대화와 마이크 잠시 멈추기">${pauseIcon}잠시 멈춤</button></div><div class="voice-utilities"><button data-action="voice-captions" aria-pressed="${s.voiceCaptions}">자막 ${s.voiceCaptions ? '끄기' : '켜기'}</button><button data-action="voice-back" ${s.voiceTurn === 0 ? 'disabled' : ''}>이전 답변 다시</button><button data-action="voice-skip">질문 건너뛰기</button></div><p class="voice-demo-label">예시 대본 · 원본 음성 저장 없음</p></section></main>`;
   }
   function submit(form) {
     const s = getSession(); if (!s) return false;

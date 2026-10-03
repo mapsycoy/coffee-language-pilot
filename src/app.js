@@ -146,6 +146,9 @@ function showRecords() {
 }
 function render(focus = false) {
   if (!dataset || !pilot) return;
+  const immersive = view === 'tasting' && sessions.tasting?.phase === 'voice-conversation';
+  document.documentElement.classList.toggle('voice-immersive',immersive);
+  document.querySelector('meta[name="theme-color"]').content = immersive ? '#100e0d' : '#fdfcfb';
   if (focus) { clearTimeout(toastTimer); $('#toast').hidden = true; }
   $('#app').innerHTML = header() + (view === 'home' ? homeTemplate() : view === 'tasting' ? tastingTemplate(sessions.tasting) : view === 'learning' ? learningTemplate(sessions.learning) : wordbook.template());
   if (view === 'cards' && returnFromCards !== 'home') {
