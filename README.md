@@ -1,22 +1,19 @@
 # 커피 언어 실험
 
-스페셜티 커피의 전문용어와 일상어를 **선 연결**과 **카드 단어장**으로 살펴보는 파일럿입니다.
-컴퓨터·태블릿 전용이며, 화면 너비 1,024px 이상에서 사용할 수 있습니다.
+시음 대화 → 내 취향 정리 → 메뉴 만들기를 체험하는 파일럿입니다. 82개 표현의 카드 단어장을 함께 제공하며, 모바일·태블릿·컴퓨터에서 사용할 수 있습니다.
 
-[웹사이트 열기](https://coffee-language-pilot.vercel.app/) · Vercel에서 `main` 변경 사항을 자동 배포합니다.
-
-## 실행
-
-Node.js 20 이상에서 실행합니다.
+[웹사이트 열기](https://coffee-language-pilot.vercel.app/) · `main` 변경 시 Vercel 자동 배포
 
 ```sh
-npm start
+npm start       # http://localhost:4173
+npm test
+npm run build   # dist/
 ```
 
-[로컬 미리보기](http://localhost:4173) · 빌드: `npm run build` → `dist/`
+Node.js 20 이상. 시음 대화는 실시간 AI가 아닌 예시 대본입니다.
 
-## 문항 교체
+- 대본·예시 원두·메뉴 문항: [data/pilot.json](data/pilot.json)
+- 단어장: [data/terms.json](data/terms.json)
+- 콘텐츠 변경 시 해당 파일의 `version`도 갱신합니다.
 
-[원본 시트](https://docs.google.com/spreadsheets/d/1OIjBk8CFBUalBe5jabPWOWUe48Yyuxa6/edit?gid=567838450#gid=567838450)의 **Flavor Wheel Data(pilot)** 82쌍을 사용합니다. 단어장은 대·중·소분류에 한국어와 영어 원문을 함께 표시하고, 카드 뒷면에 일상어·구어체를 보여줍니다. 연결하기는 전문용어와 구어체 대사 8·10·12쌍을 표시합니다.
-
-문항은 [data/terms.json](data/terms.json)의 `expert`·`expertOriginal`·`everyday`·`conversational`을 수정하고 `version`을 갱신한 뒤 다시 빌드합니다.
+연습과 단어장은 기록하지 않습니다. 실험 모드는 참여 번호를 입력하고, 완료 후 직접 저장한 결과만 브라우저에 보관합니다. 실험 종료 후 상단 **실험 기록**에서 전체 자료(JSON) 또는 분석용 표(CSV)를 내려받으세요. 이전 연결하기 기록도 별도로 내려받을 수 있습니다.

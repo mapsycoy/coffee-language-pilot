@@ -1,381 +1,242 @@
-import { validateDataset, shuffle, connectPair, evaluate, resultsToCSV, groupTermsByCategory } from './model.js';
-
-const $ = (selector, root = document) => root.querySelector(selector);
-const escapeHTML = value => String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
-const icon = (name, size = 20) => {
-  const paths = {
-    arrow: '<path d="M4 12h15m-6-6 6 6-6 6"/>',
-    back: '<path d="M20 12H5m6-6-6 6 6 6"/>',
-    flip: '<path d="M19 8a8 8 0 1 0 1 8M19 3v5h-5"/>',
-    shuffle: '<path d="m3 5 4 0 10 14h4m-4-4 4 4-4 4M3 19h4L17 5h4m-4-4 4 4-4 4"/>',
-    download: '<path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/>',
-    close: '<path d="m6 6 12 12M6 18 18 6"/>',
-    check: '<path d="m5 12 4 4L19 6"/>',
-    records: '<path d="M8 4h12v17H4V4h4m0-2h8v5H8zM8 12h8M8 16h5"/>',
-  };
-  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] || paths.arrow}</svg>`;
-};
-const STORAGE_KEY = 'coffee-in-words.pilot.v1';
-let records = [];
-try {
-  const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
-  if (Array.isArray(saved)) records = saved.filter(record => record?.schema === 1 && Array.isArray(record.items));
-} catch { /* A corrupt or unavailable browser store should not stop the pilot. */ }
-let dataset;
-let view = 'home';
-let participant = '';
-let recording = false;
-let count = 8;
-let match;
-let cards;
-let drag = null;
-let suppressClick = false;
-let toastTimeout;
-let resizeObserver;
-const supportedScreen = window.matchMedia('(min-width: 1024px)');
-
-function syncDeviceSupport() {
-  const blocked = !supportedScreen.matches;
-  $('.skip-link').href = blocked ? '#device-main' : '#main';
-  if (view === 'match' && !match.result) {
-    if (blocked && match.pausedAt === null) match.pausedAt = performance.now();
-    else if (!blocked && match.pausedAt !== null) {
-      match.started += performance.now() - match.pausedAt;
-      match.pausedAt = null;
+import { validateDataset, resultsToCSV } from './model.js';
+import { validatePilot, scoreMenu, learningTotals, appendRecord, canSaveRecord, activityCSV } from './activities.js';
+import { createWordbook } from './wordbook.js';
+const $ = (s, root = document) => root.querySelector(s);
+const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const icon = (name, size = 18) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${({arrow:'<path d="M5 12h14m-6-6 6 6-6 6"/>',back:'<path d="M19 12H5m6-6-6 6 6 6"/>',flip:'<path d="M4 10a8 8 0 0 1 14-4l2 3m0-6v6h-6M20 14A8 8 0 0 1 6 18l-2-3m0 6v-6h6"/>',close:'<path d="m6 6 12 12M6 18 18 6"/>'})[name] || ''}</svg>`;
+const KEY = 'coffee-in-words.activities.v2', LEGACY_KEY = 'coffee-in-words.pilot.v1';
+const settings = { recording:false, participant:'' }, sessions = { tasting:null, learning:null };
+let dataset, pilot, wordbook, view = 'home', returnFromCards = 'home', toastTimer;
+function readStore(key) { try { const value = JSON.parse(localStorage.getItem(key) || '[]'); return Array.isArray(value) ? value : []; } catch { return []; } }
+let records = readStore(KEY).filter(canSaveRecord);
+const legacyRecords = readStore(LEGACY_KEY).filter(r => r?.schema === 1 && Array.isArray(r.items));
+function say(message) { $('#toast').textContent = message; $('#toast').hidden = false; $('#announcer').textContent = message; clearTimeout(toastTimer); toastTimer = setTimeout(() => $('#toast').hidden = true, 4500); }
+function pause(s) { if (s?.activeSince != null) { s.elapsed += performance.now() - s.activeSince; s.activeSince = null; } }
+function resume(s) { if (s && !s.record && !document.hidden && s.activeSince == null) s.activeSince = performance.now(); }
+function changeView(next) { pause(sessions[view]); view = next; resume(sessions[view]); render(true); }
+document.addEventListener('visibilitychange', () => document.hidden ? pause(sessions[view]) : resume(sessions[view]));
+const button = (label, action, primary = false) => `<button type="button" class="${primary ? 'primary' : 'secondary'}-button" data-action="${action}">${label}</button>`;
+const draft = (s, name) => s.drafts[name] ||= {};
+function header() { return '<header class="site-header"><button class="brand" data-action="home">커피 언어 실험</button><button class="text-button" data-action="records">실험 기록</button></header>'; }
+function shell(title, description, body, s) {
+  const status = s.recordingMode === 'experiment' ? `기록 모드 · ${escapeHTML(s.participant)}` : '연습 · 기록하지 않음';
+  return `<main id="main" class="work-page activity-page" tabindex="-1"><div class="work-topline"><button class="text-back" data-action="home">${icon('back')}처음으로</button><span class="demo-note">${status} · 예시 콘텐츠</span></div><div class="work-heading"><h1>${title}</h1><p>${description}</p></div>${body}</main>`;
+}
+function field(label, name, value = '', placeholder = '', required = false) {
+  return `<label class="text-field"><span>${label}${required ? '' : ' <small>선택</small>'}</span><textarea name="${name}" rows="3" maxlength="1500" placeholder="${escapeHTML(placeholder)}" ${required ? 'required' : ''}>${escapeHTML(value)}</textarea></label>`;
+}
+function radios(label, name, values, selected) {
+  return `<fieldset class="choice-field"><legend>${label}</legend><div class="choice-options">${values.map(value => `<label class="choice-chip"><input type="radio" name="${name}" value="${escapeHTML(value)}" ${selected === value ? 'checked' : ''} required><span>${escapeHTML(value)}</span></label>`).join('')}</div></fieldset>`;
+}
+function scale(label, name, value, endpoints = ['전혀 모르겠어요','분명히 알겠어요']) {
+  return `<fieldset class="choice-field scale-field"><legend>${label}</legend><div class="scale-options">${[1,2,3,4,5].map(n => `<label class="choice-chip"><input type="radio" name="${name}" value="${n}" ${String(value) === String(n) ? 'checked' : ''} required><span>${n}</span></label>`).join('')}</div><div class="scale-labels"><span>1 · ${endpoints[0]}</span><span>5 · ${endpoints[1]}</span></div></fieldset>`;
+}
+function progress(labels, current) { return `<div class="lesson-progress"><div class="progress-track" role="progressbar" aria-label="활동 진행" aria-valuemin="0" aria-valuemax="${labels.length}" aria-valuenow="${current}" aria-valuetext="${labels[current]}"><span style="width:${current / labels.length * 100}%"></span></div><span class="progress-count">${current+1} / ${labels.length}</span></div><ol class="step-list" aria-label="활동 단계">${labels.map((label,i) => `<li ${i === current ? 'aria-current="step"' : ''} class="${i === current ? 'active' : i < current ? 'passed' : ''}"><span>${i+1}</span>${escapeHTML(label)}</li>`).join('')}</ol>`; }
+function homeTemplate() {
+  return `<main id="main" class="home-page" tabindex="-1"><div class="home-heading"><p class="eyebrow">한 잔의 경험을 내 말로</p><h1>맛보고, 말하고, 기억해요.</h1><p>시음하며 취향을 정리하고,<br class="mobile-break"> 커피 메뉴로 표현을 연습해 보세요.</p></div>
+  <section class="pilot-settings" aria-labelledby="settings-title"><h2 id="settings-title">실험 설정</h2><div class="settings-fields"><label>진행 방식<select id="recording-mode"><option value="practice" ${!settings.recording ? 'selected' : ''}>연습 — 저장하지 않음</option><option value="experiment" ${settings.recording ? 'selected' : ''}>실험 — 완료 후 직접 저장</option></select></label><label>참여 번호<input id="participant" maxlength="60" autocomplete="off" placeholder="예: 참여자 가" value="${escapeHTML(settings.participant)}" ${!settings.recording ? 'disabled' : ''}></label></div><p id="settings-hint" class="settings-hint">${settings.recording ? '이름 대신 참여 번호를 입력해 주세요. 완료 후 저장한 기록만 이 브라우저에 남습니다.' : '자유롭게 둘러볼 수 있어요. 연습 내용은 실험 기록에 남지 않습니다.'}</p></section>
+  <div class="mode-grid">${[['tasting','시음 대화','향과 맛을 말로 풀고<br> 다음 선택의 기준을 정해요.'],['learning','메뉴 만들기','맛 표현으로 메뉴를 만들고<br> 새로운 커피의 맛을 예상해요.'],['cards','단어장','전문용어와 일상어를<br> 자유롭게 찾아봐요.']].map(([mode,title,description]) => `<button class="mode-card" data-action="start-${mode}"><span class="mode-number">${mode === 'cards' ? '자유롭게 보기' : sessions[mode]?.record ? '완료한 결과 보기' : sessions[mode] ? '이어서 하기' : mode === 'tasting' ? '먼저 맛보기' : '마신 뒤 연습하기'}</span><span class="mode-arrow">${icon('arrow')}</span><h2>${title}</h2><p>${description}</p></button>`).join('')}</div>
+  <p class="home-note">현재 시음 대화는 준비된 대본으로 진행하는 목업입니다. 실시간 인공지능 응답은 제공하지 않습니다.</p><p class="home-note">${escapeHTML(pilot.notice)}</p></main>`;
+}
+function newSession(mode) {
+  if (settings.recording && !settings.participant.trim()) { say('기록 모드에서는 참여 번호를 먼저 입력해 주세요.'); $('#participant')?.focus(); return null; }
+  const s = { schema:2,id:crypto.randomUUID(),mode,participant:settings.participant.trim(),recordingMode:settings.recording ? 'experiment' : 'practice',contentVersion:pilot.version,vocabularyVersion:dataset.version,isDemo:true,startedAt:new Date().toISOString(),elapsed:0,activeSince:null,drafts:{},answers:[],step:0,phase:mode === 'tasting' ? 'intake' : 'assemble',saved:false,record:null };
+  if (mode === 'learning') { s.questionIds = pilot.questions.map(q => q.id); const previous = sessions.tasting?.record; s.tastingId = previous && previous.participant === s.participant && previous.recordingMode === s.recordingMode ? previous.id : null; }
+  return s;
+}
+function start(mode, fresh = false) {
+  const old = sessions[mode];
+  if (fresh && old?.recordingMode === 'experiment' && old.touched && !old.saved && !confirm('새로 시작하면 현재 활동의 응답은 사라집니다. 새로 시작할까요?')) return;
+  if (!old || fresh) { const s = newSession(mode); if (!s) return; pause(old); sessions[mode] = s; }
+  changeView(mode);
+}
+function tastingTemplate(s) {
+  if (s.record) return tastingResult(s);
+  const labels = ['시작',...pilot.steps.map(step => step.label),'설명 비교','내 취향'];
+  const current = s.phase === 'intake' ? 0 : s.phase === 'questions' ? s.step+1 : s.phase === 'reference' ? labels.length-2 : labels.length-1;
+  let body = progress(labels,current);
+  if (s.phase === 'intake') {
+    const d = draft(s,'intake');
+    body += `<form class="form-panel" data-form="intake"><label class="select-field">시음할 커피<select name="coffeeId" required>${pilot.coffees.map(c => `<option value="${c.id}" ${d.coffeeId === c.id ? 'selected' : ''}>${escapeHTML(c.name)}</option>`).join('')}</select></label><p class="hint">예시 커피로 시음 대화의 흐름을 체험해 보세요.</p>${field('마시기 전, 내가 아는 커피 취향','experience',d.experience,'평소 좋아하는 맛이나 피하고 싶은 맛이 있다면 적어 주세요.') }${scale('지금 내 커피 취향을 얼마나 설명할 수 있나요?','clarity',d.clarity)}<div class="form-actions"><span class="hint">정답 없이, 느끼는 만큼만 말해 주세요.</span><button class="primary-button" type="submit">시음 시작하기 ${icon('arrow')}</button></div></form>`;
+  } else if (s.phase === 'questions') {
+    const step = pilot.steps[s.step], d = draft(s,step.id);
+    body += `<form class="form-panel" data-form="${step.id}"><div class="question-bubble"><span class="eyebrow">시음 도우미 · 예시 대화</span><h2>${escapeHTML(step.question)}</h2><p>${escapeHTML(step.hint)}</p></div>${field('내가 느낀 것','answer',d.answer,'전문용어를 몰라도 괜찮아요. 떠오르는 말로 적어 주세요.',true)}<div class="quiet-actions">${button('잘 모르겠어요','taste-unsure')}${button('이 질문 건너뛰기','taste-skip')}</div><div class="form-actions">${button('이전','taste-back')}<button class="primary-button" type="submit">다음 ${icon('arrow')}</button></div></form>`;
+  } else if (s.phase === 'reference') {
+    const c = pilot.coffees.find(c => c.id === s.coffeeId), d = draft(s,'reference');
+    body += `<form class="form-panel" data-form="reference"><div class="question-bubble"><span class="eyebrow">미리 준비된 커피 설명</span><h2>${escapeHTML(c.note)}</h2><p>${escapeHTML(c.explanation)}</p><p class="process-note">${escapeHTML(c.process)} · ${escapeHTML(c.processNote)}</p></div><details class="own-notes"><summary>내가 먼저 남긴 표현 보기</summary>${s.answers.map(a => `<p><strong>${escapeHTML(a.label)}</strong> ${escapeHTML(a.text || '건너뜀')}</p>`).join('')}</details>${radios('내가 느낀 맛과 이 설명은 어떤가요?','relation',['대체로 맞아요','다르게 느꼈어요','아직 모르겠어요'],d.relation)}${field('맞거나 다른 부분을 내 말로 바꾸면','text',d.text,'설명과 달라도 괜찮아요. 본인의 경험을 기준으로 적어 주세요.')}<div class="form-actions">${button('이전','taste-back')}<button class="primary-button" type="submit">내 취향 정리하기 ${icon('arrow')}</button></div></form>`;
+  } else {
+    const d = draft(s,'preference');
+    body += `<form class="form-panel" data-form="preference"><p class="panel-intro">어떤 맛이었는지와 다음에 고르고 싶은지는 다를 수 있어요.</p><div class="two-fields">${field('좋았던 점','liked',d.liked,'다시 느끼고 싶은 향이나 맛')}${field('아쉬웠던 점','disliked',d.disliked,'내게 강하거나 낯설었던 점')}</div>${field('다음에 커피를 고를 때 찾거나 피할 것','next',d.next,'아직 기준을 정하기 어렵다면, 그 이유를 적어도 좋아요.',true)}${radios('이 커피를 다시 선택하고 싶나요?','choice',['다시 선택하고 싶어요','다른 커피를 고르고 싶어요','아직 모르겠어요'],d.choice)}${scale('지금 내 커피 취향을 얼마나 설명할 수 있나요?','clarity',d.clarity)}<div class="form-actions">${button('이전','taste-back')}<button class="primary-button" type="submit">정리 마치기</button></div></form>`;
+  }
+  return shell('시음하며 내 취향 알아보기','향 → 맛 → 뒷맛 → 온도 변화 순서로, 내 경험에서 시작해요.',body,s);
+}
+function finish(s,payload) {
+  pause(s);
+  s.record = structuredClone({schema:s.schema,id:s.id,mode:s.mode,participant:s.participant,recordingMode:s.recordingMode,contentVersion:s.contentVersion,vocabularyVersion:s.vocabularyVersion,isDemo:s.isDemo,startedAt:s.startedAt,endedAt:new Date().toISOString(),durationMs:Math.round(s.elapsed),completed:true,...payload});
+  s.phase = 'result'; render(true);
+}
+function savePanel(s) {
+  if (s.recordingMode === 'practice') return '<p class="save-note">연습으로 진행했어요. 실험 기록은 남지 않습니다.</p>';
+  return `<div class="save-panel">${s.saved ? '<p>이 브라우저에 저장했어요. 상단 ‘실험 기록’에서 내려받을 수 있습니다.</p>' : `<p>아직 저장하지 않았어요. 이 결과를 남기려면 저장해 주세요.</p>${button('이 결과 저장하기','save-result',true)}`}</div>`;
+}
+function tastingResult(s) {
+  const r = s.record, p = r.preference;
+  return shell('내가 찾은 선택 기준','설명에 맞췄는지보다, 내가 무엇을 좋아하는지 살펴보세요.',`<section class="form-panel result-sheet"><span class="eyebrow">다음 커피를 고를 때</span><h2 class="personal-line">${escapeHTML(p.next)}</h2><dl class="summary-list"><div><dt>좋았던 점</dt><dd>${escapeHTML(p.liked || '작성하지 않음')}</dd></div><div><dt>아쉬웠던 점</dt><dd>${escapeHTML(p.disliked || '작성하지 않음')}</dd></div><div><dt>다시 선택</dt><dd>${escapeHTML(p.choice)}</dd></div><div><dt>취향 설명의 명료도</dt><dd>${r.before.clarity} → ${p.clarity} / 5</dd></div></dl><p class="hint">명료도는 스스로 매긴 점수예요. 변화만으로 학습 효과를 판단하지 않습니다.</p>${savePanel(s)}<div class="form-actions"><div class="button-row">${button('단어장 보기','start-cards')}${button('새로 시음하기','new-tasting')}</div>${button('메뉴 만들기로 이어가기','start-learning',true)}</div></section>`,s);
+}
+function questionFor(s) { return pilot.questions.find(q => q.id === s.questionIds[s.step]); }
+function menuPreview(d) { return `${d.country || '나라'} ${d.region || '지역'} ${d.process || '공정'} · ${d.flavors?.length ? d.flavors.join(' · ') : '향미 두 개'}`; }
+function answerSlots(d) {
+  const slot = (key,label,value) => value ? `<button type="button" class="answer-tile" data-action="remove-word" data-key="${key}" data-value="${escapeHTML(value)}" aria-label="${escapeHTML(value)} 선택 취소">${escapeHTML(value)}<span aria-hidden="true">×</span></button>` : `<span class="answer-placeholder">${label}</span>`;
+  return [['country','나라'],['region','지역'],['process','공정']].map(([key,label]) => slot(key,label,d[key])).join('') + '<span class="answer-divider" aria-hidden="true"></span>' + [0,1].map(i => slot('flavors','향미',d.flavors?.[i])).join('');
+}
+function updateAnswerSlots(form) {
+  const d = draft(sessions.learning,form.dataset.form);
+  $('#menu-preview').innerHTML = answerSlots(d);
+  $('#menu-preview').setAttribute('aria-label',menuPreview(d));
+  $('#flavor-count').textContent = `${d.flavors.length} / 2`;
+  $('#form-error').textContent = '';
+}
+function learningTemplate(s) {
+  if (s.record) return learningResult(s);
+  const labels = [...s.questionIds.map((_,i) => `메뉴 ${i+1}`),'새 메뉴 예상'];
+  let body = progress(labels,s.phase === 'transfer' ? s.questionIds.length : s.step);
+  if (s.phase === 'transfer') {
+    const d = draft(s,'transfer');
+    body += `<form class="form-panel" data-form="transfer"><h2 class="panel-title">처음 보는 조합, 어떤 맛일까요?</h2><p class="hint">한 메뉴를 골라 예상한 맛과 선택 이유를 적어 주세요. 이 응답은 정답으로 채점하지 않아요.</p><fieldset class="choice-field"><legend>살펴볼 메뉴</legend><div class="transfer-options">${pilot.transferMenus.map(m => `<label class="transfer-card"><input type="radio" name="menuId" value="${m.id}" ${d.menuId === m.id ? 'checked' : ''} required><span><strong>${escapeHTML(m.name)}</strong><span>${m.notes.map(escapeHTML).join(' · ')}</span></span></label>`).join('')}</div></fieldset>${field('어떤 맛이 날 것 같나요?','prediction',d.prediction,'메뉴의 어떤 단어에서 그렇게 예상했는지도 적어 보세요.',true)}${radios('이 커피를 고르고 싶나요?','choice',['고르고 싶어요','고르고 싶지 않아요','아직 판단하기 어려워요'],d.choice)}${field('그렇게 선택한 이유','reason',d.reason,'방금 마신 경험이나 평소 취향과 연결해 주세요.',true)}${scale('예상한 맛에 얼마나 확신이 있나요?','confidence',d.confidence,['확신이 없어요','매우 확신해요'])}<div class="form-actions">${button('단어장 참고하기','start-cards')}<button class="primary-button" type="submit">활동 마치기</button></div></form>`;
+  } else {
+    const q = questionFor(s), d = draft(s,q.id), answer = s.answers[s.step];
+    const facts = `<dl class="fact-list"><div><dt>나라</dt><dd>${escapeHTML(q.facts.country)}</dd></div><div><dt>지역</dt><dd>${escapeHTML(q.facts.region)}</dd></div><div><dt>공정</dt><dd>${escapeHTML(q.facts.process)}</dd></div></dl>`;
+    const prompt = `<aside class="prompt-panel"><span class="eyebrow">일상어로 풀어 쓴 맛</span><h2>${escapeHTML(q.title)}</h2><p class="taste-description">${escapeHTML(q.description)}</p><h3>함께 제공된 원두 정보</h3>${facts}<p class="hint">위 정보를 담고, 맛 표현에 어울리는 향미를 골라요.</p></aside>`;
+    if (s.phase === 'feedback') {
+      body += `<div class="learning-layout">${prompt}<section class="form-panel"><span class="eyebrow">${answer.status === 'skipped' ? '건너뛴 문항' : '내가 만든 메뉴'}</span><h2 class="menu-ticket">${escapeHTML(answer.score?.menuName || '응답하지 않았어요.')}</h2>${answer.score ? `<div class="score-pair"><div><span>제공 정보 일치</span><strong>${answer.score.factsCorrect} / 3</strong></div><div><span>향미 연결 일치</span><strong>${answer.score.flavorsCorrect} / 2</strong></div></div>` : '<p class="hint">건너뛴 문항은 점수 계산에서 제외해요.</p>'}<div class="feedback-note"><h3>예시 표현과 비교해 보면</h3><p>${escapeHTML(`${q.facts.country} ${q.facts.region} ${q.facts.process} · ${q.expectedFlavors.join(' · ')}`)}</p><p>${escapeHTML(q.explanation)}</p></div><p class="hint">이 점수는 이번 예시 문장과의 연결 정도이며, 실제 맛을 구별하는 능력의 점수는 아닙니다.</p><div class="form-actions">${button('단어장 보기','start-cards')}${button(s.step+1 === s.questionIds.length ? '새 메뉴 예상하기' : '다음 메뉴','learning-next',true)}</div></section></div>`;
+    } else {
+      body += `<div class="learning-layout">${prompt}<form class="form-panel" data-form="${q.id}"><span class="eyebrow">단어를 골라 메뉴를 완성해 주세요</span><div id="menu-preview" class="answer-bank" role="group" aria-label="${escapeHTML(menuPreview(d))}">${answerSlots(d)}</div>${[['country','나라'],['region','지역'],['process','공정']].map(([key,label]) => radios(label,key,q.options[key],d[key])).join('')}<fieldset class="choice-field"><legend>맛 문장에 어울리는 향미 <small id="flavor-count">${d.flavors?.length || 0} / 2</small></legend><div class="choice-options">${q.flavors.map(f => `<label class="choice-chip"><input type="checkbox" name="flavors" value="${escapeHTML(f)}" ${d.flavors?.includes(f) ? 'checked' : ''}><span>${escapeHTML(f)}</span></label>`).join('')}</div></fieldset><p id="form-error" class="form-error" role="alert"></p><div class="form-actions">${button('이 문항 건너뛰기','learning-skip')}<button class="primary-button" type="submit">조합 확인하기</button></div></form></div>`;
     }
   }
-  $('#device-pause-note').hidden = !(blocked && view === 'match' && !match.result);
-  if (blocked) {
-    drag = null;
-    suppressClick = false;
-    $('#records-dialog').close();
-    $('#toast').hidden = true;
-    if (document.activeElement !== document.body && !$('#device-gate').contains(document.activeElement)) $('#device-main').focus({ preventScroll: true });
-  } else if (view === 'match') requestAnimationFrame(drawLines);
+  return shell('맛 표현으로 메뉴 만들기',`예시 ${s.questionIds.length}문항을 연습한 뒤, 새로운 메뉴의 맛을 예상해요.`,body,s);
 }
-supportedScreen.addEventListener('change', syncDeviceSupport);
-syncDeviceSupport();
-
-function say(text) { $('#announcer').textContent = text; }
-function toast(text) {
-  const box = $('#toast'); box.textContent = text; box.hidden = false;
-  clearTimeout(toastTimeout); toastTimeout = setTimeout(() => { box.hidden = true; }, 3600);
+function learningResult(s) {
+  const r = s.record, total = learningTotals(r.answers);
+  return shell('만든 메뉴에서 다음 선택으로','단어를 연결한 결과와, 새 메뉴에 대한 내 생각을 함께 살펴보세요.',`<section class="form-panel result-sheet"><div class="score-pair"><div><span>제공 정보 일치</span><strong>${total.factsCorrect} / ${total.factsTotal}</strong></div><div><span>향미 연결 일치</span><strong>${total.flavorsCorrect} / ${total.flavorsTotal}</strong></div></div><p class="hint">응답 ${total.answered}문항 · 건너뜀 ${total.skipped}문항. 건너뛴 문항은 채점에서 제외했어요.</p><div class="feedback-note"><span class="eyebrow">새 메뉴에서 내가 예상한 맛</span><h2>${escapeHTML(r.transfer.menuName)}</h2><p class="personal-line">${escapeHTML(r.transfer.prediction)}</p><p>${escapeHTML(r.transfer.choice)} · ${escapeHTML(r.transfer.reason)}</p><p class="hint">예상 확신 ${r.transfer.confidence} / 5 · 정답 채점 없음</p></div><p class="hint">제공 정보와 향미 연결은 따로 집계했어요. 새 메뉴 예상은 작성한 내용 그대로 기록합니다.</p>${savePanel(s)}<div class="form-actions">${button('단어장 보기','start-cards')}${button('새로 연습하기','new-learning')}</div></section>`,s);
 }
-function duration(ms) {
-  const seconds = Math.floor(ms / 1000);
-  return `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
+function captureForm(form) {
+  const s = sessions[view]; if (!s || s.record) return;
+  s.touched = true;
+  const data = new FormData(form), d = Object.fromEntries(data);
+  if (view === 'learning' && s.phase === 'assemble') d.flavors = data.getAll('flavors');
+  s.drafts[form.dataset.form] = d;
 }
-function saveRecord(record) {
-  if (!record || record.mode !== 'matching' || record.recordingMode !== 'experiment' || !record.participant?.trim()) return false;
-  if (records.some(saved => saved.id === record.id)) return true;
-  records.push({ schema: 1, ...record });
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(records)); }
-  catch { toast('브라우저에 저장하지 못했어요. 창을 닫기 전에 기록을 내려받아 주세요.'); }
-  return true;
+function tasteAnswer(status = 'answered') {
+  const s = sessions.tasting, step = pilot.steps[s.step], d = draft(s,step.id);
+  const text = status === 'skipped' ? '' : status === 'unsure' ? '잘 모르겠어요.' : (d.answer || '').trim();
+  if (status === 'answered' && !text) { say('느낀 것을 적거나, 잘 모르겠어요를 선택해 주세요.'); return; }
+  s.answers[s.step] = { id:step.id,label:step.label,question:step.question,text,status };
+  if (s.step+1 < pilot.steps.length) s.step++; else s.phase = 'reference';
+  render(true);
 }
-function sessionBase(mode, startedAt, started) {
-  return { id: crypto.randomUUID(), participant, mode, recordingMode: recording ? 'experiment' : 'practice', datasetVersion: dataset.version, isDemo: dataset.isDemo,
-    startedAt, endedAt: new Date().toISOString(), durationMs: Math.round(performance.now() - started) };
-}
-function header() {
-  return '<header class="site-header"><button class="brand" data-action="home">커피 언어 실험</button><button class="text-button records-link" data-action="records">실험 기록</button></header>';
-}
-function footer() { return ''; }
-function demoNote() {
-  if (view === 'cards') return dataset.isDemo ? '<span class="demo-note">예시 문항</span>' : '';
-  return `<span class="demo-note">${recording ? `기록 모드 · ${escapeHTML(participant)}` : '연습 · 저장 안 함'}${dataset.isDemo ? ' · 예시' : ''}</span>`;
-}
-function homeTemplate() {
-  return `<main id="main" class="home-page">
-    <div class="home-heading"><h1>어떻게 살펴볼까요?</h1><p>두 가지 방식 중 하나를 선택해 주세요.</p><p class="device-support-note">컴퓨터·태블릿의 넓은 화면에서 참여해 주세요. 휴대폰은 지원하지 않아요.</p></div>
-    <section class="pilot-settings" aria-labelledby="settings-title"><h2 id="settings-title">연결하기 설정</h2><div class="settings-fields">
-      <label>연결하기 모드<select id="recording-mode" aria-describedby="recording-hint"><option value="practice" ${!recording?'selected':''}>연습</option><option value="experiment" ${recording?'selected':''}>기록 모드</option></select></label>
-      <label>참여 번호<input id="participant" maxlength="40" value="${escapeHTML(participant)}" placeholder="예: 01" autocomplete="off" ${recording?'required':'disabled'} aria-describedby="recording-hint"></label>
-      <label>문항 수<select id="term-count">${[8,10,12].filter(n=>n<=dataset.terms.length).concat(dataset.terms.length<8?[dataset.terms.length]:[]).map(n=>`<option value="${n}" ${n===count?'selected':''}>${n}쌍</option>`).join('')}</select></label>
-    </div><p id="recording-hint" class="settings-hint">${recording?'연결하기는 참여 번호를 입력해야 기록할 수 있어요.':'연결하기는 기록을 남기지 않는 연습 모드예요.'}</p></section>
-    <section class="mode-grid" aria-label="실험 선택">
-      <button class="mode-card" data-action="start-match"><span class="mode-number" aria-hidden="true">01</span><h2>연결하기</h2><p>전문용어와 대사를<br>선으로 연결해요.</p><span class="mode-arrow">${icon('arrow')}</span></button>
-      <button class="mode-card" data-action="start-cards"><span class="mode-number" aria-hidden="true">02</span><h2>단어장</h2><p>전체 카드를 뒤집어<br>일상어를 확인해요.</p><span class="mode-arrow">${icon('arrow')}</span></button>
-    </section>
-    ${dataset.isDemo?'<p class="home-note">현재 문항은 동작 확인용 예시입니다.</p>':''}
-  </main>`;
-}
-function nodeTemplate(term, side, index) {
-  const selected = match.selected?.side === side && match.selected.id === term.id;
-  const pairedId = side === 'left' ? match.connections[term.id] : Object.keys(match.connections).find(id => match.connections[id] === term.id);
-  const linked = Boolean(pairedId);
-  const correct = pairedId === term.id;
-  const status = match.result && linked ? (correct ? ' correct' : ' incorrect') : '';
-  const text = side === 'left' ? `${term.expertOriginal} (${term.expert})` : term.conversational;
-  const label = side === 'left'
-    ? `<span lang="en">${escapeHTML(term.expertOriginal)}</span> <span class="node-translation">(${escapeHTML(term.expert)})</span>`
-    : escapeHTML(text);
-  const badge = String(index + 1).padStart(2, '0');
-  return `<div class="node-wrap ${side}-slot" style="grid-row:${index+1}"><button class="node ${side}${selected?' selected':''}${linked?' connected':''}${status}" data-side="${side}" data-id="${term.id}" aria-pressed="${selected}" aria-label="${side==='left'?'전문용어':'대사'} ${badge}, ${escapeHTML(text)}${linked?', 연결됨':''}" ${match.result?'disabled':''}><span class="node-label">${label}</span><span class="node-pin" aria-hidden="true"></span>${match.result?`<span class="answer-mark">${icon(correct?'check':'close',16)}</span>`:''}</button>${linked&&!match.result&&side==='left'?`<button class="unlink" data-action="disconnect" data-id="${term.id}" aria-label="전문용어 ${badge} 연결 해제">${icon('close',13)}</button>`:''}</div>`;
-}
-function matchTemplate() {
-  const linked = Object.keys(match.connections).length;
-  const n = match.terms.length;
-  const done = Boolean(match.result);
-  return `<main id="main" class="work-page match-page">
-    <div class="work-topline"><button class="text-back" data-action="home">${icon('back',17)}처음으로</button>${demoNote()}</div>
-    <div class="work-heading"><h1>연결하기</h1><p>${done ? '연결한 결과를 확인해 주세요.' : '블록을 끌어 연결하거나, 양쪽을 차례로 눌러 주세요.'}</p></div>
-    <section class="board-panel" aria-label="전문용어와 대사 연결하기">
-      <div class="board-column-labels"><span>전문용어</span><span>대사</span></div>
-      <div id="match-board" class="match-board"><svg id="connections" aria-hidden="true"></svg>
-        ${match.terms.map((t,i)=>nodeTemplate(t,'left',i)).join('')}
-        ${match.right.map((t,i)=>nodeTemplate(t,'right',i)).join('')}
-      </div>
-      <div class="board-bottom"><span>${done?'채점 완료':`${linked} / ${n}쌍 연결`}</span><button class="text-button" data-action="${done?'toggle-solutions':'reset-connections'}" ${!linked&&!done?'disabled':''}>${done?(match.showSolutions?'정답선 숨기기':'정답선 보기'):'초기화'}</button></div>
-    </section>
-    ${done?`<section class="result-panel" aria-label="연결 결과"><div class="result-summary"><div><h2>정답률 <strong>${match.result.accuracy}%</strong></h2><p>${n}쌍 중 ${match.result.correct}쌍 정답 · ${duration(match.durationMs)}</p></div><div class="result-actions">${recording?`<button class="primary-button" data-action="save-match" ${match.saved?'disabled':''}>${match.saved?'저장됨':'결과 저장'}</button>`:''}<button class="${recording?'text-button':'primary-button'}" data-action="start-match">다시 하기</button></div></div><p class="save-note">${recording?(match.saved?'이 결과를 실험 기록에 저장했어요.':'결과 저장을 눌러야 기록에 남아요.'):'연습 결과는 저장하지 않아요.'}</p><p class="result-note">${dataset.isDemo?'예시 문항의 정답률로, 실제 이해도를 나타내지 않습니다.':'등록된 정답 쌍을 기준으로 채점했습니다.'}</p></section>`:
-      `<div class="match-actions"><span class="timer">진행 시간 <span id="timer">${duration(performance.now()-match.started)}</span></span><button class="primary-button" data-action="submit" ${linked!==n?'disabled':''}>결과 확인</button></div>`}
-  </main>`;
-}
-function cardBackText(term) {
-  return [term.everyday, term.conversational].filter(Boolean).join(', ');
-}
-function categoryName(name) {
-  return dataset.categoryLabels?.[name] || name || '미분류';
-}
-function categoryLabel(name) {
-  return `<span class="category-label"><span lang="en">${escapeHTML(name)}</span><span class="category-translation">(${escapeHTML(categoryName(name))})</span></span>`;
-}
-function cardLabel(term, flipped) {
-  return `${categoryName(term.category)}, ${categoryName(term.subcategory)}, ${term.expertOriginal} (${term.expert}), ${flipped?`${cardBackText(term)}, 전문용어 보기`:'일상어와 구어체 보기'}`;
-}
-function cardTemplate(term) {
-  const flipped = cards.flipped.has(term.id);
-  return `<button class="flash-card ${flipped?'is-flipped':''}" data-action="flip" data-id="${term.id}" aria-label="${escapeHTML(cardLabel(term,flipped))}" aria-pressed="${flipped}">
-    <span class="flash-inner">
-      <span class="flash-face flash-front" aria-hidden="${flipped}"><span class="card-term"><span class="card-word" lang="en">${escapeHTML(term.expertOriginal)}</span><span class="card-translation">(${escapeHTML(term.expert)})</span></span><span class="card-hint">${icon('flip',14)}뒤집기</span></span>
-      <span class="flash-face flash-back" aria-hidden="${!flipped}"><span class="card-side"><span lang="en">${escapeHTML(term.expertOriginal)}</span> <span class="card-translation">(${escapeHTML(term.expert)})</span></span><span class="card-copy"><span class="card-word">${escapeHTML(term.everyday)}</span>${term.conversational?`<span class="card-conversational">${escapeHTML(term.conversational)}</span>`:''}</span><span class="card-hint">${icon('flip',14)}뒤집기</span></span>
-    </span>
-  </button>`;
-}
-function visibleCardTerms() {
-  return cards.order.filter(term => (!cards.category || term.category === cards.category) && (!cards.subcategory || term.subcategory === cards.subcategory));
-}
-function subcategoryOptionsTemplate() {
-  const selectedGroup = groupTermsByCategory(cards.order).find(group => group.name === cards.category);
-  return `<button class="category-filter" data-action="filter-subcategory" data-subcategory="" aria-pressed="${!cards.subcategory}" ${selectedGroup?'':'disabled'}>전체</button>
-    ${selectedGroup?selectedGroup.subgroups.map(group=>`<button class="category-filter" data-action="filter-subcategory" data-subcategory="${escapeHTML(group.name)}" aria-pressed="${cards.subcategory===group.name}">${categoryLabel(group.name)}</button>`).join(''):'<span class="filter-placeholder">대분류를 선택해 주세요.</span>'}`;
-}
-function filterCards(button) {
-  const major = button.dataset.action === 'filter-category';
-  const value = (major ? button.dataset.category : button.dataset.subcategory) || null;
-  if (value === (major ? cards.category : cards.subcategory)) return;
-  const scroll = { left: window.scrollX, top: window.scrollY, behavior: 'instant' };
-  const groups = $('.wordbook-groups');
-  // Keep enough space below the controls to prevent short results clamping the scroll.
-  groups.style.minHeight = `${Math.max(0, window.innerHeight - groups.getBoundingClientRect().top)}px`;
-  if (major) {
-    cards.category = value;
-    cards.subcategory = null;
-    $('#subcategory-options').innerHTML = subcategoryOptionsTemplate();
-  } else cards.subcategory = value;
-  document.querySelectorAll('[data-action="filter-category"]').forEach(option=>option.setAttribute('aria-pressed',String((option.dataset.category||null)===cards.category)));
-  document.querySelectorAll('[data-action="filter-subcategory"]').forEach(option=>option.setAttribute('aria-pressed',String((option.dataset.subcategory||null)===cards.subcategory)));
-  document.querySelectorAll('.wordbook-group').forEach(group=>{
-    group.hidden = Boolean(cards.category && group.dataset.category !== cards.category);
-    group.querySelectorAll('.wordbook-subgroup').forEach(subgroup=>{
-      subgroup.hidden = Boolean(cards.subcategory && subgroup.dataset.subcategory !== cards.subcategory);
-    });
-  });
-  const count = visibleCardTerms().length;
-  groups.setAttribute('aria-label',`단어 카드 ${count}장`);
-  window.scrollTo(scroll);
-  say(`${value?categoryName(value):major?'전체':'중분류 전체'}, 단어 카드 ${count}장`);
-}
-function cardsTemplate() {
-  const allGroups = groupTermsByCategory(cards.order);
-  const visibleTerms = visibleCardTerms();
-  return `<main id="main" class="work-page cards-page">
-    <div class="work-topline"><button class="text-back" data-action="home">${icon('back',17)}처음으로</button>${demoNote()}</div>
-    <div class="work-heading"><h1>단어장</h1><p>궁금한 카드를 눌러 일상어와 구어체 표현을 확인해 보세요.</p></div>
-    <div class="wordbook-filters">
-      <div class="category-filter-row"><span class="filter-label" id="major-filter-label">대분류</span><div class="category-options" role="group" aria-labelledby="major-filter-label">
-        <button class="category-filter" data-action="filter-category" data-category="" aria-pressed="${!cards.category}">전체</button>
-        ${allGroups.map(group=>`<button class="category-filter" data-action="filter-category" data-category="${escapeHTML(group.name)}" aria-pressed="${cards.category===group.name}">${categoryLabel(group.name)}</button>`).join('')}
-      </div></div>
-      <div class="category-filter-row"><span class="filter-label" id="minor-filter-label">중분류</span><div id="subcategory-options" class="category-options" role="group" aria-labelledby="minor-filter-label">${subcategoryOptionsTemplate()}</div></div>
-    </div>
-    <div class="wordbook-groups" aria-label="단어 카드 ${visibleTerms.length}장">${allGroups.map((group,i)=>`
-      <section class="wordbook-group" data-category="${escapeHTML(group.name)}" aria-labelledby="category-${i}" ${cards.category&&cards.category!==group.name?'hidden':''}>
-        <h2 class="wordbook-group-title" id="category-${i}"><span class="classification-level">대분류</span>${categoryLabel(group.name)}</h2>
-        ${group.subgroups.map((subgroup,j)=>`<section class="wordbook-subgroup" data-subcategory="${escapeHTML(subgroup.name)}" aria-labelledby="subcategory-${i}-${j}" ${cards.subcategory&&cards.subcategory!==subgroup.name?'hidden':''}>
-          <h3 class="wordbook-subgroup-title" id="subcategory-${i}-${j}"><span class="classification-level">중분류</span>${categoryLabel(subgroup.name)}</h3>
-          <div class="flash-grid">${subgroup.terms.map(cardTemplate).join('')}</div>
-        </section>`).join('')}
-      </section>`).join('')}</div>
-  </main>`;
-}
-function render(focus = false) {
-  resizeObserver?.disconnect();
-  $('#app').innerHTML = header() + (view === 'home' ? homeTemplate() : view === 'match' ? matchTemplate() : cardsTemplate()) + footer();
-  if (view === 'match') { resizeObserver = new ResizeObserver(drawLines); resizeObserver.observe($('#match-board')); document.querySelectorAll('.node-wrap').forEach(node=>resizeObserver.observe(node)); requestAnimationFrame(drawLines); }
-  if (focus) { const main = $('#main'); main.tabIndex = -1; main.focus({ preventScroll: true }); window.scrollTo(0,0); }
-}
-function readSettings(requireParticipant = false) {
-  if (view !== 'home') return true;
-  const next = $('#participant').value.trim();
-  participant = next;
-  recording = $('#recording-mode').value === 'experiment';
-  count = Number($('#term-count').value);
-  if (requireParticipant && recording && !participant) {
-    $('#participant').setCustomValidity('기록 모드에서는 참여 번호가 필요합니다.');
-    $('#participant').reportValidity();
-    $('#participant').focus();
-    return false;
+function submit(form) {
+  captureForm(form);
+  const s = sessions[view], d = draft(s,form.dataset.form);
+  if (view === 'tasting') {
+    if (s.phase === 'intake') { if (s.coffeeId && s.coffeeId !== d.coffeeId) { s.answers = []; for (const key of [...pilot.steps.map(step => step.id), 'reference', 'preference']) delete s.drafts[key]; s.comparison = null; } s.coffeeId = d.coffeeId; s.before = {experience:(d.experience || '').trim(),clarity:Number(d.clarity)}; s.phase = 'questions'; s.step = 0; }
+    else if (s.phase === 'questions') { tasteAnswer(); return; }
+    else if (s.phase === 'reference') { s.comparison = {relation:d.relation,text:(d.text || '').trim()}; s.phase = 'preference'; }
+    else if (s.phase === 'preference') {
+      if (!d.next.trim()) { say('다음 선택 기준이나 아직 어려운 이유를 적어 주세요.'); return; }
+      const c = pilot.coffees.find(c => c.id === s.coffeeId);
+      finish(s,{coffeeId:c.id,coffeeName:c.name,before:s.before,answers:s.answers,comparison:s.comparison,reference:{note:c.note,process:c.process,explanation:c.explanation,processNote:c.processNote},preference:{liked:d.liked.trim(),disliked:d.disliked.trim(),next:d.next.trim(),choice:d.choice,clarity:Number(d.clarity)}}); return;
+    }
+  } else if (view === 'learning') {
+    if (s.phase === 'assemble') {
+      const q = questionFor(s);
+      try { const score = scoreMenu(q,d); s.answers[s.step] = {id:q.id,description:q.description,status:'answered',score,explanation:q.explanation}; s.phase = 'feedback'; }
+      catch (error) { $('#form-error').textContent = error.message; return; }
+    } else if (s.phase === 'transfer') {
+      if (!d.prediction.trim() || !d.reason.trim()) { say('예상한 맛과 선택 이유를 적어 주세요.'); return; }
+      const m = pilot.transferMenus.find(m => m.id === d.menuId);
+      finish(s,{tastingId:s.tastingId,answers:s.answers,transfer:{menuId:m.id,menuName:`${m.name} · ${m.notes.join(' · ')}`,prediction:d.prediction.trim(),choice:d.choice,reason:d.reason.trim(),confidence:Number(d.confidence)}}); return;
+    }
   }
-  return true;
+  render(true);
 }
-function startMatch() {
-  if (!supportedScreen.matches) return;
-  if (!readSettings(true)) return;
-  const terms = shuffle(dataset.terms).slice(0,count);
-  match = { terms, right: shuffle(terms), connections: {}, selected: null, result: null, showSolutions: false,
-    started: performance.now(), startedAt: new Date().toISOString(), pausedAt: null, connectionCount: 0, revisionCount: 0, saved: false, record: null };
-  view = 'match'; render(true);
+function saveResult() {
+  const s = sessions[view]; if (!s?.record || s.saved) return;
+  try {
+    const latest = readStore(KEY).filter(canSaveRecord);
+    records = appendRecord([...latest,...records.filter(r => !latest.some(other => other.id === r.id))],s.record);
+    localStorage.setItem(KEY,JSON.stringify(records)); s.saved = true; render(); say('결과 한 건을 저장했어요.');
+  } catch { say('브라우저에 저장하지 못했어요. 실험 기록에서 파일을 내려받아 보관해 주세요.'); }
 }
-function startCards() {
-  if (!supportedScreen.matches) return;
-  readSettings();
-  cards = { order: [...dataset.terms], flipped: new Set(), category: null, subcategory: null };
-  view = 'cards'; render(true);
-}
-function link(left, right) {
-  if (match.result) return;
-  if (match.connections[left] !== right) {
-    if (match.connections[left] || Object.values(match.connections).includes(right)) match.revisionCount++;
-    match.connections = connectPair(match.connections, left, right, match.terms.map(t=>t.id)); match.connectionCount++;
-  }
-  match.selected = null; render();
-  $(`.node.left[data-id="${left}"]`)?.focus({ preventScroll: true });
-  say(`${Object.keys(match.connections).length}쌍 연결되었습니다.`);
-}
-function chooseNode(side,id) {
-  if (match.result) return;
-  const selected = match.selected;
-  if (selected && selected.side !== side) { link(side==='left'?id:selected.id, side==='right'?id:selected.id); return; }
-  match.selected = selected?.id===id && selected.side===side ? null : { side,id };
-  render(); $(`.node.${side}[data-id="${id}"]`)?.focus({ preventScroll: true });
-  say(match.selected ? '반대편에서 연결할 블록을 선택해 주세요.' : '선택을 취소했습니다.');
-}
-function submit() {
-  if (match.result) return;
-  try { match.result = evaluate(match.terms,match.connections); } catch(error) { toast(error.message); return; }
-  const base = sessionBase('matching',match.startedAt,match.started); match.durationMs = base.durationMs;
-  match.record = { ...base, responseType: 'conversational', total: match.result.total, correct: match.result.correct, accuracy: match.result.accuracy,
-    completed: true, connectionCount: match.connectionCount, revisionCount: match.revisionCount,
-    leftOrder: match.terms.map(t=>t.id), rightOrder: match.right.map(t=>t.id), items: match.result.answers };
-  render(); $('.result-panel').tabIndex=-1; $('.result-panel').focus({ preventScroll: true });
-  say(`${match.result.total}쌍 중 ${match.result.correct}쌍 정답, 정답률 ${match.result.accuracy}퍼센트입니다.`);
-}
-function anchor(side,id) {
-  const node = $(`.node.${side}[data-id="${id}"]`);
-  const box = $('#match-board').getBoundingClientRect(); const pin = $('.node-pin',node).getBoundingClientRect();
-  return {x:pin.x+pin.width/2-box.x,y:pin.y+pin.height/2-box.y};
-}
-function curve(a,b,cls='') { const d=Math.max(30,Math.abs(b.x-a.x)*.52); return `<path class="${cls}" d="M${a.x},${a.y} C${a.x+d},${a.y} ${b.x-d},${b.y} ${b.x},${b.y}"/>`; }
-function drawLines() {
-  if(!supportedScreen.matches || view!=='match' || !$('#connections')) return;
-  const board=$('#match-board'), svg=$('#connections'); svg.setAttribute('viewBox',`0 0 ${board.clientWidth} ${board.clientHeight}`);
-  let paths=Object.entries(match.connections).map(([l,r])=>curve(anchor('left',l),anchor('right',r),match.result?(l===r?'correct-line':'incorrect-line'):'')).join('');
-  if(match.result&&match.showSolutions) paths+=match.terms.filter(t=>match.connections[t.id]!==t.id).map(t=>curve(anchor('left',t.id),anchor('right',t.id),'solution-line')).join('');
-  if(drag?.moving) {
-    const rect=board.getBoundingClientRect(),point={x:drag.x-rect.x,y:drag.y-rect.y},start=anchor(drag.side,drag.id);
-    paths+=curve(drag.side==='left'?start:point,drag.side==='left'?point:start,'preview-line');
-  }
-  svg.innerHTML=paths;
-}
-function download(contents,type,name) {
-  const url=URL.createObjectURL(new Blob([contents],{type}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+function download(name, content, type) {
+  const url = URL.createObjectURL(new Blob([content],{type})), a = document.createElement('a');
+  a.href = url; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(url),1000);
 }
 function showRecords() {
-  const dialog=$('#records-dialog');
-  dialog.innerHTML=`<div class="dialog-heading"><div><h2 id="records-title">실험 기록</h2></div><button class="icon-button" data-action="close-records" aria-label="기록 닫기">${icon('close')}</button></div><p class="dialog-description">저장한 결과를 모아볼 수 있어요. 이 브라우저에만 보관되며, 이전에 자동 저장된 기록도 유지됩니다.</p>${records.length?`<div class="record-list">${[...records].reverse().map(r=>`<article class="record-row"><div><strong>${r.mode==='matching'?'연결하기':'이전 단어장 기록'}</strong><span>${escapeHTML(r.participant||'참여 번호 없음')} · ${new Date(r.endedAt).toLocaleString('ko-KR')}</span></div><div><strong>${r.mode==='matching'?`${r.accuracy}%`:`${r.items.filter(i=>i.seen).length}/${r.total}장`}</strong><span>${duration(r.durationMs)}${r.isDemo?' · 예시':''}</span></div></article>`).join('')}</div>`:'<div class="empty-records">아직 저장된 기록이 없어요.<br>기록 모드에서 실험한 뒤 저장해 주세요.</div>'}<div class="dialog-actions"><button class="secondary-button" data-action="export-json" ${!records.length?'disabled':''}>원본 기록 내려받기</button><button class="primary-button" data-action="export-csv" ${!records.length?'disabled':''}>${icon('download',18)}표로 내려받기</button></div>`;
+  const dialog = $('#records-dialog');
+  dialog.innerHTML = `<div class="dialog-heading"><h2 id="records-title">실험 기록</h2><button class="icon-button" data-action="close-records" aria-label="닫기">${icon('close')}</button></div><p class="dialog-description">완료 후 직접 저장한 결과만 이 브라우저에 보관됩니다. 다른 기기와 동기화되지 않으니 실험이 끝나면 내려받아 주세요.</p><div class="record-list">${records.length ? [...records].reverse().map(r => `<div class="record-row"><div><strong>${escapeHTML(r.participant)}</strong><span>${r.mode === 'tasting' ? '시음 대화' : '메뉴 만들기'} · 예시 콘텐츠</span></div><div><span>${escapeHTML(new Date(r.endedAt).toLocaleString('ko-KR'))}</span><span>완료</span></div></div>`).join('') : '<p class="empty-records">저장한 새 활동 기록이 없어요.</p>'}</div>${records.length ? `<div class="dialog-actions">${button('전체 자료 내려받기','export-json')}${button('분석용 표 내려받기','export-csv',true)}</div>` : ''}${legacyRecords.length ? `<div class="legacy-records"><p>이전 실험 기록 ${legacyRecords.length}건도 보관되어 있어요.</p>${button('이전 기록 내려받기','export-legacy')}</div>` : ''}`;
   dialog.showModal();
 }
-
-document.addEventListener('change',event=>{
-  if (event.target.id !== 'recording-mode') return;
-  recording = event.target.value === 'experiment';
-  const input = $('#participant');
-  input.disabled = !recording;
-  input.required = recording;
-  input.setCustomValidity('');
-  $('#recording-hint').textContent = recording ? '연결하기는 참여 번호를 입력해야 기록할 수 있어요.' : '연결하기는 기록을 남기지 않는 연습 모드예요.';
+function render(focus = false) {
+  if (!dataset || !pilot) return;
+  if (focus) { clearTimeout(toastTimer); $('#toast').hidden = true; }
+  $('#app').innerHTML = header() + (view === 'home' ? homeTemplate() : view === 'tasting' ? tastingTemplate(sessions.tasting) : view === 'learning' ? learningTemplate(sessions.learning) : wordbook.template());
+  if (view === 'cards' && returnFromCards !== 'home') {
+    const b = document.createElement('button'); b.className = 'secondary-button return-activity'; b.dataset.action = 'return-activity'; b.textContent = '진행하던 활동으로 돌아가기'; $('.work-heading').after(b);
+  }
+  if (focus) { $('#main')?.focus({preventScroll:true}); window.scrollTo({top:0}); }
+}
+document.addEventListener('input', event => {
+  if (event.target.id === 'participant') settings.participant = event.target.value;
+  const form = event.target.closest('form'); if (form) captureForm(form);
 });
-document.addEventListener('input',event=>{
-  if (event.target.id === 'participant') event.target.setCustomValidity('');
-});
-document.addEventListener('click',event=>{
-  if(!supportedScreen.matches||suppressClick)return;
-  const button=event.target.closest('button');if(!button||button.disabled)return;
-  if(button.matches('.node')){chooseNode(button.dataset.side,button.dataset.id);return;}
-  switch(button.dataset.action){
-    case 'home': readSettings();view='home';render(true);break;
-    case 'start-match':startMatch();break;
-    case 'start-cards':startCards();break;
-    case 'records':showRecords();break;
-    case 'close-records':$('#records-dialog').close();break;
-    case 'submit':submit();break;
-    case 'save-match':if(match.result&&!match.saved&&recording){match.saved=saveRecord(match.record);render();say(match.saved?'결과를 저장했습니다.':'결과를 저장하지 못했습니다.');}break;
-    case 'disconnect':delete match.connections[button.dataset.id];match.revisionCount++;match.selected=null;render();say('연결을 해제했습니다.');break;
-    case 'reset-connections':match.revisionCount+=Object.keys(match.connections).length;match.connections={};match.selected=null;render();say('연결을 초기화했습니다.');break;
-    case 'toggle-solutions':match.showSolutions=!match.showSolutions;render();break;
-    case 'flip':flipCard(button);break;
-    case 'filter-category':
-    case 'filter-subcategory':filterCards(button);break;
-    case 'export-csv':download(resultsToCSV(records),'text/csv;charset=utf-8',`coffee-pilot-${new Date().toISOString().slice(0,10)}.csv`);break;
-    case 'export-json':download(JSON.stringify(records,null,2),'application/json',`coffee-pilot-${new Date().toISOString().slice(0,10)}.json`);break;
+document.addEventListener('change', event => {
+  if (event.target.id === 'recording-mode') {
+    settings.recording = event.target.value === 'experiment'; $('#participant').disabled = !settings.recording;
+    $('#settings-hint').textContent = settings.recording ? '이름 대신 참여 번호를 입력해 주세요. 완료 후 저장한 기록만 이 브라우저에 남습니다.' : '자유롭게 둘러볼 수 있어요. 연습 내용은 실험 기록에 남지 않습니다.';
+  }
+  const form = event.target.closest('form');
+  if (form) {
+    if (view === 'learning' && sessions.learning.phase === 'assemble' && event.target.name === 'flavors' && form.querySelectorAll('[name="flavors"]:checked').length > 2) { event.target.checked = false; say('향미는 두 개까지 선택할 수 있어요.'); }
+    captureForm(form);
+    if (view === 'learning' && sessions.learning.phase === 'assemble') updateAnswerSlots(form);
   }
 });
-function flipCard(card) {
-  const index = cards.order.findIndex(term => term.id === card.dataset.id);
-  if (index < 0) return;
-  const term = cards.order[index];
-  const flipped = !cards.flipped.has(term.id);
-  if (flipped) cards.flipped.add(term.id);
-  else cards.flipped.delete(term.id);
-  card.classList.toggle('is-flipped', flipped);
-  card.setAttribute('aria-pressed', String(flipped));
-  card.setAttribute('aria-label', cardLabel(term,flipped));
-  $('.flash-front',card).setAttribute('aria-hidden',String(flipped));
-  $('.flash-back',card).setAttribute('aria-hidden',String(!flipped));
-  say(`${term.expertOriginal} (${term.expert}), ${flipped?cardBackText(term):'전문용어'}`);
-}
-document.addEventListener('keydown',event=>{
-  if(!supportedScreen.matches)return;
-  if($('#records-dialog').open||event.target.matches('input,textarea,select'))return;
-  if(view==='match'&&event.key==='Escape'&&match.selected){match.selected=null;render();say('선택을 취소했습니다.');}
+document.addEventListener('submit', event => { event.preventDefault(); if (event.target.matches('form[data-form]')) submit(event.target); });
+document.addEventListener('click', event => {
+  const target = event.target.closest('[data-action]'); if (!target) return;
+  const action = target.dataset.action, s = sessions[view];
+  if (action === 'home') changeView('home');
+  else if (action === 'start-tasting') start('tasting');
+  else if (action === 'start-learning') start('learning',view === 'tasting' && !!sessions.learning && sessions.learning.tastingId !== s?.record?.id);
+  else if (action === 'new-tasting') start('tasting',true);
+  else if (action === 'new-learning') start('learning',true);
+  else if (action === 'start-cards') { returnFromCards = view === 'tasting' || view === 'learning' ? view : 'home'; changeView('cards'); }
+  else if (action === 'return-activity') changeView(returnFromCards);
+  else if (action === 'remove-word') {
+    const form = target.closest('form');
+    const choice = [...form.elements].find(input => input.name === target.dataset.key && input.value === target.dataset.value);
+    if (choice) { choice.checked = false; captureForm(form); updateAnswerSlots(form); choice.focus(); }
+  }
+  else if (action === 'flip') wordbook.flip(target);
+  else if (action === 'filter-category' || action === 'filter-subcategory') wordbook.filter(target);
+  else if (action === 'taste-unsure') tasteAnswer('unsure');
+  else if (action === 'taste-skip') tasteAnswer('skipped');
+  else if (action === 'taste-back') {
+    if (s.phase === 'questions') { if (s.step > 0) s.step--; else s.phase = 'intake'; }
+    else if (s.phase === 'reference') { s.phase = 'questions'; s.step = pilot.steps.length-1; }
+    else if (s.phase === 'preference') s.phase = 'reference';
+    render(true);
+  } else if (action === 'learning-skip') { const q = questionFor(s); s.answers[s.step] = {id:q.id,description:q.description,status:'skipped',score:null,explanation:q.explanation}; s.phase = 'feedback'; render(true); }
+  else if (action === 'learning-next') { if (s.step+1 < s.questionIds.length) { s.step++; s.phase = 'assemble'; } else s.phase = 'transfer'; render(true); }
+  else if (action === 'save-result') saveResult();
+  else if (action === 'records') showRecords();
+  else if (action === 'close-records') $('#records-dialog').close();
+  else if (action === 'export-json') download('커피-활동-기록.json',JSON.stringify({schema:2,records},null,2),'application/json');
+  else if (action === 'export-csv') download('커피-활동-기록.csv',activityCSV(records),'text/csv;charset=utf-8');
+  else if (action === 'export-legacy') download('커피-이전-실험.csv',resultsToCSV(legacyRecords),'text/csv;charset=utf-8');
 });
-document.addEventListener('pointerdown',event=>{
-  if(!supportedScreen.matches)return;
-  const node=event.target.closest('.node');if(!node||view!=='match'||match.result||event.button!==0)return;
-  drag={side:node.dataset.side,id:node.dataset.id,startX:event.clientX,startY:event.clientY,x:event.clientX,y:event.clientY,moving:false,pointerId:event.pointerId};
-  node.setPointerCapture(event.pointerId);
-});
-document.addEventListener('pointermove',event=>{
-  if(!drag||event.pointerId!==drag.pointerId)return;
-  drag.x=event.clientX;drag.y=event.clientY;
-  if(Math.hypot(drag.x-drag.startX,drag.y-drag.startY)>6)drag.moving=true;
-  if(drag.moving){event.preventDefault();drawLines();}
-});
-document.addEventListener('pointerup',event=>{
-  if(!drag||event.pointerId!==drag.pointerId)return;
-  const current=drag;drag=null;
-  if(current.moving){suppressClick=true;setTimeout(()=>{suppressClick=false;},0);const target=document.elementFromPoint(event.clientX,event.clientY)?.closest('.node');
-    if(target&&target.dataset.side!==current.side)link(current.side==='left'?current.id:target.dataset.id,current.side==='right'?current.id:target.dataset.id);else drawLines();}
-});
-document.addEventListener('pointercancel',()=>{drag=null;drawLines();});
-setInterval(()=>{if(supportedScreen.matches&&view==='match'&&!match.result&&$('#timer'))$('#timer').textContent=duration(performance.now()-match.started);},1000);
-
+window.addEventListener('beforeunload', event => { if (Object.values(sessions).some(s => s && s.recordingMode === 'experiment' && !s.saved && s.touched)) { event.preventDefault(); event.returnValue = ''; } });
 try {
-  const response=await fetch(new URL('../data/terms.json',import.meta.url));
-  if(!response.ok)throw new Error('문항 데이터를 불러오지 못했습니다.');
-  dataset=validateDataset(await response.json());count=Math.min(8,dataset.terms.length);render();
-} catch(error) {
-  $('#app').innerHTML=`<main class="loading error"><h1>잠시, 문항을 확인해 주세요.</h1><p>${escapeHTML(error.message)}</p><p>로컬 서버를 실행한 뒤 다시 열어 주세요.</p><button onclick="location.reload()">다시 불러오기</button></main>`;
-}
+  const loaded = await Promise.all(['../data/terms.json','../data/pilot.json'].map(async path => { const response = await fetch(new URL(path,import.meta.url)); if (!response.ok) throw new Error('데이터를 불러오지 못했어요.'); return response.json(); }));
+  dataset = loaded[0]; validateDataset(dataset); pilot = validatePilot(loaded[1]); wordbook = createWordbook(dataset,{$,escapeHTML,icon,say}); render();
+} catch (error) { $('#app').innerHTML = `<main id="main" class="loading error"><h1>준비 중 문제가 생겼어요.</h1><p>${escapeHTML(error.message)}</p><button onclick="location.reload()">다시 불러오기</button></main>`; }

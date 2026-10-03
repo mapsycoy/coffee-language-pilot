@@ -2,10 +2,12 @@ import { cp, lstat, mkdir, readFile, realpath, rm, writeFile } from 'node:fs/pro
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { validateDataset } from '../src/model.js';
+import { validatePilot } from '../src/activities.js';
 
 const root = await realpath(fileURLToPath(new URL('../', import.meta.url)));
 const output = resolve(root, 'dist');
 const dataset = validateDataset(JSON.parse(await readFile(resolve(root, 'data/terms.json'), 'utf8')));
+validatePilot(JSON.parse(await readFile(resolve(root, 'data/pilot.json'), 'utf8')));
 
 // Only replace the project's own build directory; never follow a linked output folder.
 if (dirname(output) !== root) throw new Error('빌드 출력 경로를 확인해 주세요.');
