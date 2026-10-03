@@ -1,8 +1,8 @@
 import { groupTermsByCategory } from './model.js';
 export function createWordbook(dataset, helpers) {
-const { $, escapeHTML, icon, say } = helpers;
+const { $, escapeHTML, say } = helpers;
 const cards = { order: [...dataset.terms], flipped: new Set(), category: null, subcategory: null };
-function demoNote() { return '<span class="demo-note">자유롭게 보는 단어장 · 기록하지 않음</span>'; }
+function demoNote() { return '<span class="demo-note">기록하지 않음</span>'; }
 function cardBackText(term) {
   return [term.everyday, term.conversational].filter(Boolean).join(', ');
 }
@@ -19,8 +19,8 @@ function cardTemplate(term) {
   const flipped = cards.flipped.has(term.id);
   return `<button class="flash-card ${flipped?'is-flipped':''}" data-action="flip" data-id="${term.id}" aria-label="${escapeHTML(cardLabel(term,flipped))}" aria-pressed="${flipped}">
     <span class="flash-inner">
-      <span class="flash-face flash-front" aria-hidden="${flipped}"><span class="card-term"><span class="card-word" lang="en">${escapeHTML(term.expertOriginal)}</span><span class="card-translation">(${escapeHTML(term.expert)})</span></span><span class="card-hint">${icon('flip',14)}뒤집기</span></span>
-      <span class="flash-face flash-back" aria-hidden="${!flipped}"><span class="card-side"><span lang="en">${escapeHTML(term.expertOriginal)}</span> <span class="card-translation">(${escapeHTML(term.expert)})</span></span><span class="card-copy"><span class="card-word">${escapeHTML(term.everyday)}</span>${term.conversational?`<span class="card-conversational">${escapeHTML(term.conversational)}</span>`:''}</span><span class="card-hint">${icon('flip',14)}뒤집기</span></span>
+      <span class="flash-face flash-front" aria-hidden="${flipped}"><span class="card-term"><span class="card-word" lang="en">${escapeHTML(term.expertOriginal)}</span><span class="card-translation">(${escapeHTML(term.expert)})</span></span><span class="card-hint">뒤집기</span></span>
+      <span class="flash-face flash-back" aria-hidden="${!flipped}"><span class="card-side"><span lang="en">${escapeHTML(term.expertOriginal)}</span> <span class="card-translation">(${escapeHTML(term.expert)})</span></span><span class="card-copy"><span class="card-word">${escapeHTML(term.everyday)}</span>${term.conversational?`<span class="card-conversational">${escapeHTML(term.conversational)}</span>`:''}</span><span class="card-hint">뒤집기</span></span>
     </span>
   </button>`;
 }
@@ -54,7 +54,7 @@ function filterCards(button) {
     });
   });
   const count = visibleCardTerms().length;
-  $('#wordbook-count').textContent = `${count}개의 표현 · 카드를 눌러 뒤집어 보세요`;
+  $('#wordbook-count').textContent = `${count}개의 표현`;
   groups.setAttribute('aria-label',`단어 카드 ${count}장`);
   window.scrollTo(scroll);
   say(`${value?categoryName(value):major?'전체':'중분류 전체'}, 단어 카드 ${count}장`, false);
@@ -63,8 +63,8 @@ function cardsTemplate() {
   const allGroups = groupTermsByCategory(cards.order);
   const visibleTerms = visibleCardTerms();
   return `<main id="main" class="work-page cards-page" tabindex="-1">
-    <div class="work-topline"><button class="text-back" data-action="home">${icon('back',17)}처음으로</button>${demoNote()}</div>
-    <div class="work-heading"><p class="eyebrow">한 단어씩, 내 표현으로</p><h1>커피 단어장</h1><p>궁금한 카드를 눌러 일상어와 구어체 표현을 확인해 보세요.</p></div>
+    <div class="work-topline"><button class="text-back" data-action="home">처음으로</button>${demoNote()}</div>
+    <div class="work-heading"><h1>커피 단어장</h1></div>
     <div class="wordbook-filters">
       <div class="category-filter-row"><span class="filter-label" id="major-filter-label">대분류</span><div class="category-options" role="group" aria-labelledby="major-filter-label">
         <button class="category-filter" data-action="filter-category" data-category="" aria-pressed="${!cards.category}">전체</button>
@@ -72,7 +72,7 @@ function cardsTemplate() {
       </div></div>
       <div class="category-filter-row"><span class="filter-label" id="minor-filter-label">중분류</span><div id="subcategory-options" class="category-options" role="group" aria-labelledby="minor-filter-label">${subcategoryOptionsTemplate()}</div></div>
     </div>
-    <p class="wordbook-count" id="wordbook-count">${visibleTerms.length}개의 표현 · 카드를 눌러 뒤집어 보세요</p><div class="wordbook-groups" aria-label="단어 카드 ${visibleTerms.length}장">${allGroups.map((group,i)=>`
+    <p class="wordbook-count" id="wordbook-count">${visibleTerms.length}개의 표현</p><div class="wordbook-groups" aria-label="단어 카드 ${visibleTerms.length}장">${allGroups.map((group,i)=>`
       <section class="wordbook-group" data-category="${escapeHTML(group.name)}" aria-labelledby="category-${i}" ${cards.category&&cards.category!==group.name?'hidden':''}>
         <h2 class="wordbook-group-title" id="category-${i}"><span class="classification-level">대분류</span>${categoryLabel(group.name)}</h2>
         ${group.subgroups.map((subgroup,j)=>`<section class="wordbook-subgroup" data-subcategory="${escapeHTML(subgroup.name)}" aria-labelledby="subcategory-${i}-${j}" ${cards.subcategory&&cards.subcategory!==subgroup.name?'hidden':''}>

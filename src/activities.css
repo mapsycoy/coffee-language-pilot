@@ -1,33 +1,20 @@
 /* Home and lessons share the espresso palette defined in styles.css. */
 .home-page { width:min(1000px,calc(100% - 80px)); margin:64px auto 64px; }
 .home-heading { padding-bottom:40px; }
-.home-heading .eyebrow { margin-bottom:18px; }
 .home-heading h1 { font-size:46px; font-weight:600; line-height:1.3; letter-spacing:-1.8px; }
 .home-heading h1 span { color:var(--accent); }
-.home-heading > p:not(.eyebrow) { margin-top:20px; color:var(--muted); font-size:15px; line-height:1.8; }
-.mobile-break { display:none; }
-.activity-section-heading { display:flex; justify-content:space-between; align-items:baseline; gap:15px; margin-bottom:16px; }
-.activity-section-heading h2 { font-size:13px; font-weight:400; color:#d4c8b8; }
-.activity-section-heading p { font-size:11px; color:var(--muted); }
+.mode-status { font-size:11px; color:var(--muted); }
 .mode-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; }
-.mode-card { position:relative; min-width:0; padding:26px; text-align:left; border:1px solid var(--border); border-radius:16px; background:linear-gradient(150deg,#241d16,#181512 75%); transition:border-color .18s,background .18s; }
+.mode-card { display:flex; flex-direction:column; justify-content:center; gap:10px; min-height:112px; min-width:0; padding:26px; text-align:left; border:1px solid var(--border); border-radius:16px; background:linear-gradient(150deg,#241d16,#181512 75%); transition:border-color .18s,background .18s; }
 .mode-card:hover { border-color:#83684a; background:linear-gradient(150deg,#30241a,#201912 75%); }
-.mode-card-top { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:32px; }
-.mode-icon { color:var(--accent); display:flex; align-items:center; }
-.mode-number { font-size:10px; color:var(--muted); padding:5px 9px; background:#ffffff04; border:1px solid #ffffff0a; border-radius:20px; line-height:1.5; }
-.mode-card h2 { font-size:22px; font-weight:600; letter-spacing:-.6px; margin-bottom:11px; }
-.mode-card p { color:var(--muted); font-size:13px; line-height:1.85; padding-right:18px; }
-.mode-arrow { position:absolute; right:25px; bottom:29px; color:var(--accent); }
+.mode-card h2 { font-size:22px; font-weight:600; letter-spacing:-.6px; margin:0; }
 .pilot-settings { display:grid; grid-template-columns:150px minmax(0,1fr); column-gap:28px; margin-top:36px; padding:28px 0 24px; border-top:1px solid var(--border); border-bottom:1px solid var(--border); }
 .settings-heading h2 { font-size:14px; font-weight:600; padding-top:3px; }
-.settings-heading p { font-size:11px; color:var(--muted); line-height:1.8; margin-top:7px; }
 .settings-fields { display:grid; grid-template-columns:minmax(0,1.4fr) minmax(0,1fr); gap:20px; }
 .settings-fields label { color:var(--muted); font-size:11px; }
 .settings-fields input,.settings-fields select { display:block; width:100%; height:46px; padding:0 13px; margin-top:9px; background:#191512; border:1px solid var(--border); border-radius:8px; font-size:13px; }
 .settings-fields input:disabled { background:#14110f; color:#766e64; opacity:.55; }
 .settings-hint { color:var(--muted); font-size:11px; line-height:1.8; margin-top:14px; }
-.home-notes { margin-top:24px; }
-.home-note { color:var(--muted); font-size:11px; line-height:1.85; margin-top:6px; }
 .activity-page { width:min(1000px,calc(100% - 80px)); }
 .lesson-progress { display:flex; align-items:center; gap:18px; margin:30px 0 14px; }
 .progress-track { height:5px; border-radius:5px; background:#2d261f; flex:1; overflow:hidden; }
@@ -114,9 +101,6 @@ textarea::placeholder,input::placeholder { color:#978a79; }
   .home-heading h1 { font-size:40px; }
   .mode-card { padding:22px; }
   .mode-card h2 { font-size:19px; }
-  .mode-card p { font-size:12px; padding-right:0; }
-  .mode-arrow { position:static; display:block; margin-top:20px; }
-  .mode-number { padding:3px 7px; font-size:9px; }
   .pilot-settings { grid-template-columns:120px minmax(0,1fr); gap:20px; }
   .learning-layout { grid-template-columns:1fr; gap:28px; max-width:670px; margin:auto; }
   .prompt-panel { padding:26px; }
@@ -126,27 +110,14 @@ textarea::placeholder,input::placeholder { color:#978a79; }
   .home-page,.activity-page { width:calc(100% - 40px); margin-top:28px; margin-bottom:44px; }
   .home-heading { padding-bottom:32px; }
   .home-heading h1 { font-size:34px; letter-spacing:-1.1px; }
-  .home-heading > p:not(.eyebrow) { font-size:13px; margin-top:17px; }
-  .home-heading .eyebrow { font-size:10px; margin-bottom:16px; }
-  .mobile-break { display:block; }
-  .activity-section-heading p { font-size:10px; }
   .mode-grid { grid-template-columns:1fr; gap:12px; }
-  .mode-card { padding:21px 22px 22px 78px; border-radius:13px; }
-  .mode-card-top { margin:0 0 9px; justify-content:flex-start; }
-  .mode-icon { position:absolute; left:24px; top:50%; transform:translateY(-50%); }
-  .mode-icon svg { width:27px; height:27px; }
-  .mode-number { padding:0; background:none; border:none; font-size:10px; }
-  .mode-card h2 { font-size:20px; margin-bottom:7px; }
-  .mode-card p { font-size:12px; padding-right:12px; }
-  .mode-card p br { display:none; }
-  .mode-arrow { position:absolute; right:17px; bottom:auto; top:23px; margin:0; }
-  .mode-arrow svg { width:16px; }
+  .mode-card { min-height:78px; padding:22px; border-radius:13px; }
+  .mode-card h2 { font-size:20px; }
   .pilot-settings { grid-template-columns:1fr; gap:20px; padding:24px 0; margin-top:30px; }
   .settings-heading { display:flex; align-items:baseline; justify-content:space-between; gap:15px; }
-  .settings-heading p { margin:0; font-size:10px; }
   .settings-fields { grid-template-columns:1fr; gap:16px; }
   .settings-fields input,.settings-fields select { font-size:16px; }
-  .settings-hint,.home-note { font-size:10px; }
+  .settings-hint { font-size:10px; }
   .step-list { gap:8px 18px; margin-bottom:26px; }
   .step-list li { font-size:10px; }
   .step-list li > span { display:none; }
@@ -181,7 +152,6 @@ textarea::placeholder,input::placeholder { color:#978a79; }
   .prompt-panel { padding:23px; }
   .prompt-panel h2 { font-size:22px; }
   .taste-description { font-size:17px; line-height:1.85; margin:15px 0 22px; }
-  .prompt-panel > .hint { display:none; }
   .fact-list { margin-bottom:0; }
   .answer-bank { padding:14px; margin-bottom:24px; }
   .answer-tile,.answer-placeholder { font-size:12px; padding:8px 10px; }
@@ -189,9 +159,7 @@ textarea::placeholder,input::placeholder { color:#978a79; }
 }
 @media (max-width:359px) {
   .home-heading h1 { font-size:31px; }
-  .mode-card { padding-left:67px; padding-right:18px; }
-  .mode-icon { left:20px; }
-  .mode-icon svg { width:23px; }
+  .mode-card { padding:20px; }
   .mode-card h2 { font-size:18px; }
   .form-panel { padding:22px 15px; }
 }
