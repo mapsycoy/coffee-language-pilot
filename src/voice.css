@@ -1,10 +1,6 @@
-/* The conversation is a quiet, dark surface; setup and learning keep their light theme. */
-html.voice-immersive { background:#100e0d; color:#eee6da; color-scheme:dark; --muted:#a89c8e; --border:#352d25; }
+/* Voice-specific motion and controls extend the shared espresso theme. */
 .voice-immersive body { min-height:100svh; background:radial-gradient(ellipse at 50% 43%,#30221955 0%,#1b141022 35%,transparent 65%),#100e0d; }
 .voice-immersive .site-header { height:82px; max-width:1120px; }
-.voice-immersive .brand { color:#e4d9ca; font-size:15px; letter-spacing:.2px; font-weight:400; }
-.voice-immersive .site-header .text-button { color:#a69887; font-size:12px; }
-.voice-immersive .site-header button:hover { color:#f6dfba; }
 .voice-page { width:min(660px,calc(100% - 48px)); margin:8px auto 0; padding-bottom:30px; }
 .voice-topline { display:flex; justify-content:space-between; align-items:center; gap:14px; margin-bottom:16px; }
 .voice-topline .text-back { color:#b0a292; font-size:12px; min-height:44px; }
@@ -50,26 +46,20 @@ html.voice-immersive { background:#100e0d; color:#eee6da; color-scheme:dark; --m
 .voice-caption > p { color:#d1c1aa; font-size:14px; line-height:1.8; white-space:pre-wrap; }
 .voice-caption .caption-role { font-size:10px; color:#9e8261; margin-bottom:6px; font-weight:400; letter-spacing:.5px; }
 .voice-caption .caption-role:not(:first-child) { margin-top:16px; }
-.voice-immersive dialog { background:#1c1814; color:#e6dbcc; border-color:#4a3d2e; }
-.voice-immersive dialog .secondary-button { background:#282018; color:#d0b99b; border-color:#57432c; }
-.voice-immersive dialog .primary-button { background:#695034; border-color:#805e3b; color:#f5e7d4; }
-.voice-immersive .skip-link { background:#2e241b; color:#e6d1b4; }
-.voice-immersive :focus-visible { outline-color:#ddbb89; }
-.voice-intro-icon { width:62px; height:62px; border-radius:50%; display:grid; place-items:center; background:#f2e6d5; color:#896444; margin:0 auto 16px; }
+.voice-intro-icon { width:62px; height:62px; border-radius:50%; display:grid; place-items:center; background:linear-gradient(140deg,#3e3023,#241b16); border:1px solid #6e543766; color:#d9bb91; margin:0 auto 16px; }
 .voice-intro { text-align:center; font-size:20px; font-weight:600; line-height:1.6; }
 .voice-intro-copy { text-align:center; margin-bottom:28px; }
 .voice-start { display:flex; width:100%; margin-top:30px; gap:12px; }
 .voice-start svg { width:21px; height:21px; }
 .voice-privacy { font-size:11px; line-height:1.9; color:var(--muted); margin-top:20px; }
-.voice-support { padding:16px; background:#faf0e6; color:#855339; font-size:13px; line-height:1.8; margin-top:22px; border-radius:10px; }
+.voice-support { padding:16px; background:#302117; border:1px solid #725137; color:#e2bb96; font-size:13px; line-height:1.8; margin-top:22px; border-radius:10px; }
 .voice-review { margin-top:28px; border-top:1px solid var(--border); padding-top:24px; font-size:14px; }
 .voice-review summary { cursor:pointer; min-height:44px; }
 .voice-review > div { padding:15px 0; border-bottom:1px solid var(--border); }
-.voice-review strong { color:#8b7458; font-size:12px; }
+.voice-review strong { color:#c1a27b; font-size:12px; }
 .voice-review p { font-size:14px; line-height:1.8; margin-top:8px; white-space:pre-wrap; }
 @media (max-width:560px) {
   .voice-immersive .site-header { height:64px; }
-  .voice-immersive .brand { font-size:13px; }
   .voice-page { width:calc(100% - 40px); margin:0 auto; padding-bottom:max(14px,env(safe-area-inset-bottom)); }
   .voice-topline { margin-bottom:10px; }
   .voice-topline .text-back { font-size:11px; }

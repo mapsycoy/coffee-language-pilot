@@ -57,7 +57,7 @@ function filterCards(button) {
   $('#wordbook-count').textContent = `${count}개의 표현 · 카드를 눌러 뒤집어 보세요`;
   groups.setAttribute('aria-label',`단어 카드 ${count}장`);
   window.scrollTo(scroll);
-  say(`${value?categoryName(value):major?'전체':'중분류 전체'}, 단어 카드 ${count}장`);
+  say(`${value?categoryName(value):major?'전체':'중분류 전체'}, 단어 카드 ${count}장`, false);
 }
 function cardsTemplate() {
   const allGroups = groupTermsByCategory(cards.order);
@@ -95,7 +95,7 @@ function flipCard(card) {
   card.setAttribute('aria-label', cardLabel(term,flipped));
   $('.flash-front',card).setAttribute('aria-hidden',String(flipped));
   $('.flash-back',card).setAttribute('aria-hidden',String(!flipped));
-  say(`${term.expertOriginal} (${term.expert}), ${flipped?cardBackText(term):'전문용어'}`);
+  say(`${term.expertOriginal} (${term.expert}), ${flipped?cardBackText(term):'전문용어'}`, false);
 }
 
 return { template: cardsTemplate, flip: flipCard, filter: filterCards };
