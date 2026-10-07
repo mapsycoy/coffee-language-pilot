@@ -47,10 +47,6 @@
 .wheel-result-terms { display:flex; flex-wrap:wrap; gap:8px; margin-top:14px; }
 .wheel-result-terms span { padding:9px 12px; border:1px solid var(--border); border-radius:8px; font-size:14px; line-height:1.7; }
 .wheel-result-terms small { color:var(--muted); }
-.research-setup { margin-top:16px; }
-.research-setup label { display:block; color:var(--muted); font-size:12px; }
-.research-setup input { width:100%; max-width:360px; height:44px; display:block; padding:10px 12px; margin-top:8px; background:var(--surface); border:1px solid var(--border); border-radius:8px; }
-.research-status { font-size:11px; color:var(--muted); line-height:1.8; margin-top:10px; }
 @media(min-width:1000px) and (hover:hover) and (pointer:fine) {
  .wheel-page { width:100%; margin-bottom:24px; }
  .wheel-page .work-topline { width:min(1320px,calc(100% - 96px)); margin-inline:auto; }

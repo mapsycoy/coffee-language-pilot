@@ -57,7 +57,13 @@ export function activityCSV(records) {
   for (const r of records) {
     const base = [r.id, r.participant, r.mode === 'tasting' ? '시음 대화' : r.task==='flavor-wheel' ? '향미 휠' : '메뉴 만들기', r.contentVersion, r.isDemo ? '예' : '아니요', r.startedAt, r.endedAt, r.durationMs, r.tastingId || '', r.inputMode === 'voice' ? '음성' : '텍스트·선택'];
     const add = (phase, prompt, answer, facts = '', flavors = '', note = '') => rows.push([...base, phase, prompt, answer, facts, flavors, note]);
-    if (r.mode === 'tasting') {
+    if (r.mode === 'tasting' && r.inputMode === 'wizard-of-oz') {
+      base[9]='WoZ · 수동 진행';
+      add('시음 전',r.coffeeName,r.before.clarity,'','','취향 명료도 · 직접 입력');
+      for(const step of r.steps) add('수동 진행',step.question,'','','','음성·응답 미수집 / 단계 이동: '+step.advancedAt);
+      add('시음 후','취향 설명의 명료도',r.after.clarity,'','','직접 입력');
+      add('설명 비교','준비된 맛 설명과 내 경험',r.after.relation,'','','직접 선택');
+    } else if (r.mode === 'tasting') {
       add('시음 전', r.coffeeName, r.before.experience, '', '', `취향 명료도: ${r.before.clarity || '응답 없음'}`);
       for (const a of r.answers) add('시음 중', a.question, a.text, '', '', a.status === 'skipped' ? '건너뜀' : a.status === 'unsure' ? '모르겠음' : '자유 응답');
       add('설명 비교', r.reference.note, r.comparison.text, '', '', r.comparison.relation);

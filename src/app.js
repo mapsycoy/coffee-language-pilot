@@ -3,13 +3,11 @@ import { validatePilot, appendRecord, canSaveRecord, activityCSV } from './activ
 import { createWordbook } from './wordbook.js';
 import { createFlavorWheel } from './flavor-wheel.js';
 import { wheelAnswer } from './flavor-model.js';
-import { createResearchLogger } from './research-client.js';
 import { createVoiceTasting } from './voice-tasting.js';
 const $ = (s, root = document) => root.querySelector(s);
 const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const KEY = 'coffee-in-words.activities.v2', LEGACY_KEY = 'coffee-in-words.pilot.v1';
-const settings = { recording:false, participant:'', researchCode:'' }, sessions = { tasting:null, learning:null };
-const research = createResearchLogger();
+const KEY = 'coffee-in-words.activities.v2', LEGACY_KEY = 'coffee-in-words.pilot.v1', PENDING_KEY = 'coffee-in-words.fw-pending.v1';
+const settings = { recording:false, participant:'' }, sessions = { tasting:null, learning:null };
 let dataset, pilot, wordbook, tastingVoice, wheel, view = 'home', toastTimer;
 function readStore(key) { try { const value = JSON.parse(localStorage.getItem(key) || '[]'); return Array.isArray(value) ? value : []; } catch { return []; } }
 let records = readStore(KEY).filter(canSaveRecord);
@@ -22,7 +20,7 @@ function canLeaveResult() {
   return !(s?.recordingMode === 'experiment' && s.record && !s.saved) || confirm('저장하지 않은 실험 결과가 있습니다. 저장하지 않고 나갈까요?');
 }
 function changeView(next, confirmed = false) { if(next !== view && !confirmed && !canLeaveResult()) return; if (view === 'tasting') tastingVoice?.pause(); pause(sessions[view]); view = next; resume(sessions[view]); render(true); }
-document.addEventListener('visibilitychange', () => { if (document.hidden) { tastingVoice?.pause(); pause(sessions[view]); } else if (view !== 'tasting') resume(sessions[view]); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { tastingVoice?.pause(); pause(sessions[view]); } else { resume(sessions[view]); if(view==='tasting') tastingVoice?.sync(); } });
 window.addEventListener('pagehide', () => tastingVoice?.pause());
 const button = (label, action, primary = false) => `<button type="button" class="${primary ? 'primary' : 'secondary'}-button" data-action="${action}">${label}</button>`;
 const draft = (s, name) => s.drafts[name] ||= {};
@@ -41,7 +39,7 @@ function homeTemplate() {
   return `<main id="main" class="home-page" tabindex="-1">
     <div class="home-heading"><h1>한 잔의 감각을,<br><span>나만의 언어로.</span></h1></div>
     <div class="mode-grid" role="group" aria-label="활동 선택">${[['tasting','시음 음성 대화'],['learning','향미 휠 학습'],['cards','단어장']].map(([mode,title]) => `<button class="mode-card" data-action="start-${mode}"><h2>${title}</h2></button>`).join('')}</div>
-    <section class="pilot-settings" aria-labelledby="settings-title"><div class="settings-heading"><h2 id="settings-title">실험 설정</h2></div><div class="settings-body"><div class="settings-fields"><label>진행 방식<select id="recording-mode"><option value="practice" ${!settings.recording ? 'selected' : ''}>연습 — 저장하지 않음</option><option value="experiment" ${settings.recording ? 'selected' : ''}>실험 — 음성 로그 자동 기록</option></select></label><label>참여 번호<input id="participant" maxlength="60" autocomplete="off" placeholder="예: 참여자 가" value="${escapeHTML(settings.participant)}" ${!settings.recording ? 'disabled' : ''}></label></div><p id="settings-hint" class="settings-hint" ${!settings.recording ? 'hidden' : ''}>이름 대신 참여 번호를 입력해 주세요.</p><div class="research-setup" ${!settings.recording?'hidden':''}><label>서버 기록 코드<input id="research-code" type="password" autocomplete="off" value="${escapeHTML(settings.researchCode)}"></label><p class="research-status">음성 용어 로그는 대화 중 자동 전송됩니다. 서버 미연결 시 이 기기에 보관됩니다.</p></div></div></section>
+    <section class="pilot-settings" aria-labelledby="settings-title"><div class="settings-heading"><h2 id="settings-title">실험 설정</h2></div><div class="settings-body"><div class="settings-fields"><label>진행 방식<select id="recording-mode"><option value="practice" ${!settings.recording ? 'selected' : ''}>연습 — 저장하지 않음</option><option value="experiment" ${settings.recording ? 'selected' : ''}>실험 — 결과 직접 저장</option></select></label><label>참여 번호<input id="participant" maxlength="60" autocomplete="off" placeholder="예: 참여자 가" value="${escapeHTML(settings.participant)}" ${!settings.recording ? 'disabled' : ''}></label></div><p id="settings-hint" class="settings-hint" ${!settings.recording ? 'hidden' : ''}>이름 대신 참여 번호를 입력해 주세요.</p></div></section>
   </main>`;
 }
 function newSession(mode) {
@@ -68,6 +66,7 @@ function savePanel(s) {
 }
 function tastingResult(s) {
   const r = s.record, p = r.preference;
+  if(r.inputMode==='wizard-of-oz') return shell('시음 결과',`<section class="form-panel result-sheet"><h2 class="panel-title">${escapeHTML(r.coffeeName)}</h2><dl class="summary-list"><div><dt>취향 설명의 명료도</dt><dd>${r.before.clarity} → ${r.after.clarity} / 5</dd></div><div><dt>설명과 내 경험</dt><dd>${escapeHTML(r.after.relation)}</dd></div></dl><p class="hint">명료도는 스스로 매긴 점수예요. 변화만으로 학습 효과를 판단하지 않습니다.</p>${savePanel(s)}<div class="form-actions"><div class="button-row">${button('단어장 보기','start-cards')}${button('새로 시음하기','new-tasting')}</div>${button('향미 휠 학습하기','start-learning',true)}</div></section>`,s);
   return shell('내가 찾은 선택 기준',`<section class="form-panel result-sheet"><span class="eyebrow">다음 커피를 고를 때</span><h2 class="personal-line">${escapeHTML(p.next)}</h2><dl class="summary-list"><div><dt>좋았던 점</dt><dd>${escapeHTML(p.liked || '작성하지 않음')}</dd></div><div><dt>아쉬웠던 점</dt><dd>${escapeHTML(p.disliked || '작성하지 않음')}</dd></div><div><dt>다시 선택</dt><dd>${escapeHTML(p.choice)}</dd></div><div><dt>취향 설명의 명료도</dt><dd>${r.before.clarity} → ${p.clarity} / 5</dd></div></dl><p class="hint">명료도는 스스로 매긴 점수예요. 변화만으로 학습 효과를 판단하지 않습니다.</p>${savePanel(s)}<div class="form-actions"><div class="button-row">${button('단어장 보기','start-cards')}${button('새로 시음하기','new-tasting')}</div>${button('향미 휠 학습하기','start-learning',true)}</div></section>`,s);
 }
 function questionFor(s) { return pilot.wheelMenus.find(q => q.id === s.questionIds[s.step]); }
@@ -113,10 +112,11 @@ function download(name, content, type) {
 function showRecords() {
   if (view === 'tasting') tastingVoice?.pause();
   const dialog = $('#records-dialog');
-  dialog.innerHTML = `<div class="dialog-heading"><h2 id="records-title">실험 기록</h2><button class="text-button" data-action="close-records">닫기</button></div><p class="dialog-description">활동 결과는 직접 저장합니다. 음성 용어 로그는 별도로 자동 전송됩니다.</p><div class="record-list">${records.length ? [...records].reverse().map(r => `<div class="record-row"><div><strong>${escapeHTML(r.participant)}</strong><span>${r.mode === 'tasting' ? '시음 대화' : r.task==='flavor-wheel' ? '향미 휠' : '메뉴 만들기'} · 예시 콘텐츠</span></div><div><span>${escapeHTML(new Date(r.endedAt).toLocaleString('ko-KR'))}</span><span>완료</span></div></div>`).join('') : '<p class="empty-records">저장한 새 활동 기록이 없어요.</p>'}</div>${records.length ? `<div class="dialog-actions">${button('전체 자료 내려받기','export-json')}${button('분석용 표 내려받기','export-csv',true)}</div>` : ''}${legacyRecords.length ? `<div class="legacy-records"><p>이전 실험 기록 ${legacyRecords.length}건도 보관되어 있어요.</p>${button('이전 기록 내려받기','export-legacy')}</div>` : ''}`;
-  if(research.pendingCount()){
+  dialog.innerHTML = `<div class="dialog-heading"><h2 id="records-title">실험 기록</h2><button class="text-button" data-action="close-records">닫기</button></div><p class="dialog-description">활동 결과는 완료 후 직접 저장합니다.</p><div class="record-list">${records.length ? [...records].reverse().map(r => `<div class="record-row"><div><strong>${escapeHTML(r.participant)}</strong><span>${r.mode === 'tasting' ? '시음 대화' : r.task==='flavor-wheel' ? '향미 휠' : '메뉴 만들기'} · 예시 콘텐츠</span></div><div><span>${escapeHTML(new Date(r.endedAt).toLocaleString('ko-KR'))}</span><span>완료</span></div></div>`).join('') : '<p class="empty-records">저장한 새 활동 기록이 없어요.</p>'}</div>${records.length ? `<div class="dialog-actions">${button('전체 자료 내려받기','export-json')}${button('분석용 표 내려받기','export-csv',true)}</div>` : ''}${legacyRecords.length ? `<div class="legacy-records"><p>이전 실험 기록 ${legacyRecords.length}건도 보관되어 있어요.</p>${button('이전 기록 내려받기','export-legacy')}</div>` : ''}`;
+  const queuedLogs=readStore(PENDING_KEY);
+  if(queuedLogs.length){
     const pending=document.createElement('section');pending.className='legacy-records';
-    pending.innerHTML=`<p>서버 전송 대기 중인 음성 로그 ${research.pendingCount()}건</p><div class="button-row">${button('다시 전송','retry-research')}${button('대기 로그 내려받기','export-pending')}</div>`;
+    pending.innerHTML=`<p>이전 버전의 전송 대기 음성 로그 ${queuedLogs.length}건</p><div class="button-row">${button('이전 로그 내려받기','export-pending')}</div>`;
     dialog.append(pending);
   }
   if(!dialog.open)dialog.showModal();
@@ -133,7 +133,6 @@ function render(focus = false) {
   if (focus) { $('#main')?.focus({preventScroll:true}); window.scrollTo({top:0}); }
 }
 document.addEventListener('input', event => {
-  if (event.target.id === 'research-code') settings.researchCode = event.target.value;
   if (event.target.id === 'participant') settings.participant = event.target.value;
   const form = event.target.closest('form'); if (form) captureForm(form);
 });
@@ -141,7 +140,6 @@ document.addEventListener('change', event => {
   if (event.target.id === 'recording-mode') {
     settings.recording = event.target.value === 'experiment'; $('#participant').disabled = !settings.recording;
     $('#settings-hint').hidden = !settings.recording;
-    $('.research-setup').hidden = !settings.recording;
   }
   const form = event.target.closest('form');
   if (form) {
@@ -164,13 +162,8 @@ document.addEventListener('click', event => {
   else if (action === 'filter-category' || action === 'filter-subcategory') wordbook.filter(target);
   else if (action === 'save-result') saveResult();
   else if (action === 'records') showRecords();
-  else if (action === 'export-pending') download('커피-용어-대기로그.json',JSON.stringify(research.pending(),null,2),'application/json');
-  else if (action === 'retry-research') {
-    if(!settings.researchCode){say('홈의 실험 설정에 서버 기록 코드를 입력해 주세요.');return;}
-    target.disabled=true;
-    research.retry(settings.researchCode).then(count=>{showRecords();say(count?`${count}건이 아직 전송 대기 중입니다.`:'서버에 전송했어요.');}).finally(()=>target.disabled=false);
-  }
-  else if (action === 'close-records') $('#records-dialog').close();
+  else if (action === 'export-pending') download('커피-용어-대기로그.json',JSON.stringify(readStore(PENDING_KEY),null,2),'application/json');
+  else if (action === 'close-records') { $('#records-dialog').close(); resume(sessions[view]); if(view==='tasting') tastingVoice?.sync(); }
   else if (action === 'export-json') download('커피-활동-기록.json',JSON.stringify({schema:2,records},null,2),'application/json');
   else if (action === 'export-csv') download('커피-활동-기록.csv',activityCSV(records),'text/csv;charset=utf-8');
   else if (action === 'export-legacy') download('커피-이전-실험.csv',resultsToCSV(legacyRecords),'text/csv;charset=utf-8');
@@ -180,5 +173,5 @@ try {
   const loaded = await Promise.all(['../data/terms.json','../data/pilot.json'].map(async path => { const response = await fetch(new URL(path,import.meta.url)); if (!response.ok) throw new Error('데이터를 불러오지 못했어요.'); return response.json(); }));
   dataset = loaded[0]; validateDataset(dataset); pilot = validatePilot(loaded[1]); wordbook = createWordbook(dataset,{$,escapeHTML,say});
   wheel = createFlavorWheel(dataset,{escapeHTML});
-  tastingVoice = createVoiceTasting({getSession:() => view === 'tasting' ? sessions.tasting : null,getPilot:() => pilot,getDataset:()=>dataset,research,getResearchCode:()=>settings.researchCode,shell,scale,radios,button,escapeHTML,render,finish,pauseClock:pause,resumeClock:resume}); render();
+  tastingVoice = createVoiceTasting({getSession:() => view === 'tasting' ? sessions.tasting : null,getPilot:() => pilot,shell,scale,radios,button,escapeHTML,render,finish,pauseClock:pause,resumeClock:resume}); render();
 } catch (error) { $('#app').innerHTML = `<main id="main" class="loading error"><h1>준비 중 문제가 생겼어요.</h1><p>${escapeHTML(error.message)}</p><button onclick="location.reload()">다시 불러오기</button></main>`; }

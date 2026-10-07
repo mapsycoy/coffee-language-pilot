@@ -21,7 +21,7 @@ export function voiceOrbMarkup() {
 export function createVoiceOrb() {
   let element = null, status = 'paused', frame = 0, start = 0, previous = 0, pulse = 0, lastTranscript = '';
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
-  const active = () => ['speaking','listening','connecting','processing'].includes(status);
+  const active = () => ['woz','speaking','listening','connecting','processing'].includes(status);
   function contour(radius, amplitude, time, phase = 0) {
     const points = [];
     for (let i = 0; i < 128; i++) {
