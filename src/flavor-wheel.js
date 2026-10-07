@@ -16,13 +16,13 @@ export function createFlavorWheel(dataset,{escapeHTML:e,onChange}) {
     const selected=s.wheelSelection ||= [];
     s.wheelRotation ??= -95;
     return `<div class="wheel-layout">${menuMarkup}<div class="wheel-column">
-      <div class="wheel-viewport" aria-label="회전 가능한 향미 휠"><svg class="flavor-wheel" viewBox="-500 -500 1000 1000" role="group" aria-label="대분류, 중분류, 소분류 향미 휠"><g class="wheel-rotor">${nodes.map(n=>{
+      <div class="wheel-viewport" aria-label="회전 가능한 향미 휠"><svg class="flavor-wheel" viewBox="-500 -500 1000 1000" role="group" aria-label="대분류, 중분류, 소분류 향미 휠" aria-describedby="wheel-gesture-hint"><g class="wheel-rotor">${nodes.map(n=>{
         const [r0,r1]=n.tier===1?[105,228]:n.tier===2?[230,331]:[333,480];
         const mid=(n.start+n.end)/2, radius=(r0+r1)/2;
         const lines=n.tier<3 && (n.label.includes('/')||n.label.length>12)?n.label.split(/[ /]+/):[n.label];
         return `<g class="wheel-segment tier-${n.tier}" data-wheel-id="${e(n.id)}" data-mid="${mid}" data-radius="${radius}" ${n.tier===3?`role="button" tabindex="${n===leaves[0]?'0':'-1'}" aria-pressed="${selected.includes(n.id)}" aria-label="${e(n.label+' ('+n.korean+')')}"`:'aria-hidden="true"'}><path d="${arcPath(r0,r1,n.start+.1,n.end-.1)}" fill="${n.color}"/><text fill="${ink(n.color)}">${lines.map((line,i)=>`<tspan x="0" dy="${i?15:-(lines.length-1)*7.5}">${e(line)}</tspan>`).join('')}</text><title>${e(n.label+' · '+n.korean)}</title></g>`;
       }).join('')}</g><circle r="100" class="wheel-hub"/><text class="wheel-hub-label" text-anchor="middle" y="-2">향미 휠</text><text class="wheel-hub-small" text-anchor="middle" y="23">키워드 선택</text></svg></div>
-      <div class="wheel-navigation"><button type="button" data-wheel-rotate="-30" aria-label="휠을 왼쪽으로 회전">왼쪽 회전</button><span>밀어서 회전</span><button type="button" data-wheel-rotate="30" aria-label="휠을 오른쪽으로 회전">오른쪽 회전</button></div>
+      <p class="wheel-gesture-hint" id="wheel-gesture-hint"><span class="wheel-gesture-mouse">마우스로 클릭한 채 드래그하여 회전하세요.</span><span class="wheel-gesture-touch">터치한 채 드래그하여 회전하세요.</span><span class="sr-only">키보드 방향키로 이동하고 Enter 또는 스페이스 키로 선택할 수 있습니다.</span></p>
       <p class="wheel-credit"><a href="https://sca.coffee/store/p/the-coffee-tasters-flavor-wheel-poster-english-dkx89" target="_blank" rel="noopener">SCA·WCR 색상·분류 참고</a> · 팀 단어 82개</p>
     </div><aside class="wheel-selection"><p class="eyebrow">선택한 키워드 <span id="wheel-count">${selected.length} / 8</span></p><div id="wheel-chosen"></div><p class="wheel-error" role="status"></p><button class="primary-button" data-action="wheel-submit" ${!selected.length?'disabled':''}>선택 완료</button></aside></div>`;
   }
@@ -54,8 +54,6 @@ export function createFlavorWheel(dataset,{escapeHTML:e,onChange}) {
     function angle(event){const b=svg.getBoundingClientRect();return Math.atan2(event.clientY-b.top-b.height/2,event.clientX-b.left-b.width/2)*180/Math.PI;}
     root.addEventListener('click',event=>{
       if(cancelClick){cancelClick=false;return;}
-      const rotate=event.target.closest('[data-wheel-rotate]');
-      if(rotate){state.wheelRotation+=Number(rotate.dataset.wheelRotate);paint();return;}
       const remove=event.target.closest('[data-wheel-remove]');
       const segment=event.target.closest('.tier-3');
       if(remove||segment)toggle(remove?.dataset.wheelRemove || segment.dataset.wheelId);
