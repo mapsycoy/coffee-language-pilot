@@ -49,6 +49,8 @@ export function createFlavorWheel(dataset,{escapeHTML:e,onChange}) {
   function mount(element,s) {
     cleanup();root=element;state=s;
     const viewport=root.querySelector('.wheel-viewport'),svg=root.querySelector('svg'), abort=new AbortController(), opts={signal:abort.signal};
+    const focusAngle=()=>Number(getComputedStyle(viewport).getPropertyValue('--wheel-focus-angle')) || 0;
+    function reveal(node) {state.wheelRotation=focusAngle()-(node.start+node.end)/2;paint();viewport.scrollLeft=0;viewport.scrollTop=0;}
     function angle(event){const b=svg.getBoundingClientRect();return Math.atan2(event.clientY-b.top-b.height/2,event.clientX-b.left-b.width/2)*180/Math.PI;}
     root.addEventListener('click',event=>{
       if(cancelClick){cancelClick=false;return;}
@@ -68,6 +70,10 @@ export function createFlavorWheel(dataset,{escapeHTML:e,onChange}) {
     },opts);
     const end=event=>{if(drag?.id===event.pointerId){cancelClick=drag.moved;drag=null;}};
     viewport.addEventListener('pointerup',end,opts);viewport.addEventListener('pointercancel',end,opts);
+    viewport.addEventListener('focusin',event=>{
+      const g=event.target.closest('.tier-3');
+      if(g?.matches(':focus-visible'))reveal(leaves.find(n=>n.id===g.dataset.wheelId));
+    },opts);
     viewport.addEventListener('keydown',event=>{
       const g=event.target.closest('.tier-3');if(!g)return;
       if(['Enter',' '].includes(event.key)){event.preventDefault();toggle(g.dataset.wheelId);}
@@ -75,7 +81,7 @@ export function createFlavorWheel(dataset,{escapeHTML:e,onChange}) {
         event.preventDefault();
         const index=leaves.findIndex(n=>n.id===g.dataset.wheelId),next=event.key==='Home'?0:event.key==='End'?leaves.length-1:(index+(event.key==='ArrowRight'?1:-1)+leaves.length)%leaves.length;
         const node=leaves[next],target=root.querySelector(`[data-wheel-id="${node.id}"]`);
-        g.tabIndex=-1;target.tabIndex=0;state.wheelRotation=-(node.start+node.end)/2;paint();target.focus({preventScroll:true});
+        g.tabIndex=-1;target.tabIndex=0;reveal(node);target.focus({preventScroll:true});
       }
     },opts);
     cleanup=()=>{abort.abort();root=null;state=null;drag=null;};paint();

@@ -9,7 +9,7 @@
 .wheel-column { min-width:0; grid-area:wheel; }
 .wheel-menu { grid-area:menu; }
 .wheel-selection { grid-area:selection; }
-.wheel-viewport { width:100%; max-width: min(790px,calc(100svh - 220px)); margin-inline:auto; aspect-ratio:1; position:relative; overflow:hidden; touch-action:none; user-select:none; cursor:grab; }
+.wheel-viewport { --wheel-focus-angle:0; width:100%; max-width: min(790px,calc(100svh - 220px)); margin-inline:auto; aspect-ratio:1; position:relative; overflow:hidden; touch-action:none; user-select:none; cursor:grab; }
 .wheel-viewport:active { cursor:grabbing; }
 .flavor-wheel { width:100%; height:100%; display:block; overflow:visible; }
 .wheel-segment text { text-anchor:middle; dominant-baseline:middle; font:600 15px Pretendard,sans-serif; pointer-events:none; }
@@ -42,6 +42,18 @@
 .research-setup label { display:block; color:var(--muted); font-size:12px; }
 .research-setup input { width:100%; max-width:360px; height:44px; display:block; padding:10px 12px; margin-top:8px; background:var(--surface); border:1px solid var(--border); border-radius:8px; }
 .research-status { font-size:11px; color:var(--muted); line-height:1.8; margin-top:10px; }
+@media(min-width:1000px) {
+ .wheel-page { width:100%; margin-bottom:24px; }
+ .wheel-page .work-topline { width:min(1320px,calc(100% - 96px)); margin-inline:auto; }
+ .wheel-layout { grid-template-columns:minmax(0,1fr) clamp(280px,26vw,360px); column-gap:clamp(32px,5vw,88px); padding-right:clamp(40px,6vw,112px); }
+ .wheel-column { container-type:inline-size; }
+ .wheel-viewport { --wheel-focus-angle:90; width:100%; max-width:none; height:clamp(440px,calc(100svh - 264px),840px); aspect-ratio:auto; }
+ .flavor-wheel { position:absolute; width:clamp(1080px,calc(200cqw - 112px),1900px); height:auto; aspect-ratio:1; max-width:none; left:32px; top:50%; transform:translate(-50%,-50%); }
+ .wheel-hub-label,.wheel-hub-small { display:none; }
+ .wheel-menu { margin-top:28px; }
+ .wheel-selection { padding-top:8px; }
+ .wheel-navigation { margin-top:12px; }
+}
 @media(max-width:800px) {
  .wheel-layout { grid-template-columns:minmax(0,1fr) 190px; gap:20px; }
  .wheel-page { width:calc(100% - 40px); }
