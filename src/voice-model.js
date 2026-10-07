@@ -19,6 +19,7 @@ export function voiceTastingPayload(session,pilot) {
   return {
     fwEvents:session.fwEvents || [],
     inputMode:'voice',speechEngine:'browser-web-speech',audioStored:false,
+    facilitation:session.facilitation || 'browser-tts',
     coffeeId:coffee.id,coffeeName:coffee.name,
     before:{experience:response('experience'),clarity:session.before.clarity},
     answers:pilot.steps.map(step => ({...session.voiceAnswers[step.id],id:step.id,label:step.label,question:step.question})),

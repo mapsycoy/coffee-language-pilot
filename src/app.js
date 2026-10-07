@@ -10,14 +10,18 @@ const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'
 const KEY = 'coffee-in-words.activities.v2', LEGACY_KEY = 'coffee-in-words.pilot.v1';
 const settings = { recording:false, participant:'', researchCode:'' }, sessions = { tasting:null, learning:null };
 const research = createResearchLogger();
-let dataset, pilot, wordbook, tastingVoice, wheel, view = 'home', returnFromCards = 'home', toastTimer;
+let dataset, pilot, wordbook, tastingVoice, wheel, view = 'home', toastTimer;
 function readStore(key) { try { const value = JSON.parse(localStorage.getItem(key) || '[]'); return Array.isArray(value) ? value : []; } catch { return []; } }
 let records = readStore(KEY).filter(canSaveRecord);
 const legacyRecords = readStore(LEGACY_KEY).filter(r => r?.schema === 1 && Array.isArray(r.items));
 function say(message, showToast = true) { $('#announcer').textContent = message; clearTimeout(toastTimer); $('#toast').hidden = !showToast; if (showToast) { $('#toast').textContent = message; toastTimer = setTimeout(() => $('#toast').hidden = true, 4500); } }
 function pause(s) { if (s?.activeSince != null) { s.elapsed += performance.now() - s.activeSince; s.activeSince = null; } }
 function resume(s) { if (s && !s.record && !document.hidden && s.activeSince == null) s.activeSince = performance.now(); }
-function changeView(next) { if (view === 'tasting') tastingVoice?.pause(); pause(sessions[view]); view = next; resume(sessions[view]); render(true); }
+function canLeaveResult() {
+  const s = sessions[view];
+  return !(s?.recordingMode === 'experiment' && s.record && !s.saved) || confirm('저장하지 않은 실험 결과가 있습니다. 저장하지 않고 나갈까요?');
+}
+function changeView(next, confirmed = false) { if(next !== view && !confirmed && !canLeaveResult()) return; if (view === 'tasting') tastingVoice?.pause(); pause(sessions[view]); view = next; resume(sessions[view]); render(true); }
 document.addEventListener('visibilitychange', () => { if (document.hidden) { tastingVoice?.pause(); pause(sessions[view]); } else if (view !== 'tasting') resume(sessions[view]); });
 window.addEventListener('pagehide', () => tastingVoice?.pause());
 const button = (label, action, primary = false) => `<button type="button" class="${primary ? 'primary' : 'secondary'}-button" data-action="${action}">${label}</button>`;
@@ -36,7 +40,7 @@ function scale(label, name, value, endpoints = ['전혀 모르겠어요','분명
 function homeTemplate() {
   return `<main id="main" class="home-page" tabindex="-1">
     <div class="home-heading"><h1>한 잔의 감각을,<br><span>나만의 언어로.</span></h1></div>
-    <div class="mode-grid" role="group" aria-label="활동 선택">${[['tasting','시음 음성 대화'],['learning','향미 휠 학습'],['cards','단어장']].map(([mode,title]) => `<button class="mode-card" data-action="start-${mode}"><h2>${title}</h2>${sessions[mode] ? `<span class="mode-status">${sessions[mode].record ? '결과 보기' : '이어서 하기'}</span>` : ''}</button>`).join('')}</div>
+    <div class="mode-grid" role="group" aria-label="활동 선택">${[['tasting','시음 음성 대화'],['learning','향미 휠 학습'],['cards','단어장']].map(([mode,title]) => `<button class="mode-card" data-action="start-${mode}"><h2>${title}</h2></button>`).join('')}</div>
     <section class="pilot-settings" aria-labelledby="settings-title"><div class="settings-heading"><h2 id="settings-title">실험 설정</h2></div><div class="settings-body"><div class="settings-fields"><label>진행 방식<select id="recording-mode"><option value="practice" ${!settings.recording ? 'selected' : ''}>연습 — 저장하지 않음</option><option value="experiment" ${settings.recording ? 'selected' : ''}>실험 — 음성 로그 자동 기록</option></select></label><label>참여 번호<input id="participant" maxlength="60" autocomplete="off" placeholder="예: 참여자 가" value="${escapeHTML(settings.participant)}" ${!settings.recording ? 'disabled' : ''}></label></div><p id="settings-hint" class="settings-hint" ${!settings.recording ? 'hidden' : ''}>이름 대신 참여 번호를 입력해 주세요.</p><div class="research-setup" ${!settings.recording?'hidden':''}><label>서버 기록 코드<input id="research-code" type="password" autocomplete="off" value="${escapeHTML(settings.researchCode)}"></label><p class="research-status">음성 용어 로그는 대화 중 자동 전송됩니다. 서버 미연결 시 이 기기에 보관됩니다.</p></div></div></section>
   </main>`;
 }
@@ -46,11 +50,11 @@ function newSession(mode) {
   if (mode === 'learning') { s.questionIds = pilot.wheelMenus.map(q => q.id); const previous = sessions.tasting?.record; s.tastingId = previous && previous.participant === s.participant && previous.recordingMode === s.recordingMode ? previous.id : null; }
   return s;
 }
-function start(mode, fresh = false) {
-  const old = sessions[mode];
-  if (fresh && old?.recordingMode === 'experiment' && old.touched && !old.saved && !confirm('새로 시작하면 현재 활동의 응답은 사라집니다. 새로 시작할까요?')) return;
-  if (!old || fresh) { const s = newSession(mode); if (!s) return; pause(old); sessions[mode] = s; }
-  changeView(mode);
+function start(mode) {
+  if(!canLeaveResult()) return;
+  const s = newSession(mode); if(!s) return;
+  pause(sessions[mode]); sessions[mode] = s;
+  changeView(mode,true);
 }
 function tastingTemplate(s) { return s.record ? tastingResult(s) : tastingVoice.template(s); }
 function finish(s,payload) {
@@ -124,9 +128,6 @@ function render(focus = false) {
   if (focus) { clearTimeout(toastTimer); $('#toast').hidden = true; }
   wheel?.destroy();
   $('#app').innerHTML = header() + (view === 'home' ? homeTemplate() : view === 'tasting' ? tastingTemplate(sessions.tasting) : view === 'learning' ? learningTemplate(sessions.learning) : wordbook.template());
-  if (view === 'cards' && returnFromCards !== 'home') {
-    const b = document.createElement('button'); b.className = 'secondary-button return-activity'; b.dataset.action = 'return-activity'; b.textContent = '진행하던 활동으로 돌아가기'; $('.work-heading').after(b);
-  }
   if (view === 'tasting') tastingVoice?.sync();
   if (view === 'learning' && !sessions.learning.record) wheel.mount($('#main'),sessions.learning);
   if (focus) { $('#main')?.focus({preventScroll:true}); window.scrollTo({top:0}); }
@@ -150,15 +151,14 @@ document.addEventListener('change', event => {
 document.addEventListener('submit', event => { event.preventDefault(); if (event.target.matches('form[data-form]')) submit(event.target); });
 document.addEventListener('click', event => {
   const target = event.target.closest('[data-action]'); if (!target) return;
-  const action = target.dataset.action, s = sessions[view];
+  const action = target.dataset.action;
   if (tastingVoice?.handle(action)) return;
   if (action === 'home') changeView('home');
   else if (action === 'start-tasting') start('tasting');
-  else if (action === 'start-learning') start('learning',view === 'tasting' && !!sessions.learning && sessions.learning.tastingId !== s?.record?.id);
-  else if (action === 'new-tasting') start('tasting',true);
-  else if (action === 'new-learning') start('learning',true);
-  else if (action === 'start-cards') { returnFromCards = view === 'tasting' || view === 'learning' ? view : 'home'; changeView('cards'); }
-  else if (action === 'return-activity') changeView(returnFromCards);
+  else if (action === 'start-learning') start('learning');
+  else if (action === 'new-tasting') start('tasting');
+  else if (action === 'new-learning') start('learning');
+  else if (action === 'start-cards') changeView('cards');
   else if (action === 'wheel-submit') submitWheel();
   else if (action === 'flip') wordbook.flip(target);
   else if (action === 'filter-category' || action === 'filter-subcategory') wordbook.filter(target);
@@ -175,7 +175,7 @@ document.addEventListener('click', event => {
   else if (action === 'export-csv') download('커피-활동-기록.csv',activityCSV(records),'text/csv;charset=utf-8');
   else if (action === 'export-legacy') download('커피-이전-실험.csv',resultsToCSV(legacyRecords),'text/csv;charset=utf-8');
 });
-window.addEventListener('beforeunload', event => { if (Object.values(sessions).some(s => s && s.recordingMode === 'experiment' && !s.saved && s.touched)) { event.preventDefault(); event.returnValue = ''; } });
+window.addEventListener('beforeunload', event => { const s = sessions[view]; if (s?.recordingMode === 'experiment' && !s.saved && s.touched) { event.preventDefault(); event.returnValue = ''; } });
 try {
   const loaded = await Promise.all(['../data/terms.json','../data/pilot.json'].map(async path => { const response = await fetch(new URL(path,import.meta.url)); if (!response.ok) throw new Error('데이터를 불러오지 못했어요.'); return response.json(); }));
   dataset = loaded[0]; validateDataset(dataset); pilot = validatePilot(loaded[1]); wordbook = createWordbook(dataset,{$,escapeHTML,say});

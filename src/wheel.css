@@ -73,7 +73,7 @@
  .wheel-menu p { font-size:12px; }
  .wheel-layout { display:flex; flex-direction:column; }
  .wheel-menu,.wheel-column,.wheel-selection { width:100%; }
- .wheel-viewport { --wheel-edge-mask:linear-gradient(to bottom,transparent,#000 36px,#000 calc(100% - 36px),transparent),linear-gradient(to right,transparent,#000 22px,#000 calc(100% - 22px),transparent); width:calc(100% + 40px); margin-left:-20px; height:390px; aspect-ratio:auto; max-width:none; }
+ .wheel-viewport { --wheel-edge-mask:linear-gradient(to bottom,#000 0,#000 calc(100% - 36px),transparent),linear-gradient(to right,transparent,#000 22px,#000 calc(100% - 22px),transparent); width:calc(100% + 40px); margin-left:-20px; height:390px; aspect-ratio:auto; max-width:none; }
  .flavor-wheel { position:absolute; width:960px; height:960px; max-width:none; left:50%; top:-25px; transform:translateX(-50%); }
  .wheel-demo { transform:rotate(-90deg); }
  .wheel-demo-hand { transform:rotate(90deg); transform-origin:17px 9px; }

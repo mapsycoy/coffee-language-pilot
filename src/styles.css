@@ -68,7 +68,6 @@ button svg,span svg { flex: none; vertical-align: middle; }
 
 /* Wordbook: quiet navigation and a generous, centered reading surface. */
 .cards-page { width: min(1040px,calc(100% - 80px)); overflow-anchor: none; }
-.return-activity { margin-bottom: 24px; }
 .wordbook-filters { padding: 22px 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
 .category-filter-row { display: grid; grid-template-columns: 48px minmax(0,1fr); gap: 16px; align-items: start; }
 .category-filter-row + .category-filter-row { margin-top: 14px; }
