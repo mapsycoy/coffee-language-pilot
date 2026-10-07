@@ -26,6 +26,15 @@
 .orb-contour-inner { opacity:calc(.22 + var(--orb-energy) * .35); }
 .orb-contour-outer { opacity:calc(.12 + var(--orb-energy) * .2); }
 .orb-aura { opacity:calc(.1 + var(--orb-energy) * .3); }
+.voice-status { color:#c1b19c; font-size:13px; line-height:1.8; min-height:32px; margin:0 auto; }
+.voice-controls { display:flex; justify-content:center; margin-top:12px; }
+.voice-mic { display:grid; place-items:center; width:62px; height:62px; color:#e5ccb0; background:linear-gradient(140deg,#3e3023,#241b16); border:1px solid #8f6e4670; box-shadow:inset 0 1px 0 #e8c9a115,0 5px 18px #00000028; border-radius:50%; transition:transform .15s,background .2s; }
+.voice-mic svg { width:25px; height:25px; }
+.voice-mic:hover { border-color:#c4a175; }
+.voice-mic:active { transform:scale(.95); }
+.voice-mic[aria-pressed="true"] { background:linear-gradient(145deg,#533a28,#2f2119); border-color:#b68a5866; color:#f5d9b1; }
+.voice-mic[aria-pressed="true"] .voice-mic-slash { display:none; }
+.voice-room[data-state="mock-muted"] .voice-status { color:#958979; }
 .voice-utilities { display:flex; justify-content:center; flex-wrap:wrap; gap:8px 20px; margin-top:18px; }
 .voice-utilities button { color:#958979; min-height:44px; padding:8px 4px; font-size:11px; }
 .voice-utilities button:hover { color:#e2cba9; }
@@ -45,6 +54,9 @@
   .voice-room { padding-top:22px; }
   .voice-room h1 { font-size:27px; }
   .voice-orb { width:296px; max-width:95%; margin:8px auto 2px; }
+  .voice-status { font-size:12px; }
+  .voice-mic { width:56px; height:56px; }
+  .voice-mic svg { width:23px; height:23px; }
   .voice-utilities { margin-top:13px; gap:8px 16px; }
   .voice-utilities button { font-size:10px; }
   .voice-caption { padding:16px; margin-top:12px; }
@@ -56,6 +68,8 @@
   .voice-orb { width:230px; margin:0 auto; }
   .voice-room { padding-top:14px; }
   .voice-room h1 { font-size:24px; }
+  .voice-controls { margin-top:2px; }
+  .voice-mic { width:50px; height:50px; }
   .voice-utilities { margin-top:4px; }
 }
 @media (prefers-reduced-motion:reduce) {
