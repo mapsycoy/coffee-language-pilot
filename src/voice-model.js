@@ -17,6 +17,7 @@ export function voiceTastingPayload(session,pilot) {
   if (turns.some(turn => !session.voiceAnswers[turn.id])) throw new Error('아직 마치지 않은 대화가 있어요.');
   const response = id => session.voiceAnswers[id].text;
   return {
+    fwEvents:session.fwEvents || [],
     inputMode:'voice',speechEngine:'browser-web-speech',audioStored:false,
     coffeeId:coffee.id,coffeeName:coffee.name,
     before:{experience:response('experience'),clarity:session.before.clarity},

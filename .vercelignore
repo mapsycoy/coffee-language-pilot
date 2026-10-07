@@ -8,3 +8,9 @@ README.md
 server.mjs
 .env
 .env.*
+
+.local-research
+
+research-exports/
+
+docs

@@ -6,7 +6,7 @@ const unique = values => new Set(values).size === values.length;
 
 export function validatePilot(data) {
   if (!data || !text(data.version) || data.isDemo !== true || !text(data.notice)) throw new Error('목업 콘텐츠의 버전과 예시 표시를 확인해 주세요.');
-  for (const key of ['steps', 'coffees', 'questions', 'transferMenus']) {
+  for (const key of ['steps', 'coffees', 'questions', 'transferMenus', 'wheelMenus']) {
     if (!Array.isArray(data[key]) || !data[key].length || !unique(data[key].map(item => item?.id))) throw new Error('목업 콘텐츠 목록을 확인해 주세요.');
     if (data[key].some(item => !item || !/^[a-z0-9-]+$/.test(item.id))) throw new Error('목업 식별자를 확인해 주세요.');
   }
@@ -18,6 +18,7 @@ export function validatePilot(data) {
     for (const key of factKeys) if (!text(q.facts?.[key]) || !Array.isArray(q.options?.[key]) || !unique(q.options[key]) || !q.options[key].every(text) || !q.options[key].includes(q.facts[key])) throw new Error('메뉴의 제공 정보와 선택지를 확인해 주세요.');
     if (!Array.isArray(q.flavors) || !q.flavors.every(text) || !unique(q.flavors) || !Array.isArray(q.expectedFlavors) || q.expectedFlavors.length !== 2 || !unique(q.expectedFlavors) || !q.expectedFlavors.every(f => q.flavors.includes(f))) throw new Error('향미 문항은 서로 다른 연결 표현 두 개가 필요합니다.');
   }
+  for(const menu of data.wheelMenus) if(!text(menu.name)||!text(menu.description)) throw new Error('향미 휠 메뉴를 확인해 주세요.');
   for (const menu of data.transferMenus) if (!text(menu.name) || !Array.isArray(menu.notes) || !menu.notes.length || !menu.notes.every(text)) throw new Error('새 메뉴를 확인해 주세요.');
   return data;
 }
@@ -54,15 +55,18 @@ export function activityCSV(records) {
   const headers = ['기록 번호', '참여 번호', '활동', '콘텐츠 버전', '예시 콘텐츠', '시작 시각', '종료 시각', '소요 시간(밀리초)', '연결된 시음 번호', '입력 방식', '단계', '질문·문항', '응답', '제공 정보 일치 수', '향미 연결 일치 수', '비고'];
   const rows = [];
   for (const r of records) {
-    const base = [r.id, r.participant, r.mode === 'tasting' ? '시음 대화' : '메뉴 만들기', r.contentVersion, r.isDemo ? '예' : '아니요', r.startedAt, r.endedAt, r.durationMs, r.tastingId || '', r.inputMode === 'voice' ? '음성' : '텍스트·선택'];
+    const base = [r.id, r.participant, r.mode === 'tasting' ? '시음 대화' : r.task==='flavor-wheel' ? '향미 휠' : '메뉴 만들기', r.contentVersion, r.isDemo ? '예' : '아니요', r.startedAt, r.endedAt, r.durationMs, r.tastingId || '', r.inputMode === 'voice' ? '음성' : '텍스트·선택'];
     const add = (phase, prompt, answer, facts = '', flavors = '', note = '') => rows.push([...base, phase, prompt, answer, facts, flavors, note]);
     if (r.mode === 'tasting') {
       add('시음 전', r.coffeeName, r.before.experience, '', '', `취향 명료도: ${r.before.clarity || '응답 없음'}`);
       for (const a of r.answers) add('시음 중', a.question, a.text, '', '', a.status === 'skipped' ? '건너뜀' : a.status === 'unsure' ? '모르겠음' : '자유 응답');
       add('설명 비교', r.reference.note, r.comparison.text, '', '', r.comparison.relation);
       add('시음 후', '좋았던 점', r.preference.liked);
+      for(const event of r.fwEvents || []) for(const match of event.matches) add('FW 용어',event.turnId,match.english+' ('+match.korean+')','','',event.transcript+' / '+match.observedAt+' / '+match.timingSource);
       add('시음 후', '아쉬웠던 점', r.preference.disliked);
       add('시음 후', '다음 선택 기준', r.preference.next, '', '', `취향 명료도: ${r.preference.clarity || '응답 없음'} / 다시 선택: ${r.preference.choice}`);
+    } else if(r.task==='flavor-wheel') {
+      for(const a of r.answers) add('향미 휠',a.menuName,a.selectedTerms.map(t=>t.english+' ('+t.korean+')').join(' · '),'','','선택 기록 · 정답 채점 없음');
     } else {
       for (const a of r.answers) add('메뉴 조합', a.description, a.status === 'skipped' ? '건너뜀' : a.score.menuName, a.score?.factsCorrect ?? '', a.score?.flavorsCorrect ?? '', a.status === 'skipped' ? '미응답, 채점 제외' : a.explanation);
       add('새 메뉴', r.transfer.menuName, r.transfer.prediction, '', '', `예상 확신: ${r.transfer.confidence}`);
