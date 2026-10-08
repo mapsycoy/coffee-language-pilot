@@ -14,7 +14,7 @@ export function createVoiceTasting({getSession,getPilot,shell,scale,radios,butto
     if(!s || !root || document.hidden) { orb.update(null,'paused'); return; }
     resumeClock(s);
     root.dataset.state=s.mockMicOn?'mock-listening':'mock-speaking';
-    root.querySelector('#voice-status').textContent=s.mockMicOn?'듣는 중':'말하는 중';
+    root.querySelector('#voice-status').textContent=s.mockMicOn?'듣고 있어요':'AI가 말하는 중이에요';
     const control=root.querySelector('[data-action="voice-mock-mic"]');
     control.setAttribute('aria-pressed',String(s.mockMicOn));
     control.title=s.mockMicOn?'말하기 마치기':'말하기 시작';
