@@ -38,15 +38,17 @@ export function createVoiceOrb() {
   function draw(time, animated = true) {
     if (!element?.isConnected) return;
     const speaking = status === 'speaking', listening = status === 'listening';
-    const energy = !animated ? 0 : speaking ? 7 + Math.sin(time*3.3)*3 + Math.sin(time*6)*1.5 : listening ? 3 + pulse*6 : 1.6;
-    const breath = animated ? Math.sin(time*1.3)*1.2 : 0;
-    const shape = contour(153 + breath,energy,time);
+    // Speaking uses broad, syllable-like swells; listening keeps its quiet contour.
+    const energy = !animated ? 0 : speaking ? 22 + Math.sin(time*3.3)*8 + Math.sin(time*6)*4 : listening ? 3 + pulse*6 : 1.6;
+    const breath = !animated ? 0 : speaking ? Math.sin(time*3.3)*7 + Math.sin(time*6)*3 : Math.sin(time*1.3)*1.2;
+    const motionTime = speaking ? time*1.35 : time;
+    const shape = contour(153 + breath,energy,motionTime);
     for (const selector of ['.orb-mask','.orb-surface','.orb-rim']) element.querySelector(selector).setAttribute('d',shape);
-    element.querySelector('.orb-shimmer').setAttribute('d',contour(149 + breath,energy*.9,time+.2));
-    element.querySelector('.orb-aura').setAttribute('d',contour(160 + breath,energy*1.25,time,-.25));
-    element.querySelector('.orb-contour-inner').setAttribute('d',contour(163 + breath,energy*1.15,time,-.4));
-    element.querySelector('.orb-contour-outer').setAttribute('d',contour(174 + breath,energy*.9,time,-.9));
-    element.querySelector('.orb-flow').setAttribute('transform','rotate('+(animated ? Math.sin(time*.45)*7 : 0)+' 200 200)');
+    element.querySelector('.orb-shimmer').setAttribute('d',contour(149 + breath,energy*.9,motionTime+.2));
+    element.querySelector('.orb-aura').setAttribute('d',contour(160 + breath,energy*1.25,motionTime,-.25));
+    element.querySelector('.orb-contour-inner').setAttribute('d',contour(163 + breath,energy*1.15,motionTime,-.4));
+    element.querySelector('.orb-contour-outer').setAttribute('d',contour(174 + breath,energy*.9,motionTime,-.9));
+    element.querySelector('.orb-flow').setAttribute('transform','rotate('+(animated ? speaking ? Math.sin(time*.8)*14 : Math.sin(time*.45)*7 : 0)+' 200 200)');
     element.style.setProperty('--orb-energy',String(animated ? (speaking ? .9 : .4 + pulse*.5) : .15));
     pulse *= .96;
   }
