@@ -33,6 +33,8 @@
 .voice-mic:hover { border-color:#c4a175; }
 .voice-mic:active { transform:scale(.95); }
 .voice-mic[aria-pressed="true"] { background:linear-gradient(145deg,#533a28,#2f2119); border-color:#b68a5866; color:#f5d9b1; }
+.voice-mic[aria-pressed="false"] { background:#1b1917; border-color:#34302c; color:#776e66; box-shadow:none; }
+.voice-mic[aria-pressed="false"]:hover { border-color:#48413b; color:#9e9183; }
 .voice-utilities { display:flex; justify-content:center; flex-wrap:wrap; gap:8px 20px; margin-top:18px; }
 .voice-utilities button { color:#958979; min-height:44px; padding:8px 4px; font-size:11px; }
 .voice-utilities button:hover { color:#e2cba9; }
