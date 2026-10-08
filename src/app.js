@@ -24,10 +24,10 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) { tas
 window.addEventListener('pagehide', () => tastingVoice?.pause());
 const button = (label, action, primary = false) => `<button type="button" class="${primary ? 'primary' : 'secondary'}-button" data-action="${action}">${label}</button>`;
 const draft = (s, name) => s.drafts[name] ||= {};
-function header() { return `<header class="site-header"><button class="brand" data-action="home">커피 언어 실험</button><button class="text-button" data-action="records">실험 기록</button></header>`; }
+function header() { return `<header class="site-header"><button class="brand" data-action="home">커피 언어 실험</button>${view==='cards'?'':'<button class="text-button" data-action="records">실험 기록</button>'}</header>`; }
+function learningModeNote(s) { return s.mode==='learning' ? `<span class="demo-note">${s.recordingMode==='practice'?'연습 모드':'실험 모드'}</span>` : ''; }
 function shell(title, body, s) {
-  const status = s.recordingMode === 'experiment' ? `기록 모드 · ${escapeHTML(s.participant)}` : '연습 · 기록하지 않음';
-  return `<main id="main" class="work-page activity-page" tabindex="-1"><div class="work-topline"><button class="text-back" data-action="home">처음으로</button><span class="demo-note">${status} · 예시 콘텐츠</span></div><div class="work-heading"><h1>${title}</h1></div>${body}</main>`;
+  return `<main id="main" class="work-page activity-page" tabindex="-1"><div class="work-topline"><button class="text-back" data-action="home">처음으로</button>${learningModeNote(s)}</div><div class="work-heading"><h1>${title}</h1></div>${body}</main>`;
 }
 function radios(label, name, values, selected) {
   return `<fieldset class="choice-field"><legend>${label}</legend><div class="choice-options">${values.map(value => `<label class="choice-chip"><input type="radio" name="${name}" value="${escapeHTML(value)}" ${selected === value ? 'checked' : ''} required><span>${escapeHTML(value)}</span></label>`).join('')}</div></fieldset>`;
@@ -39,7 +39,7 @@ function homeTemplate() {
   return `<main id="main" class="home-page" tabindex="-1">
     <div class="home-heading"><h1>한 잔의 감각을,<br><span>나만의 언어로.</span></h1></div>
     <div class="mode-grid" role="group" aria-label="활동 선택">${[['tasting','시음 음성 대화'],['learning','향미 휠 학습'],['cards','단어장']].map(([mode,title]) => `<button class="mode-card" data-action="start-${mode}"><h2>${title}</h2></button>`).join('')}</div>
-    <section class="pilot-settings" aria-labelledby="settings-title"><div class="settings-heading"><h2 id="settings-title">실험 설정</h2></div><div class="settings-body"><div class="settings-fields"><label>진행 방식<select id="recording-mode"><option value="practice" ${!settings.recording ? 'selected' : ''}>연습 — 저장하지 않음</option><option value="experiment" ${settings.recording ? 'selected' : ''}>실험 — 결과 직접 저장</option></select></label><label>참여 번호<input id="participant" maxlength="60" autocomplete="off" placeholder="예: 참여자 가" value="${escapeHTML(settings.participant)}" ${!settings.recording ? 'disabled' : ''}></label></div><p id="settings-hint" class="settings-hint" ${!settings.recording ? 'hidden' : ''}>이름 대신 참여 번호를 입력해 주세요.</p></div></section>
+    <section class="pilot-settings" aria-labelledby="settings-title"><div class="settings-heading"><h2 id="settings-title">실험 설정</h2></div><div class="settings-body"><div class="settings-fields"><label>진행 방식<select id="recording-mode"><option value="practice" ${!settings.recording ? 'selected' : ''}>저장하지 않음</option><option value="experiment" ${settings.recording ? 'selected' : ''}>실험 — 결과 직접 저장</option></select></label><label>참여 번호<input id="participant" maxlength="60" autocomplete="off" placeholder="예: 참여자 가" value="${escapeHTML(settings.participant)}" ${!settings.recording ? 'disabled' : ''}></label></div><p id="settings-hint" class="settings-hint" ${!settings.recording ? 'hidden' : ''}>이름 대신 참여 번호를 입력해 주세요.</p></div></section>
   </main>`;
 }
 function newSession(mode) {
@@ -61,7 +61,7 @@ function finish(s,payload) {
   s.phase = 'result'; render(true);
 }
 function savePanel(s) {
-  if (s.recordingMode === 'practice') return '<p class="save-note">연습 · 기록하지 않음</p>';
+  if (s.recordingMode === 'practice') return '';
   return `<div class="save-panel">${s.saved ? '<p>저장 완료 · 실험 기록에서 내려받기</p>' : `<p>저장 전</p>${button('이 결과 저장하기','save-result',true)}`}</div>`;
 }
 function tastingResult(s) {
@@ -74,7 +74,7 @@ function learningTemplate(s) {
   if(s.record) return learningResult(s);
   const menu=questionFor(s);
   const menuMarkup=`<div class="wheel-menu"><div><p class="eyebrow">메뉴에서 떠오르는 향미를 선택하세요</p><h1>${escapeHTML(menu.name)}</h1><p>${escapeHTML(menu.description)}</p></div><span class="wheel-step">${s.step+1} / ${s.questionIds.length}</span></div>`;
-  return `<main id="main" class="work-page wheel-page" tabindex="-1"><div class="work-topline"><button class="text-back" data-action="home">처음으로</button><span class="demo-note">${s.recordingMode==='experiment'?'기록 모드 · '+escapeHTML(s.participant):'연습 · 기록하지 않음'}</span></div>${wheel.markup(s,menuMarkup)}</main>`;
+  return `<main id="main" class="work-page wheel-page" tabindex="-1"><div class="work-topline"><button class="text-back" data-action="home">처음으로</button>${learningModeNote(s)}</div>${wheel.markup(s,menuMarkup)}</main>`;
 }
 function learningResult(s) {
   return shell('선택한 향미',`<section class="form-panel result-sheet">${s.record.answers.map(a=>`<div class="wheel-result-item"><h2 class="panel-title">${escapeHTML(a.menuName)}</h2><div class="wheel-result-terms">${a.selectedTerms.map(t=>`<span>${escapeHTML(t.english)} <small>(${escapeHTML(t.korean)})</small></span>`).join('')}</div></div>`).join('')}${savePanel(s)}<div class="form-actions">${button('단어장','start-cards')}${button('새로 학습하기','new-learning')}</div></section>`,s);

@@ -2,7 +2,6 @@ import { groupTermsByCategory } from './model.js';
 export function createWordbook(dataset, helpers) {
 const { $, escapeHTML, say } = helpers;
 const cards = { order: [...dataset.terms], flipped: new Set(), category: null, subcategory: null };
-function demoNote() { return '<span class="demo-note">기록하지 않음</span>'; }
 function cardBackText(term) {
   return [term.everyday, term.conversational].filter(Boolean).join(', ');
 }
@@ -63,7 +62,7 @@ function cardsTemplate() {
   const allGroups = groupTermsByCategory(cards.order);
   const visibleTerms = visibleCardTerms();
   return `<main id="main" class="work-page cards-page" tabindex="-1">
-    <div class="work-topline"><button class="text-back" data-action="home">처음으로</button>${demoNote()}</div>
+    <div class="work-topline"><button class="text-back" data-action="home">처음으로</button></div>
     <div class="work-heading"><h1>커피 단어장</h1></div>
     <div class="wordbook-filters">
       <div class="category-filter-row"><span class="filter-label" id="major-filter-label">대분류</span><div class="category-options" role="group" aria-labelledby="major-filter-label">
