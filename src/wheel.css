@@ -71,7 +71,7 @@
  .wheel-layout { display:flex; flex-direction:column; gap:20px; }
  .wheel-menu,.wheel-column,.wheel-selection { width:100%; }
  .wheel-viewport { --wheel-edge-mask:linear-gradient(to bottom,#000 0,#000 calc(100% - 36px),transparent),linear-gradient(to right,transparent,#000 22px,#000 calc(100% - 22px),transparent); width:calc(100% + 40px); margin-left:-20px; height:clamp(390px,50vw,480px); aspect-ratio:auto; max-width:none; }
- .flavor-wheel { position:absolute; width:clamp(960px,calc(100vw + 320px),1440px); height:auto; aspect-ratio:1; max-width:none; left:50%; top:-25px; transform:translateX(-50%); }
+ .flavor-wheel { position:absolute; width:clamp(960px,calc(100vw + 320px),1440px); height:auto; aspect-ratio:1; max-width:none; left:50%; top:8px; transform:translateX(-50%); }
  .wheel-demo { transform:rotate(-90deg); }
  .wheel-demo-hand { transform:rotate(90deg); transform-origin:17px 9px; }
  .wheel-selection { position:static; padding-top:22px; border-top:1px solid var(--border); margin-top:14px; }
