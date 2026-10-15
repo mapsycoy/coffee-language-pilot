@@ -66,3 +66,49 @@ test('WoZ conversation can finish and return without advancing any steps',t=>{
   assert.equal(s.phase,'voice-summary');
   assert.doesNotThrow(()=>wozTastingPayload(s,pilot));
 });
+
+test('manual pause stops the timer and microphone, survives visibility sync, and restores either speaker',t=>{
+  const elements={
+    '#voice-status':{},
+    '[data-action="voice-mock-mic"]':{setAttribute(name,value){this[name]=value;}},
+    '[data-action="voice-pause-toggle"]':{},
+    '.voice-orb':{isConnected:false},
+  };
+  const root={dataset:{},querySelector:selector=>elements[selector]};
+  const options={open:true,querySelector:()=>({focus(){}})};
+  const doc={hidden:false,querySelector:selector=>selector==='.voice-room'?root:options};
+  const mocks={matchMedia:()=>({matches:true,addEventListener(){}}),document:doc,cancelAnimationFrame(){}};
+  for(const [name,value] of Object.entries(mocks)) {
+    const original=Object.getOwnPropertyDescriptor(globalThis,name);
+    Object.defineProperty(globalThis,name,{configurable:true,value});
+    t.after(()=>{ if(original) Object.defineProperty(globalThis,name,original); else delete globalThis[name]; });
+  }
+  for(const listening of [false,true]) {
+    let time=0;
+    const s={...session(),phase:'voice-conversation',mockMicOn:listening,elapsed:0,activeSince:null};
+    const pauseClock=s=>{if(s.activeSince!==null){s.elapsed+=time-s.activeSince;s.activeSince=null;}};
+    const resumeClock=s=>{if(s.activeSince===null)s.activeSince=time;};
+    const voice=createVoiceTasting({getSession:()=>s,getPilot:()=>pilot,render:()=>{},pauseClock,resumeClock});
+    voice.template(s); voice.sync(); time=100;
+    voice.handle('voice-pause-toggle');
+    assert.equal(s.voicePaused,true); assert.equal(s.activeSince,null); assert.equal(s.elapsed,100);
+    assert.equal(root.dataset.state,'paused'); assert.equal(elements['#voice-status'].textContent,'일시정지 중');
+    assert.equal(elements['[data-action="voice-mock-mic"]'].disabled,true);
+    assert.equal(elements['[data-action="voice-mock-mic"]']['aria-pressed'],'false');
+    assert.equal(elements['[data-action="voice-pause-toggle"]'].textContent,'대화 계속하기');
+    assert.equal(options.open,false);
+    voice.handle('voice-mock-mic'); assert.equal(s.mockMicOn,listening);
+    doc.hidden=true; voice.pause(); voice.sync();
+    time=1000; doc.hidden=false; voice.sync();
+    assert.equal(s.voicePaused,true); assert.equal(s.activeSince,null); assert.equal(s.elapsed,100);
+    voice.handle('voice-pause-toggle');
+    assert.equal(s.voicePaused,false); assert.equal(s.activeSince,1000);
+    assert.equal(root.dataset.state,listening?'mock-listening':'mock-speaking');
+    assert.equal(elements['[data-action="voice-mock-mic"]'].disabled,false);
+    assert.equal(elements['[data-action="voice-mock-mic"]']['aria-pressed'],String(listening));
+    time=1100; voice.handle('voice-pause-toggle');
+    assert.equal(s.elapsed,200);
+    voice.handle('voice-end');
+    assert.equal(s.phase,'voice-summary'); assert.equal(s.voicePaused,false); assert.equal(s.activeSince,1100);
+  }
+});

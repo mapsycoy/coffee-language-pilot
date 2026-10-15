@@ -40,6 +40,9 @@
 }
 .voice-mic[aria-pressed="false"] { background:#1b1917; border-color:#34302c; color:#776e66; box-shadow:none; }
 .voice-mic[aria-pressed="false"]:hover { border-color:#48413b; color:#9e9183; }
+.voice-room[data-state="paused"] .voice-orb { opacity:.6; }
+.voice-mic:disabled,.voice-mic:disabled:hover { opacity:.45; cursor:default; border-color:#34302c; color:#776e66; }
+.voice-mic:disabled:active { transform:none; }
 .voice-utilities { display:flex; justify-content:center; flex-wrap:wrap; gap:8px 20px; margin-top:18px; }
 .voice-utilities button { color:#958979; min-height:44px; padding:8px 4px; font-size:11px; }
 .voice-utilities button:hover { color:#e2cba9; }

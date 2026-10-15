@@ -14,7 +14,7 @@ let records = readStore(KEY).filter(canSaveRecord);
 const legacyRecords = readStore(LEGACY_KEY).filter(r => r?.schema === 1 && Array.isArray(r.items));
 function say(message, showToast = true) { $('#announcer').textContent = message; clearTimeout(toastTimer); $('#toast').hidden = !showToast; if (showToast) { $('#toast').textContent = message; toastTimer = setTimeout(() => $('#toast').hidden = true, 4500); } }
 function pause(s) { if (s?.activeSince != null) { s.elapsed += performance.now() - s.activeSince; s.activeSince = null; } }
-function resume(s) { if (s && !s.record && !document.hidden && s.activeSince == null) s.activeSince = performance.now(); }
+function resume(s) { if (s && !s.record && !s.voicePaused && !document.hidden && s.activeSince == null) s.activeSince = performance.now(); }
 function canLeaveResult() {
   const s = sessions[view];
   return !(s?.recordingMode === 'experiment' && s.record && !s.saved) || confirm('저장하지 않은 실험 결과가 있습니다. 저장하지 않고 나갈까요?');
