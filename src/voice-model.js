@@ -12,16 +12,16 @@ export function tastingTurns(pilot,coffeeId) {
   ];
 }
 export function wozTastingPayload(session,pilot) {
-  const turns=tastingTurns(pilot,session.coffeeId);
-  if(turns.some(turn=>!session.wozSteps?.[turn.id]?.advancedAt)) throw new Error('아직 마치지 않은 단계가 있어요.');
   if(![session.before?.clarity,session.after?.clarity].every(n=>Number.isInteger(n)&&n>=1&&n<=5) || !['대체로 맞아요','다르게 느꼈어요','아직 모르겠어요'].includes(session.after?.relation)) throw new Error('시음 전후 평가를 확인해 주세요.');
   const coffee=pilot.coffees.find(c=>c.id===session.coffeeId);
+  if(!coffee) throw new Error('시음할 커피를 선택해 주세요.');
   return {
     inputMode:'wizard-of-oz',facilitation:'wizard-of-oz',speechEngine:null,
     audioStored:false,transcriptStored:false,automaticTermLogging:false,
     coffeeId:coffee.id,coffeeName:coffee.name,
     before:{clarity:session.before.clarity},after:{clarity:session.after.clarity,relation:session.after.relation},
-    steps:turns.map(turn=>({id:turn.id,label:turn.label,question:turn.question,status:'not-recorded',advancedAt:session.wozSteps[turn.id].advancedAt})),
+    // Keep the export format compatible without inventing progress for a free-form conversation.
+    steps:[],
   };
 }
 

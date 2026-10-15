@@ -5,7 +5,6 @@
 .voice-page { min-height:100svh; display:flex; flex-direction:column; }
 .voice-page .voice-topline { padding-top:12px; }
 .voice-page .voice-room { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:12px 0 32px; }
-.voice-page .voice-room h1 { font-size:20px; color:var(--muted); }
 .voice-page .voice-bottom { display:flex; justify-content:center; align-items:flex-start; width:100%; margin-top:22px; min-height:70px; }
 .voice-options { position:relative; }
 .voice-options summary { list-style:none; display:grid; place-items:center; width:44px; height:44px; border-radius:50%; color:var(--muted); cursor:pointer; }
@@ -17,9 +16,7 @@
 .voice-page { width:min(660px,calc(100% - 48px)); margin:8px auto 0; padding-bottom:30px; }
 .voice-topline { display:flex; justify-content:space-between; align-items:center; gap:14px; margin-bottom:16px; }
 .voice-topline .text-back { color:#b0a292; font-size:12px; min-height:44px; }
-.voice-session-note { color:#978b7c; font-size:10px; text-align:right; max-width:55%; line-height:1.7; overflow-wrap:anywhere; }
 .voice-room { text-align:center; padding:26px 0 0; }
-.voice-room h1 { font-size:30px; color:#f1e5d4; line-height:1.4; font-weight:400; letter-spacing:-.7px; }
 .voice-orb { --orb-energy:.3; position:relative; width:350px; max-width:100%; aspect-ratio:1; margin:12px auto 4px; isolation:isolate; }
 .voice-orb::before { content:''; position:absolute; inset:13%; border-radius:50%; background:radial-gradient(circle,#d39d5435,transparent 70%); filter:blur(28px); opacity:calc(.3 + var(--orb-energy) * .5); transform:scale(1.18); transition:opacity .5s; }
 .voice-orb-art { position:relative; display:block; width:100%; height:100%; overflow:visible; filter:drop-shadow(0 24px 25px #00000045); }
@@ -54,9 +51,7 @@
   .voice-page { width:calc(100% - 40px); margin:0 auto; padding-bottom:max(14px,env(safe-area-inset-bottom)); }
   .voice-topline { margin-bottom:10px; }
   .voice-topline .text-back { font-size:11px; }
-  .voice-session-note { font-size:9px; }
   .voice-room { padding-top:22px; }
-  .voice-room h1 { font-size:27px; }
   .voice-orb { width:296px; max-width:95%; margin:8px auto 2px; }
   .voice-status { font-size:12px; }
   .voice-mic { width:56px; height:56px; }
@@ -69,7 +64,6 @@
   .voice-immersive .site-header { height:54px; }
   .voice-orb { width:230px; margin:0 auto; }
   .voice-room { padding-top:14px; }
-  .voice-room h1 { font-size:24px; }
   .voice-controls { margin-top:2px; }
   .voice-mic { width:50px; height:50px; }
   .voice-utilities { margin-top:4px; }

@@ -61,6 +61,7 @@ export function activityCSV(records) {
       base[9]='WoZ · 수동 진행';
       add('시음 전',r.coffeeName,r.before.clarity,'','','취향 명료도 · 직접 입력');
       for(const step of r.steps) add('수동 진행',step.question,'','','','음성·응답 미수집 / 단계 이동: '+step.advancedAt);
+      if(!r.steps.length) add('시음 대화','','','','','음성·응답 미수집');
       add('시음 후','취향 설명의 명료도',r.after.clarity,'','','직접 입력');
       add('설명 비교','준비된 맛 설명과 내 경험',r.after.relation,'','','직접 선택');
     } else if (r.mode === 'tasting') {
