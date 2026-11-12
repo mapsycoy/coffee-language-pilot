@@ -99,6 +99,7 @@ document.addEventListener('input',event=>{if(event.target.id==='message-input'){
 document.addEventListener('keydown',event=>{if(event.target.id==='message-input'&&event.key==='Enter'&&!event.shiftKey&&!event.isComposing){event.preventDefault();if(event.target.value.trim()&&!busy)event.target.form.requestSubmit();}});
 document.addEventListener('visibilitychange',()=>setOrb(document.hidden?'paused':room?.ended?'paused':$('#message-input')?.value?'listening':'woz'));
 window.addEventListener('hashchange',()=>route().catch(error=>notice(error.message)));
-window.addEventListener('pagehide',()=>{orb.update(null,'paused');clearTimeout(pollTimer);});
+window.addEventListener('pagehide',()=>{++generation;orb.update(null,'paused');clearTimeout(pollTimer);});
+window.addEventListener('pageshow',event=>{if(event.persisted){if(room||(admin&&loggedIn))startPolling();setOrb(room?.ended?'paused':'woz');}});
 try{ready=(await api('status')).ready;}catch{}
 await route().catch(error=>{page('<p class="loading">화면을 불러오지 못했습니다.</p>');notice(error.message);});
