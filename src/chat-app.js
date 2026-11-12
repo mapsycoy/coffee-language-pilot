@@ -2,6 +2,7 @@ import { createFlavorWheel } from './flavor-wheel.js';
 import { createVoiceOrb } from './voice-orb.js';
 import { loadWheelView, saveWheelView } from './wheel-view.js';
 import { pageMarkup, homeMarkup, wheelFrameMarkup, participantMarkup, backLinkMarkup } from './screen-markup.js';
+import { enterParticipant } from './participant-entry.js';
 const $=(s,r=document)=>r.querySelector(s);
 const e=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const admin=/^\/admin\/?$/.test(location.pathname),orb=createVoiceOrb();
@@ -16,20 +17,20 @@ async function api(action,body){
 }
 function page(content,cls=''){$('#app').innerHTML=pageMarkup(content,cls,admin);$('#app').dataset.view='';}
 function setOrb(mode='woz'){orb.update($('.voice-orb'),document.hidden?'paused':mode,$('#message-input')?.value||'');}
-function speak(){clearTimeout(orbTimer);setOrb('speaking');orbTimer=setTimeout(()=>setOrb($('#message-input')?.value?'listening':'woz'),2200);}
+function speak(){clearTimeout(orbTimer);setOrb('speaking');orbTimer=setTimeout(()=>setOrb(room?.ended?'paused':$('#message-input')?.value?'listening':'woz'),2200);}
 function messagesMarkup(messages,forAdmin=false){return messages.map(m=>{
   const own=forAdmin?m.author==='participant':m.side==='participant';
   const label=forAdmin?({script:'기본 대본',admin:'관리자',participant:'참여자'}[m.author]):own?'나':'바리스타';
   return `<article class="message ${own?'from-participant':'from-barista'} ${m.kind==='menu'?'menu-message':''}" data-message="${e(m.id)}"><span class="message-author">${label}${forAdmin?` · ${e(new Date(m.at).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',second:'2-digit'}))}`:''}</span>${m.kind==='menu'?`<div class="coffee-menu"><h2>${e(m.menu.name)}</h2><div class="menu-spectrum" aria-label="메뉴 컬러칩"></div></div>`:`<p class="bubble">${e(m.text)}</p>`}</article>`;
 }).join('');}
 function renderMessages(next,forAdmin=false){
-  const log=$('#messages');if(!log)return;const nearEnd=log.scrollHeight-log.scrollTop-log.clientHeight<110;
+  const log=$('#messages');if(!log)return;const hadMessages=!!log.children.length,nearEnd=log.scrollHeight-log.scrollTop-log.clientHeight<110;
   const ids=new Set(Array.from(log.children).map(n=>n.dataset.message)),fresh=next.messages.filter(m=>!ids.has(m.id));
   if(fresh.length)log.insertAdjacentHTML('beforeend',messagesMarkup(fresh,forAdmin));
   if(nearEnd||fresh.some(m=>forAdmin?m.author==='admin':m.side==='participant'))log.scrollTop=log.scrollHeight;
-  if(!forAdmin&&fresh.some(m=>m.side==='barista'))speak();
+  if(!forAdmin&&hadMessages&&fresh.some(m=>m.side==='barista'))speak();
 }
-function participantShell(){if(!$('.participant-chat'))page(participantMarkup(),'chat-page');setOrb();}
+function participantShell(){if(!$('#message-form'))page(participantMarkup(),'chat-page');setOrb();}
 function updateParticipant(next){
   room=next;renderMessages(next);
   $('#message-input').disabled=next.ended;$('.send-button').disabled=next.ended||busy;
@@ -80,7 +81,11 @@ async function exportData(csv){const data=await api('admin-export&id='+room.id),
 async function route(){const ticket=++generation;clearTimeout(pollTimer);clearTimeout(orbTimer);orb.update(null,'paused');wheel?.destroy();room=null;pending=null;
   if(admin){try{await refreshList();if(ticket!==generation)return;loggedIn=true;dashboard();startPolling();}catch{if(ticket===generation)loginPage();}return;}
   if(location.hash==='#chat'){
-    participantShell();try{const data=await api('room');if(ticket!==generation)return;updateParticipant(data.room);startPolling();}catch(error){if(ticket!==generation)return;joinPage();if(error.status!==401&&error.status!==404)notice(error.message);}
+    await enterParticipant({load:()=>api('room'),isCurrent:()=>ticket===generation,
+      showRoom:next=>{participantShell();updateParticipant(next);window.scrollTo(0,0);startPolling();},
+      showJoin:()=>{joinPage();window.scrollTo(0,0);},
+      showError:error=>{notice(error.message);if($('.chat-entry')){$('.chat-entry').setAttribute('aria-busy','false');$('#chat-entry-retry').hidden=false;}else{history.replaceState(null,'',$('#wheel-root')?'#wheel':location.pathname);if(wheel&&$('#wheel-root'))wheel.mount($('#wheel-root'),wheelState);}}
+    });
   }else if(location.hash==='#wheel'){
     let dataset;const embedded=$('#wheel-data');if(embedded)dataset=JSON.parse(embedded.textContent);else{const response=await fetch('/data/terms.json');if(!response.ok)throw new Error('향미휠을 불러오지 못했습니다.');dataset=await response.json();}if(ticket!==generation)return;
     wheel=createFlavorWheel(dataset,{escapeHTML:e,onChange:()=>saveWheelView(viewStorage,wheelState)});
@@ -104,6 +109,7 @@ document.addEventListener('click',async event=>{
   try{notice('');
     if(target.dataset.room){if($('#admin-input')?.value&&!confirm('작성 중인 메시지를 남겨두고 다른 대화로 이동할까요?'))return;await selectRoom(target.dataset.room);return;}
     if(action==='new-room'){newRoomForm();return;}
+    if(action==='retry-chat'){target.hidden=true;$('.chat-entry').setAttribute('aria-busy','true');await route();return;}
     if(action==='logout'){if(room?.mode==='manual'&&room.canControl){notice('기본 진행으로 넘긴 뒤 로그아웃해 주세요.');return;}await api('admin-logout',{});loggedIn=false;++generation;clearTimeout(pollTimer);room=null;loginPage();return;}
     if(action==='export-json'||action==='export-csv'){await exportData(action==='export-csv');return;}
     if(action==='end'&&!confirm('이 대화를 종료할까요? 기록은 보관됩니다.'))return;

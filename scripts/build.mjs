@@ -26,7 +26,7 @@ await Promise.all(['public'].map(entry =>
 ));
 await mkdir(resolve(output,'src'));
 await mkdir(resolve(output,'data'));
-await Promise.all(['chat-app.js','chat.css','voice-orb.js','flavor-wheel.js','flavor-model.js','wheel-onboarding.js','wheel-view.js','screen-markup.js','wheel.css','model.js'].map(entry=>cp(resolve(root,'src',entry),resolve(output,'src',entry))));
+await Promise.all(['chat-app.js','chat.css','voice-orb.js','flavor-wheel.js','flavor-model.js','wheel-onboarding.js','wheel-view.js','screen-markup.js','participant-entry.js','wheel.css','model.js'].map(entry=>cp(resolve(root,'src',entry),resolve(output,'src',entry))));
 // The browser needs the vocabulary, not the private source sheet's metadata.
 const publicDataset = { ...dataset };
 delete publicDataset.source;
