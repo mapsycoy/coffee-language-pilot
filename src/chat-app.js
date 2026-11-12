@@ -11,7 +11,7 @@ async function api(action,body){
   let data;try{data=await r.json();}catch{throw new Error('서버에 연결하지 못했습니다. 다시 시도해 주세요.');}
   if(!r.ok){const error=new Error(data.error||'다시 시도해 주세요.');error.status=r.status;throw error;}return data;
 }
-function page(content,cls=''){$('#app').innerHTML=`<header class="site-header"><a class="brand" href="/">${admin?'진행자 화면':'커피 언어 실험'}</a><nav><a href="/#wheel">향미휠</a>${admin?'<button data-action="logout">로그아웃</button>':'<a href="/admin">관리자</a>'}</nav></header><main id="main" class="${cls}" tabindex="-1">${content}</main><p id="notice" class="notice" role="status"></p>`;}
+function page(content,cls=''){$('#app').innerHTML=`<header class="site-header"><a class="brand" href="/">${admin?'진행자 화면':'커피 언어 실험'}</a><nav>${admin?'<button data-action="logout">로그아웃</button>':'<a href="/admin">관리자</a>'}</nav></header><main id="main" class="${cls}" tabindex="-1">${content}</main><p id="notice" class="notice" role="status"></p>`;}
 function setOrb(mode='woz'){orb.update($('.voice-orb'),document.hidden?'paused':mode,$('#message-input')?.value||'');}
 function speak(){clearTimeout(orbTimer);setOrb('speaking');orbTimer=setTimeout(()=>setOrb($('#message-input')?.value?'listening':'woz'),2200);}
 function messagesMarkup(messages,forAdmin=false){return messages.map(m=>{
@@ -80,7 +80,7 @@ async function route(){const ticket=++generation;clearTimeout(pollTimer);clearTi
     page('<p class="loading">대화를 불러오고 있어요.</p>');try{const data=await api('room');if(ticket!==generation)return;participantShell();updateParticipant(data.room);startPolling();}catch(error){if(ticket!==generation)return;joinPage();if(error.status!==401&&error.status!==404)notice(error.message);}
   }else if(location.hash==='#wheel'){
     const response=await fetch('/data/terms.json');if(!response.ok)throw new Error('향미휠을 불러오지 못했습니다.');const dataset=await response.json();if(ticket!==generation)return;
-    page('<div class="work-topline"><a class="text-back" href="/">처음으로</a><a class="text-back" href="#chat">시음 대화</a></div><div id="wheel-root"></div>','work-page wheel-page wheel-explore');
+    page('<div class="work-topline"><a class="wheel-back" href="/" aria-label="처음으로"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5m7-7-7 7 7 7"/></svg></a></div><div id="wheel-root"></div>','work-page wheel-page wheel-explore');
     wheel=createFlavorWheel(dataset,{escapeHTML:e});$('#wheel-root').innerHTML=wheel.markup(wheelState,'');wheel.mount($('#wheel-root'),wheelState);
   }else home();
 }

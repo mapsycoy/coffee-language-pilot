@@ -10,10 +10,12 @@ export function wheelOnboarding(arcPath, complete) {
       <g class="wheel-demo-motion">
         <circle class="wheel-demo-contact" cx="164" cy="99" r="19"/>
         <g class="wheel-demo-mouse" transform="translate(146 88)">
+          <g class="wheel-demo-mouse-shape">
           <rect width="36" height="54" rx="18" fill="#191613" stroke="#fff3e1" stroke-width="2"/>
           <path class="wheel-demo-press" d="M18 2C8 2 2 9 2 19V23H18Z" fill="#e1bd91"/>
           <path d="M18 2V23M2 24H34" fill="none" stroke="#fff3e1" stroke-width="1.5"/>
           <rect x="16" y="9" width="4" height="9" rx="2" fill="#fff3e1"/>
+          </g>
         </g>
         <g class="wheel-demo-touch" transform="translate(153 96) scale(.72)">
           <g class="wheel-demo-hand">

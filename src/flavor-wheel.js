@@ -25,7 +25,7 @@ export function createFlavorWheel(dataset,{escapeHTML:e,onChange}) {
       }).join('')}</g><circle r="100" class="wheel-hub"/><text class="wheel-hub-label" text-anchor="middle" y="-2">향미 휠</text></svg>${wheelOnboarding(arcPath,s.wheelOnboarded)}</div>
       <p class="sr-only" id="wheel-gesture-hint">마우스 또는 손가락으로 휠을 드래그하여 회전하고, 키워드를 눌러 선택하세요. 키보드 방향키로 이동하고 Enter 또는 스페이스 키로 선택할 수 있습니다.</p>
       <p class="wheel-credit"><a href="https://sca.coffee/store/p/the-coffee-tasters-flavor-wheel-poster-english-dkx89" target="_blank" rel="noopener">SCA·WCR 색상·분류 참고</a> · 팀 단어 82개</p>
-    </div><aside class="wheel-detail"><h1>향미휠</h1><div id="wheel-inspect" aria-live="polite"></div></aside></div>`;
+    </div><aside class="wheel-detail" aria-label="선택한 향미"><div id="wheel-inspect" aria-live="polite"></div></aside></div>`;
   }
   function paint() {
     if (!root || !state) return;
