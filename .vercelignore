@@ -10,6 +10,7 @@ server.mjs
 .env.*
 
 .local-research
+.local-chat
 
 research-exports/
 

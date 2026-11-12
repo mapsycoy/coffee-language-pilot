@@ -4,7 +4,9 @@
   "installCommand": "",
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
+  "rewrites": [{"source":"/admin","destination":"/index.html"}],
   "functions": {
+    "api/chat.js": {"includeFiles":"data/chat-script.json","maxDuration":15},
     "api/research.js": {
       "includeFiles": "data/*.json",
       "maxDuration": 15

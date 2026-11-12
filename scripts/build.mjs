@@ -20,11 +20,14 @@ if (existing && (!existing.isDirectory() || existing.isSymbolicLink())) {
 }
 await rm(output, { recursive: true, force: true });
 await mkdir(output);
-await Promise.all(['index.html', 'src', 'data', 'public'].map(entry =>
+await Promise.all(['index.html', 'public'].map(entry =>
   cp(resolve(root, entry), resolve(output, entry), { recursive: true })
 ));
+await mkdir(resolve(output,'src'));
+await mkdir(resolve(output,'data'));
+await Promise.all(['chat-app.js','chat.css','voice-orb.js','flavor-wheel.js','flavor-model.js','wheel-onboarding.js','wheel.css','model.js'].map(entry=>cp(resolve(root,'src',entry),resolve(output,'src',entry))));
 // The browser needs the vocabulary, not the private source sheet's metadata.
 const publicDataset = { ...dataset };
 delete publicDataset.source;
 await writeFile(resolve(output, 'data/terms.json'), JSON.stringify(publicDataset, null, 2) + '\n');
-console.log(`빌드 완료: ${output}\n문항 ${dataset.terms.length}쌍 · ${dataset.version}`);
+console.log(`빌드 완료: ${output}\n대본형 채팅 · 관리자 · 향미휠 ${dataset.terms.length}개`);

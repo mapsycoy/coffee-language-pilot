@@ -90,3 +90,6 @@
 }
 @media(max-width:359px){.wheel-viewport{height:350px;}.flavor-wheel{width:900px;height:900px;}}
 .wheel-result-item + .wheel-result-item { margin-top:30px; padding-top:24px; border-top:1px solid var(--border); }
+.wheel-explore .wheel-layout{grid-template-areas:"wheel detail";grid-template-rows:1fr}
+.wheel-detail{grid-area:detail}
+@media(max-width:999px),(hover:none) and (pointer:coarse){.wheel-detail{width:100%;min-height:150px;padding:0 4px 25px}.wheel-explore .wheel-layout{flex-direction:column-reverse;gap:10px}.wheel-detail h1{margin-bottom:12px}.wheel-detail h2{font-size:24px}.wheel-detail p{font-size:16px;margin-top:6px}.wheel-detail small{margin-top:10px}}

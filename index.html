@@ -4,20 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#100e0d">
-  <meta name="description" content="커피를 맛보고 자신의 취향을 정리한 뒤, 메뉴 만들기로 감각 표현을 연습하는 파일럿.">
+  <meta name="description" content="커피를 맛보고 자신의 언어로 이야기하는 시음 대화 실험.">
   <title>커피 언어 실험</title>
   <link rel="icon" href="./public/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./src/styles.css">
-  <link rel="stylesheet" href="./src/activities.css">
-  <link rel="stylesheet" href="./src/voice.css">
-  <link rel="stylesheet" href="./src/wheel.css">
-  <script type="module" src="./src/app.js"></script>
+  <link rel="stylesheet" href="/src/chat.css">
+  <link rel="stylesheet" href="/src/wheel.css">
+  <script type="module" src="/src/chat-app.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">본문으로 이동</a>
   <div id="app"><main class="loading">커피 언어 실험을 준비하고 있어요.</main></div>
   <div id="announcer" class="sr-only" aria-live="polite" aria-atomic="true"></div>
   <div id="toast" class="toast" role="status" hidden></div>
-  <dialog id="records-dialog" aria-labelledby="records-title"></dialog>
 </body>
 </html>

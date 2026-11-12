@@ -1,19 +1,13 @@
 # 커피 언어 실험
 
-[웹사이트](https://coffee-language-pilot.vercel.app/)
+[시음 대화](https://coffee-language-pilot.vercel.app/) · [관리자](https://coffee-language-pilot.vercel.app/admin)
 
-- 시음 음성 대화: 모핑 원형 중심의 음성 목업
-- 향미 휠 학습: 메뉴를 보고 82개 키워드에서 선택. 모바일은 회전 방식
-- 단어장: 기존 대·중·소분류와 일상어·구어체
+- 대본형 시음 채팅 + 관리자 개입·복귀
+- 대화·개입 기록 저장 및 내려받기
+- 회전하며 살펴보는 향미휠
 
-시음과 향미 휠은 홈에서 선택할 때마다 새로 시작합니다.
+대본: `data/chat-script.json` · 향미: `data/terms.json`
 
-Node.js 20 이상. npm start · npm test · npm run build
+Node.js 20 이상. `npm start` · `npm test` · `npm run build`
 
-메뉴·대본은 data/pilot.json, 단어는 data/terms.json에서 수정합니다.
-시음은 Wizard of Oz 방식입니다. 더보기에서 일시정지·재개·종료할 수 있고, 일시정지 중에는 화면 움직임과 활동 시간 측정도 멈춥니다. 마이크를 누르면 AI가 ‘듣는 중’, 다시 누르면 ‘말하는 중’으로 표시와 원형 움직임이 바뀌는 화면 목업입니다. 실제 마이크 연결·음성 인식·음성 출력·자동 용어 로그는 사용하지 않습니다.
-
-연습과 단어장은 기록하지 않습니다. 실험 모드에서는 시음 전후 평가와 향미 휠 선택을 완료 후 직접 저장합니다. 음성이나 발화 내용은 수집하지 않습니다.
-
-이전 기록은 유지합니다. 음성 기능과 서버 로그 구성은 추후 고도화를 위해 보관합니다.
-[향후 음성 로그 구성](docs/research-logging.md)
+[설정과 운영 안내](docs/chat.md)

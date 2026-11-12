@@ -22,10 +22,10 @@ export function createFlavorWheel(dataset,{escapeHTML:e,onChange}) {
         const mid=(n.start+n.end)/2, radius=(r0+r1)/2;
         const lines=n.tier<3 && (n.label.includes('/')||n.label.length>12)?n.label.split(/[ /]+/):[n.label];
         return `<g class="wheel-segment tier-${n.tier}" data-wheel-id="${e(n.id)}" data-mid="${mid}" data-radius="${radius}" ${n.tier===3?`role="button" tabindex="${n===leaves[0]?'0':'-1'}" aria-pressed="${selected.includes(n.id)}" aria-label="${e(n.label+' ('+n.korean+')')}"`:'aria-hidden="true"'}><path d="${arcPath(r0,r1,n.start+.1,n.end-.1)}" fill="${n.color}"/><text fill="${ink(n.color)}">${lines.map((line,i)=>`<tspan x="0" dy="${i?15:-(lines.length-1)*7.5}">${e(line)}</tspan>`).join('')}</text><title>${e(n.label+' · '+n.korean)}</title></g>`;
-      }).join('')}</g><circle r="100" class="wheel-hub"/><text class="wheel-hub-label" text-anchor="middle" y="-2">향미 휠</text><text class="wheel-hub-small" text-anchor="middle" y="23">키워드 선택</text></svg>${wheelOnboarding(arcPath,s.wheelOnboarded)}</div>
+      }).join('')}</g><circle r="100" class="wheel-hub"/><text class="wheel-hub-label" text-anchor="middle" y="-2">향미 휠</text></svg>${wheelOnboarding(arcPath,s.wheelOnboarded)}</div>
       <p class="sr-only" id="wheel-gesture-hint">마우스 또는 손가락으로 휠을 드래그하여 회전하고, 키워드를 눌러 선택하세요. 키보드 방향키로 이동하고 Enter 또는 스페이스 키로 선택할 수 있습니다.</p>
       <p class="wheel-credit"><a href="https://sca.coffee/store/p/the-coffee-tasters-flavor-wheel-poster-english-dkx89" target="_blank" rel="noopener">SCA·WCR 색상·분류 참고</a> · 팀 단어 82개</p>
-    </div><aside class="wheel-selection"><p class="eyebrow">선택한 키워드 <span id="wheel-count">${selected.length} / 8</span></p><div id="wheel-chosen"></div><p class="wheel-error" role="status"></p><button class="primary-button" data-action="wheel-submit" ${!selected.length?'disabled':''}>선택 완료</button></aside></div>`;
+    </div><aside class="wheel-detail"><h1>향미휠</h1><div id="wheel-inspect" aria-live="polite"></div></aside></div>`;
   }
   function paint() {
     if (!root || !state) return;
@@ -35,17 +35,12 @@ export function createFlavorWheel(dataset,{escapeHTML:e,onChange}) {
       g.querySelector('text').setAttribute('transform',`rotate(${angle-90}) translate(${radius} 0) rotate(${absolute>180?180:0})`);
       if(g.getAttribute('role')==='button')g.setAttribute('aria-pressed',String(state.wheelSelection.includes(g.dataset.wheelId)));
     });
-    root.querySelector('#wheel-count').textContent=`${state.wheelSelection.length} / 8`;
-    root.querySelector('#wheel-chosen').innerHTML=state.wheelSelection.map(id=>{const t=dataset.terms.find(t=>t.id===id);return `<button class="chosen-flavor" data-wheel-remove="${id}" aria-label="${e(t.expertOriginal)} 선택 취소"><span>${e(t.expertOriginal)}<small>${e(t.expert)}</small></span><span aria-hidden="true">×</span></button>`;}).join('') || '<p class="hint">휠에서 키워드를 선택해 주세요.</p>';
-    root.querySelector('[data-action="wheel-submit"]').disabled=!state.wheelSelection.length;
+    const t=dataset.terms.find(t=>t.id===state.wheelSelection[0]);
+    root.querySelector('#wheel-inspect').innerHTML=t?`<h2>${e(t.expertOriginal)}</h2><p>${e(t.expert)}</p><small>${e(t.category)} · ${e(t.subcategory)}</small>`:'';
   }
   function toggle(id) {
     if(!leaves.some(n=>n.id===id))return;
-    const i=state.wheelSelection.indexOf(id);
-    if(i>=0)state.wheelSelection.splice(i,1);
-    else if(state.wheelSelection.length<8)state.wheelSelection.push(id);
-    else {root.querySelector('.wheel-error').textContent='최대 8개까지 선택할 수 있어요.';return;}
-    root.querySelector('.wheel-error').textContent='';state.touched=true;paint();onChange?.();
+    state.wheelSelection=state.wheelSelection[0]===id?[]:[id];paint();onChange?.();
   }
   function mount(element,s) {
     cleanup();root=element;state=s;

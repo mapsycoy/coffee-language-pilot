@@ -1,0 +1,107 @@
+import { createHmac, timingSafeEqual, randomUUID, randomBytes } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { createChatStore } from './chat-store.js';
+import { ChatError, createRoom, applyCommand, publicRoom, exportRoom } from './chat-model.js';
+
+const uuid=v=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(v);
+const same=(a,b)=>typeof a==='string'&&typeof b==='string'&&Buffer.byteLength(a)===Buffer.byteLength(b)&&timingSafeEqual(Buffer.from(a),Buffer.from(b));
+const sign=(data,key)=>{const p=Buffer.from(JSON.stringify(data)).toString('base64url');return p+'.'+createHmac('sha256',key).update(p).digest('base64url');};
+function verify(token,key,role) {
+  const [p,s,...extra]=(token||'').split('.');
+  if(!p||extra.length||!same(s,createHmac('sha256',key).update(p).digest('base64url')))throw new ChatError('다시 입장해 주세요.',401);
+  const d=JSON.parse(Buffer.from(p,'base64url'));if(d.role!==role||d.exp<Date.now()||!uuid(d.id))throw new ChatError('다시 입장해 주세요.',401);return d;
+}
+export function createChatHandler({env=process.env,store=createChatStore(env),script}={}) {
+  const secret=env.CHAT_SESSION_SECRET||env.FW_SESSION_SECRET,password=env.CHAT_ADMIN_PASSWORD||env.FW_ADMIN_KEY;
+  return async(req,res)=>{
+    const send=(status,data)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(data));};
+    const ready=!!(store&&secret?.length>=32&&password?.length>=12);
+    const url=new URL(req.url,'http://localhost'),action=url.searchParams.get('action')||'status';
+    const cookies=Object.fromEntries((req.headers.cookie||'').split(';').map(s=>s.trim().split('=')));
+    const auth=role=>verify(cookies['coffee_chat_'+role],secret,role);
+    const setCookie=(role,value,maxAge=86400)=>res.setHeader('Set-Cookie',`coffee_chat_${role}=${value}; Path=/api/chat; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${env.VERCEL||req.headers['x-forwarded-proto']==='https'?'; Secure':''}`);
+    try {
+      if(req.method==='GET'&&action==='status'){send(200,{ready});return;}
+      if(!ready)throw new ChatError('채팅 서버 연결을 준비 중입니다. 진행자에게 알려 주세요.',503);
+      if(!['GET','POST'].includes(req.method))throw new ChatError('지원하지 않는 요청입니다.',405);
+      const isAdmin=action.startsWith('admin-');
+      const ip=env.VERCEL?(req.headers['x-vercel-forwarded-for']||req.headers['x-forwarded-for']||req.socket?.remoteAddress):req.socket?.remoteAddress;
+      if(req.method==='POST') {
+        if(req.headers['sec-fetch-site']==='cross-site')throw new ChatError('접근할 수 없습니다.',403);
+        if(req.headers.origin&&new URL(req.headers.origin).host!==req.headers.host)throw new ChatError('접근할 수 없습니다.',403);
+        if(!String(req.headers['content-type']||'').startsWith('application/json'))throw new ChatError('잘못된 요청 형식입니다.',415);
+      }
+      const read=async()=>{
+        let data=req.body;if(data===undefined){let raw='';for await(const chunk of req){raw+=chunk;if(Buffer.byteLength(raw)>16000)throw new ChatError('입력 내용이 너무 깁니다.',413);}data=JSON.parse(raw||'{}');}
+        if(typeof data==='string')data=JSON.parse(data);
+        if(!data||Array.isArray(data)||typeof data!=='object'||Buffer.byteLength(JSON.stringify(data))>16000)throw new ChatError('잘못된 요청입니다.');return data;
+      };
+      const body=req.method==='POST'?await read():{};
+      if(action==='admin-login'&&req.method==='POST') {
+        if(!await store.rate('login:'+ip,12))throw new ChatError('잠시 후 다시 시도해 주세요.',429);
+        if(!same(body.password,password))throw new ChatError('관리자 암호를 확인해 주세요.',401);
+        const actor={role:'admin',id:randomUUID(),exp:Date.now()+8*3600000};setCookie('admin',sign(actor,secret),8*3600);send(200,{ok:true});return;
+      }
+      if(action==='join'&&req.method==='POST') {
+        if(!await store.rate('join:'+ip,30))throw new ChatError('잠시 후 다시 시도해 주세요.',429);
+        const code=String(body.code||'').replace(/[ -]/g,'').toUpperCase();
+        if(!/^[A-Z2-7]{10}$/.test(code))throw new ChatError('참여 코드를 확인해 주세요.',404);
+        const id=await store.byCode(code);if(!id)throw new ChatError('참여 코드를 확인해 주세요.',404);
+        const actor={role:'participant',id,exp:Date.now()+86400000};
+        const room=await store.get(id);if(!room||room.mode==='ended')throw new ChatError('종료된 대화입니다.',409);
+        let saved=room;
+        for(let i=0;i<8;i++){
+          const current=await store.get(id);if(current.started){saved=current;break;}
+          saved=applyCommand(current,{type:'start',requestId:randomUUID()},actor);
+          if(await store.compareAndSet(id,current.revision,saved))break;
+          if(i===7)throw new ChatError('다시 시도해 주세요.',409);
+        }
+        setCookie('participant',sign(actor,secret));send(200,{room:publicRoom(saved)});return;
+      }
+      const actor=auth(isAdmin?'admin':'participant');
+      if(action==='leave'&&req.method==='POST'){setCookie('participant','',0);send(200,{ok:true});return;}
+      if(action==='admin-logout'&&req.method==='POST'){setCookie('admin','',0);send(200,{ok:true});return;}
+      if(action==='admin-list'&&req.method==='GET') {
+        const rooms=(await store.list()).sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
+        send(200,{rooms:rooms.slice(0,200).map(s=>({id:s.id,code:s.code,participant:s.participant,stage:s.stage,stageLabel:s.script.stages[s.stage],mode:s.mode,started:s.started,updatedAt:s.updatedAt,createdAt:s.createdAt}))});return;
+      }
+      if(action==='admin-create'&&req.method==='POST') {
+        if(!await store.rate('create:'+actor.id,20))throw new ChatError('잠시 후 다시 시도해 주세요.',429);
+        const clean=v=>typeof v==='string'?v.trim():'';
+        const participant=clean(body.participant),first=clean(body.firstMenu),post=clean(body.postMenu);
+        if(!participant||participant.length>60||!first||!post||first.length>160||post.length>160||!uuid(body.requestId))throw new ChatError('참여 번호와 두 커피 메뉴를 입력해 주세요.');
+        const existing=await store.get(body.requestId);
+        if(existing){send(200,{room:publicRoom(existing,true,actor.id)});return;}
+        for(let i=0;i<5;i++) {
+          const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ234567';
+          const code=Array.from(randomBytes(10),b=>alphabet[b%alphabet.length]).join('');
+          const room=createRoom({id:body.requestId,code,participant,menus:[{name:first},{name:post}],script,at:new Date().toISOString()});
+          if(await store.create(room)){send(201,{room:publicRoom(room,true,actor.id)});return;}
+        }
+        throw new ChatError('대화방 생성에 실패했습니다. 다시 시도해 주세요.',503);
+      }
+      const id=isAdmin?(body.id||url.searchParams.get('id')):actor.id;
+      if(!uuid(id))throw new ChatError('대화방을 찾을 수 없습니다.',404);
+      const room=await store.get(id);if(!room)throw new ChatError('대화방을 찾을 수 없습니다.',404);
+      if(req.method==='GET'&&['room','admin-room'].includes(action)) {
+        send(200,url.searchParams.get('revision')===String(room.revision)?{unchanged:true}:{room:publicRoom(room,isAdmin,actor.id)});return;
+      }
+      if(req.method==='GET'&&action==='admin-export'){send(200,exportRoom(room));return;}
+      if(req.method!=='POST'||!['command','admin-command'].includes(action))throw new ChatError('찾을 수 없는 요청입니다.',404);
+      if(!uuid(body.requestId)||(!isAdmin&&body.type!=='message')||body.type==='start')throw new ChatError('잘못된 동작입니다.');
+      if(!await store.rate('command:'+actor.id,90))throw new ChatError('잠시 후 다시 보내 주세요.',429);
+      for(let i=0;i<8;i++) {
+        const current=await store.get(id),next=applyCommand(current,body,actor);
+        if(next===current||await store.compareAndSet(id,current.revision,next)) {send(200,{room:publicRoom(next,isAdmin,actor.id)});return;}
+      }
+      throw new ChatError('대화가 갱신되었습니다. 다시 시도해 주세요.',409);
+    } catch(error) {
+      send(error instanceof ChatError?error.status:error instanceof SyntaxError?400:503,{error:error instanceof ChatError?error.message:error instanceof SyntaxError?'잘못된 요청입니다.':'연결하지 못했습니다. 입력 내용은 유지됩니다. 잠시 후 다시 시도해 주세요.'});
+    }
+  };
+}
+let handler;
+export default async function chatHandler(req,res) {
+  if(!handler){const script=JSON.parse(await readFile(new URL('../data/chat-script.json',import.meta.url),'utf8'));handler=createChatHandler({script});}
+  return handler(req,res);
+}
