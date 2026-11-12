@@ -1,5 +1,6 @@
 import { wheelNodes } from './flavor-model.js';
 import { wheelOnboarding } from './wheel-onboarding.js';
+import { paintWheelView } from './wheel-view.js';
 const point=(r,a)=>[r*Math.sin(a*Math.PI/180),-r*Math.cos(a*Math.PI/180)];
 export function arcPath(inner,outer,start,end) {
   const [a,b,c,d]=[point(outer,start),point(outer,end),point(inner,end),point(inner,start)];
@@ -29,14 +30,7 @@ export function createFlavorWheel(dataset,{escapeHTML:e,onChange}) {
   }
   function paint() {
     if (!root || !state) return;
-    root.querySelector('.wheel-rotor').setAttribute('transform',`rotate(${state.wheelRotation})`);
-    root.querySelectorAll('.wheel-segment').forEach(g=>{
-      const angle=Number(g.dataset.mid), radius=Number(g.dataset.radius), absolute=((angle+state.wheelRotation)%360+360)%360;
-      g.querySelector('text').setAttribute('transform',`rotate(${angle-90}) translate(${radius} 0) rotate(${absolute>180?180:0})`);
-      if(g.getAttribute('role')==='button')g.setAttribute('aria-pressed',String(state.wheelSelection.includes(g.dataset.wheelId)));
-    });
-    const t=dataset.terms.find(t=>t.id===state.wheelSelection[0]);
-    root.querySelector('#wheel-inspect').innerHTML=t?`<h2>${e(t.expertOriginal)}</h2><p>${e(t.expert)}</p><small>${e(t.category)} · ${e(t.subcategory)}</small>`:'';
+    paintWheelView(root,state,dataset);
   }
   function toggle(id) {
     if(!leaves.some(n=>n.id===id))return;
@@ -45,7 +39,7 @@ export function createFlavorWheel(dataset,{escapeHTML:e,onChange}) {
   function mount(element,s) {
     cleanup();root=element;state=s;
     const viewport=root.querySelector('.wheel-viewport'),svg=root.querySelector('svg'), abort=new AbortController(), opts={signal:abort.signal};
-    function dismissOnboarding() {state.wheelOnboarded=true;root.querySelector('.wheel-onboarding').hidden=true;}
+    function dismissOnboarding() {state.wheelOnboarded=true;root.querySelector('.wheel-onboarding').hidden=true;onChange?.();}
     const focusAngle=()=>Number(getComputedStyle(viewport).getPropertyValue('--wheel-focus-angle')) || 0;
     function reveal(node) {state.wheelRotation=focusAngle()-(node.start+node.end)/2;paint();viewport.scrollLeft=0;viewport.scrollTop=0;}
     function angle(event){const b=svg.getBoundingClientRect();return Math.atan2(event.clientY-b.top-b.height/2,event.clientX-b.left-b.width/2)*180/Math.PI;}
@@ -63,7 +57,7 @@ export function createFlavorWheel(dataset,{escapeHTML:e,onChange}) {
       const next=angle(event), delta=((next-drag.angle+540)%360)-180;
       state.wheelRotation+=delta;drag.angle=next;paint();
     },opts);
-    const end=event=>{if(drag?.id===event.pointerId){cancelClick=drag.moved;drag=null;}};
+    const end=event=>{if(drag?.id===event.pointerId){cancelClick=drag.moved;drag=null;onChange?.();}};
     viewport.addEventListener('pointerup',end,opts);viewport.addEventListener('pointercancel',end,opts);
     viewport.addEventListener('focusin',event=>{
       const g=event.target.closest('.tier-3');
@@ -77,7 +71,7 @@ export function createFlavorWheel(dataset,{escapeHTML:e,onChange}) {
         event.preventDefault();
         const index=leaves.findIndex(n=>n.id===g.dataset.wheelId),next=event.key==='Home'?0:event.key==='End'?leaves.length-1:(index+(event.key==='ArrowRight'?1:-1)+leaves.length)%leaves.length;
         const node=leaves[next],target=root.querySelector(`[data-wheel-id="${node.id}"]`);
-        g.tabIndex=-1;target.tabIndex=0;reveal(node);target.focus({preventScroll:true});
+        g.tabIndex=-1;target.tabIndex=0;reveal(node);target.focus({preventScroll:true});onChange?.();
       }
     },opts);
     cleanup=()=>{abort.abort();root=null;state=null;drag=null;};paint();

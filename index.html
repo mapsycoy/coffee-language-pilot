@@ -7,13 +7,16 @@
   <meta name="description" content="커피를 맛보고 자신의 언어로 이야기하는 시음 대화 실험.">
   <title>커피 언어 실험</title>
   <link rel="icon" href="./public/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="/public/fonts/Pretendard-Regular.otf" as="font" type="font/otf" crossorigin>
+  <link rel="preload" href="/public/fonts/Pretendard-SemiBold.otf" as="font" type="font/otf" crossorigin>
   <link rel="stylesheet" href="/src/chat.css">
   <link rel="stylesheet" href="/src/wheel.css">
   <script type="module" src="/src/chat-app.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">본문으로 이동</a>
-  <div id="app"><main class="loading">커피 언어 실험을 준비하고 있어요.</main></div>
+  <div id="app"></div>
+  <!-- initial-screen -->
   <div id="announcer" class="sr-only" aria-live="polite" aria-atomic="true"></div>
   <div id="toast" class="toast" role="status" hidden></div>
 </body>

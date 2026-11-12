@@ -3,6 +3,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { validateDataset } from '../src/model.js';
 import { validatePilot } from '../src/activities.js';
+import { renderDocument } from '../server/render-document.js';
 
 const root = await realpath(fileURLToPath(new URL('../', import.meta.url)));
 const output = resolve(root, 'dist');
@@ -20,14 +21,15 @@ if (existing && (!existing.isDirectory() || existing.isSymbolicLink())) {
 }
 await rm(output, { recursive: true, force: true });
 await mkdir(output);
-await Promise.all(['index.html', 'public'].map(entry =>
+await Promise.all(['public'].map(entry =>
   cp(resolve(root, entry), resolve(output, entry), { recursive: true })
 ));
 await mkdir(resolve(output,'src'));
 await mkdir(resolve(output,'data'));
-await Promise.all(['chat-app.js','chat.css','voice-orb.js','flavor-wheel.js','flavor-model.js','wheel-onboarding.js','wheel.css','model.js'].map(entry=>cp(resolve(root,'src',entry),resolve(output,'src',entry))));
+await Promise.all(['chat-app.js','chat.css','voice-orb.js','flavor-wheel.js','flavor-model.js','wheel-onboarding.js','wheel-view.js','screen-markup.js','wheel.css','model.js'].map(entry=>cp(resolve(root,'src',entry),resolve(output,'src',entry))));
 // The browser needs the vocabulary, not the private source sheet's metadata.
 const publicDataset = { ...dataset };
 delete publicDataset.source;
+await writeFile(resolve(output,'index.html'),renderDocument(await readFile(resolve(root,'index.html'),'utf8'),publicDataset));
 await writeFile(resolve(output, 'data/terms.json'), JSON.stringify(publicDataset, null, 2) + '\n');
 console.log(`빌드 완료: ${output}\n대본형 채팅 · 관리자 · 향미휠 ${dataset.terms.length}개`);

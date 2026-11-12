@@ -4,6 +4,7 @@ import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { renderDocument } from './server/render-document.js';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 const port = Number(process.env.PORT || 4173);
@@ -20,7 +21,7 @@ http.createServer(async (request, response) => {
     if (!allowed || !filename.startsWith(resolve(root) + sep) || !types[extname(filename)]) {
       response.writeHead(404); response.end('Not found'); return;
     }
-    const body = await readFile(filename);
+    const body = relative==='index.html'?renderDocument(await readFile(filename,'utf8'),JSON.parse(await readFile(resolve(root,'data/terms.json'),'utf8'))):await readFile(filename);
     response.writeHead(200, { 'Content-Type': types[extname(filename)], 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
     response.end(request.method === 'HEAD' ? undefined : body);
   } catch {

@@ -1,17 +1,20 @@
 import { createFlavorWheel } from './flavor-wheel.js';
-import { createVoiceOrb, voiceOrbMarkup } from './voice-orb.js';
+import { createVoiceOrb } from './voice-orb.js';
+import { loadWheelView, saveWheelView } from './wheel-view.js';
+import { pageMarkup, homeMarkup, wheelFrameMarkup, participantMarkup } from './screen-markup.js';
 const $=(s,r=document)=>r.querySelector(s);
 const e=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const admin=/^\/admin\/?$/.test(location.pathname),orb=createVoiceOrb();
-let room=null,rooms=[],loggedIn=false,generation=0,busy=false,ready=false,wheel=null,pollTimer,orbTimer,listKey='',pending=null;
-const wheelState={wheelRotation:-95,wheelOnboarded:false,wheelSelection:[]};
+let room=null,rooms=[],loggedIn=false,generation=0,busy=false,ready=null,wheel=null,pollTimer,orbTimer,listKey='',pending=null;
+let viewStorage;try{viewStorage=sessionStorage;}catch{}
+const wheelState=loadWheelView(viewStorage);
 function notice(message){$('#notice').textContent=message;}
 async function api(action,body){
   const r=await fetch('/api/chat?action='+action,{method:body?'POST':'GET',credentials:'same-origin',cache:'no-store',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(12000)});
   let data;try{data=await r.json();}catch{throw new Error('서버에 연결하지 못했습니다. 다시 시도해 주세요.');}
   if(!r.ok){const error=new Error(data.error||'다시 시도해 주세요.');error.status=r.status;throw error;}return data;
 }
-function page(content,cls=''){$('#app').innerHTML=`<header class="site-header"><a class="brand" href="/">${admin?'진행자 화면':'커피 언어 실험'}</a><nav>${admin?'<button data-action="logout">로그아웃</button>':'<a href="/admin">관리자</a>'}</nav></header><main id="main" class="${cls}" tabindex="-1">${content}</main><p id="notice" class="notice" role="status"></p>`;}
+function page(content,cls=''){$('#app').innerHTML=pageMarkup(content,cls,admin);$('#app').dataset.view='';}
 function setOrb(mode='woz'){orb.update($('.voice-orb'),document.hidden?'paused':mode,$('#message-input')?.value||'');}
 function speak(){clearTimeout(orbTimer);setOrb('speaking');orbTimer=setTimeout(()=>setOrb($('#message-input')?.value?'listening':'woz'),2200);}
 function messagesMarkup(messages,forAdmin=false){return messages.map(m=>{
@@ -26,7 +29,7 @@ function renderMessages(next,forAdmin=false){
   if(nearEnd||fresh.some(m=>forAdmin?m.author==='admin':m.side==='participant'))log.scrollTop=log.scrollHeight;
   if(!forAdmin&&fresh.some(m=>m.side==='barista'))speak();
 }
-function participantShell(){page(`<section class="participant-chat" aria-label="시음 대화"><div class="chat-heading"><a href="/">처음으로</a><a href="/#wheel">향미휠</a></div><div class="chat-stream"><div class="chat-orb-area"><div class="voice-orb">${voiceOrbMarkup()}</div></div><div id="messages" class="messages" role="log" aria-label="시음 대화 기록" aria-live="polite" aria-relevant="additions" tabindex="0"></div></div><form id="message-form" class="composer"><label class="sr-only" for="message-input">맛 표현 입력</label><textarea id="message-input" name="text" rows="1" maxlength="2000" placeholder="느낀 맛을 이야기해 주세요." required></textarea><button class="send-button" type="submit">보내기</button></form><p id="chat-status" class="chat-status" role="status"></p></section>`,'chat-page');setOrb();}
+function participantShell(){if(!$('.participant-chat'))page(participantMarkup(),'chat-page');setOrb();}
 function updateParticipant(next){
   room=next;renderMessages(next);
   $('#message-input').disabled=next.ended;$('.send-button').disabled=next.ended||busy;
@@ -41,9 +44,9 @@ function updateParticipant(next){
     setOrb('paused');
   }
 }
-function joinPage(){page(`<section class="join-panel"><a class="text-back" href="/">처음으로</a><h1>시음 대화</h1><form id="join-form"><label for="join-code">참여 코드</label><input id="join-code" name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" placeholder="진행자가 알려준 코드" required><button class="primary-button" type="submit" ${ready?'':'disabled'}>대화 시작하기</button></form></section>`);}
-function home(){page(`<section class="home-panel"><p class="eyebrow">커피 언어 실험</p><h1>한 잔의 감각을,<br><span>나만의 언어로.</span></h1><div class="home-actions"><a class="primary-button" href="#chat">시음 대화 시작하기</a><a class="secondary-button" href="#wheel">향미휠 살펴보기</a></div></section>`);if(!ready)notice('채팅 서버를 준비 중입니다. 향미휠은 바로 살펴볼 수 있어요.');}
-function loginPage(){page(`<section class="join-panel"><h1>관리자 로그인</h1><form id="login-form"><label for="admin-password">관리자 암호</label><input id="admin-password" name="password" type="password" autocomplete="current-password" required><button type="submit" class="primary-button" ${ready?'':'disabled'}>로그인</button></form></section>`);if(!ready)notice('채팅 저장소와 관리자 암호 설정이 필요합니다.');}
+function joinPage(){page(`<section class="join-panel"><a class="text-back" href="/">처음으로</a><h1>시음 대화</h1><form id="join-form"><label for="join-code">참여 코드</label><input id="join-code" name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" placeholder="진행자가 알려준 코드" required><button class="primary-button" type="submit" ${ready===false?'disabled':''}>대화 시작하기</button></form></section>`);}
+function home(){if(!$('.home-panel'))page(homeMarkup());if(ready===false)notice('채팅 서버를 준비 중입니다. 향미휠은 바로 살펴볼 수 있어요.');}
+function loginPage(){page(`<section class="join-panel"><h1>관리자 로그인</h1><form id="login-form"><label for="admin-password">관리자 암호</label><input id="admin-password" name="password" type="password" autocomplete="current-password" required><button type="submit" class="primary-button" ${ready===false?'disabled':''}>로그인</button></form></section>`);if(ready===false)notice('채팅 저장소와 관리자 암호 설정이 필요합니다.');}
 function dashboard(){page(`<div class="admin-layout"><aside class="session-sidebar"><div class="sidebar-title"><h1>대화 목록</h1><button class="text-button" data-action="new-room">새 대화</button></div><div id="room-list"></div></aside><section id="admin-detail" class="admin-detail"><div class="admin-empty"><h2>시음 대화를 준비하세요.</h2><button class="primary-button" data-action="new-room">새 대화 만들기</button></div></section></div>`,'admin-page');listKey='';renderList();}
 function renderList(){const node=$('#room-list');if(!node)return;const key=JSON.stringify(rooms)+room?.id;if(key===listKey)return;listKey=key;node.innerHTML=rooms.length?rooms.map(s=>`<button class="room-item ${room?.id===s.id?'active':''}" data-room="${e(s.id)}"><strong>${e(s.participant)}</strong><span>${e(s.started?s.stageLabel:'입장 대기')} · ${e(s.mode==='manual'?'관리자 개입':s.mode==='waiting'?'안내 대기':s.mode==='ended'?'종료':'기본 진행')}</span><small>${e(new Date(s.createdAt).toLocaleDateString('ko-KR'))} · ${e(s.code)}</small></button>`).join(''):'<p class="empty-list">아직 만든 대화가 없습니다.</p>';}
 function newRoomForm(){++generation;room=null;pending=null;startPolling();renderList();$('#admin-detail').innerHTML=`<form id="create-form" class="create-panel"><h2>새 시음 대화</h2><label>참여 번호<input name="participant" maxlength="60" placeholder="예: P01" required></label><label>시음할 커피 메뉴<input name="firstMenu" maxlength="160" placeholder="참여자에게 보여줄 메뉴 이름" required></label><label>사후 테스트 메뉴<input name="postMenu" maxlength="160" placeholder="새롭게 맛을 예상할 메뉴 이름" required></label><button type="submit" class="primary-button">대화 만들기</button></form>`;}
@@ -77,11 +80,12 @@ async function exportData(csv){const data=await api('admin-export&id='+room.id),
 async function route(){const ticket=++generation;clearTimeout(pollTimer);clearTimeout(orbTimer);orb.update(null,'paused');wheel?.destroy();room=null;pending=null;
   if(admin){try{await refreshList();if(ticket!==generation)return;loggedIn=true;dashboard();startPolling();}catch{if(ticket===generation)loginPage();}return;}
   if(location.hash==='#chat'){
-    page('<p class="loading">대화를 불러오고 있어요.</p>');try{const data=await api('room');if(ticket!==generation)return;participantShell();updateParticipant(data.room);startPolling();}catch(error){if(ticket!==generation)return;joinPage();if(error.status!==401&&error.status!==404)notice(error.message);}
+    participantShell();try{const data=await api('room');if(ticket!==generation)return;updateParticipant(data.room);startPolling();}catch(error){if(ticket!==generation)return;joinPage();if(error.status!==401&&error.status!==404)notice(error.message);}
   }else if(location.hash==='#wheel'){
-    const response=await fetch('/data/terms.json');if(!response.ok)throw new Error('향미휠을 불러오지 못했습니다.');const dataset=await response.json();if(ticket!==generation)return;
-    page('<div class="work-topline"><a class="wheel-back" href="/" aria-label="처음으로"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5m7-7-7 7 7 7"/></svg></a></div><div id="wheel-root"></div>','work-page wheel-page wheel-explore');
-    wheel=createFlavorWheel(dataset,{escapeHTML:e});$('#wheel-root').innerHTML=wheel.markup(wheelState,'');wheel.mount($('#wheel-root'),wheelState);
+    let dataset;const embedded=$('#wheel-data');if(embedded)dataset=JSON.parse(embedded.textContent);else{const response=await fetch('/data/terms.json');if(!response.ok)throw new Error('향미휠을 불러오지 못했습니다.');dataset=await response.json();}if(ticket!==generation)return;
+    wheel=createFlavorWheel(dataset,{escapeHTML:e,onChange:()=>saveWheelView(viewStorage,wheelState)});
+    if(!$('#wheel-root .wheel-layout'))page(wheelFrameMarkup(wheel.markup(wheelState,'')),'work-page wheel-page wheel-explore');
+    wheel.mount($('#wheel-root'),wheelState);
   }else home();
 }
 document.addEventListener('submit',async event=>{
@@ -113,5 +117,6 @@ document.addEventListener('visibilitychange',()=>setOrb(document.hidden?'paused'
 window.addEventListener('hashchange',()=>route().catch(error=>notice(error.message)));
 window.addEventListener('pagehide',()=>{++generation;orb.update(null,'paused');clearTimeout(pollTimer);});
 window.addEventListener('pageshow',event=>{if(event.persisted){if(room||(admin&&loggedIn))startPolling();setOrb(room?.ended?'paused':'woz');}});
-try{ready=(await api('status')).ready;}catch{}
+// Server readiness must never hold up the first screen or redraw a mounted view.
+void api('status').then(data=>{ready=data.ready;for(const button of document.querySelectorAll('#join-form button[type="submit"],#login-form button[type="submit"]'))button.disabled=busy||!ready;}).catch(()=>{});
 await route().catch(error=>{page('<p class="loading">화면을 불러오지 못했습니다.</p>');notice(error.message);});
