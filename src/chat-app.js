@@ -1,7 +1,7 @@
 import { createFlavorWheel } from './flavor-wheel.js';
 import { createVoiceOrb } from './voice-orb.js';
 import { loadWheelView, saveWheelView } from './wheel-view.js';
-import { pageMarkup, homeMarkup, wheelFrameMarkup, participantMarkup } from './screen-markup.js';
+import { pageMarkup, homeMarkup, wheelFrameMarkup, participantMarkup, backLinkMarkup } from './screen-markup.js';
 const $=(s,r=document)=>r.querySelector(s);
 const e=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const admin=/^\/admin\/?$/.test(location.pathname),orb=createVoiceOrb();
@@ -44,7 +44,7 @@ function updateParticipant(next){
     setOrb('paused');
   }
 }
-function joinPage(){page(`<section class="join-panel"><a class="text-back" href="/">처음으로</a><h1>시음 대화</h1><form id="join-form"><label for="join-code">참여 코드</label><input id="join-code" name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" placeholder="진행자가 알려준 코드" required><button class="primary-button" type="submit" ${ready===false?'disabled':''}>대화 시작하기</button></form></section>`);}
+function joinPage(){page(`<div class="chat-heading">${backLinkMarkup()}</div><section class="join-panel"><h1>시음 대화</h1><form id="join-form"><label for="join-code">참여 코드</label><input id="join-code" name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" placeholder="진행자가 알려준 코드" required><button class="primary-button" type="submit" ${ready===false?'disabled':''}>대화 시작하기</button></form></section>`);}
 function home(){if(!$('.home-panel'))page(homeMarkup());if(ready===false)notice('채팅 서버를 준비 중입니다. 향미휠은 바로 살펴볼 수 있어요.');}
 function loginPage(){page(`<section class="join-panel"><h1>관리자 로그인</h1><form id="login-form"><label for="admin-password">관리자 암호</label><input id="admin-password" name="password" type="password" autocomplete="current-password" required><button type="submit" class="primary-button" ${ready===false?'disabled':''}>로그인</button></form></section>`);if(ready===false)notice('채팅 저장소와 관리자 암호 설정이 필요합니다.');}
 function dashboard(){page(`<div class="admin-layout"><aside class="session-sidebar"><div class="sidebar-title"><h1>대화 목록</h1><button class="text-button" data-action="new-room">새 대화</button></div><div id="room-list"></div></aside><section id="admin-detail" class="admin-detail"><div class="admin-empty"><h2>시음 대화를 준비하세요.</h2><button class="primary-button" data-action="new-room">새 대화 만들기</button></div></section></div>`,'admin-page');listKey='';renderList();}

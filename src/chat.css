@@ -27,3 +27,11 @@ html:has(.participant-chat)::-webkit-scrollbar{display:none}
 .chat-end-note{margin:20px 0 4px;text-align:center;color:var(--muted);font-size:12px;line-height:1.8}
 @media(max-width:700px){.chat-stream{--orb-space:112px}}
 @media(max-height:680px){.chat-stream{--orb-space:84px}}
+
+.back-link{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;color:var(--muted);border-radius:8px}
+.back-link:hover{color:var(--accent);background:var(--surface)}
+.chat-page{width:100%}
+.chat-heading{width:min(1320px,calc(100% - 96px));min-height:44px;height:44px;margin:24px auto 12px}
+.participant-chat{width:min(780px,100%);margin-inline:auto;height:calc(100dvh - 160px)}
+@media(max-width:999px),(hover:none) and (pointer:coarse){.chat-heading{width:calc(100% - 40px)}}
+@media(max-width:700px){.site-header:has(+ .chat-page){display:flex}.participant-chat{height:calc(100dvh - 144px)}}
