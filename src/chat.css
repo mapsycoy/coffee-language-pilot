@@ -34,3 +34,9 @@ html:has(.participant-chat)::-webkit-scrollbar{display:none}
 .chat-heading{width:min(1320px,calc(100% - 96px));min-height:44px;height:44px;margin:24px auto 12px}
 .participant-chat{width:min(780px,100%);margin-inline:auto;height:calc(100dvh - 80px)}
 @media(max-width:999px),(hover:none) and (pointer:coarse){.chat-heading{width:calc(100% - 40px)}}
+
+/* Share the top row with back navigation so the transcript gains its full height. */
+.chat-page:has(.chat-stream){position:relative}
+.chat-page:has(.chat-stream) .chat-heading{position:absolute;top:0;left:50%;transform:translateX(-50%);z-index:3;pointer-events:none}
+.chat-page:has(.chat-stream) .chat-heading .back-link{pointer-events:auto}
+.participant-chat:has(.chat-stream){height:100dvh;min-height:0;padding-top:16px}
