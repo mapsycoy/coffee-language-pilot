@@ -26,8 +26,21 @@ function renderMessages(next,forAdmin=false){
   if(nearEnd||fresh.some(m=>forAdmin?m.author==='admin':m.side==='participant'))log.scrollTop=log.scrollHeight;
   if(!forAdmin&&fresh.some(m=>m.side==='barista'))speak();
 }
-function participantShell(){page(`<section class="participant-chat" aria-label="시음 대화"><div class="chat-heading"><a href="/">처음으로</a><h1>바리스타와 시음</h1><a href="/#wheel">향미휠</a></div><div class="chat-orb-area"><div class="voice-orb">${voiceOrbMarkup()}</div></div><div id="messages" class="messages" role="log" aria-label="시음 대화 기록" aria-live="polite" aria-relevant="additions"></div><form id="message-form" class="composer"><label class="sr-only" for="message-input">맛 표현 입력</label><textarea id="message-input" name="text" rows="1" maxlength="2000" placeholder="느낀 맛을 이야기해 주세요." required></textarea><button class="send-button" type="submit">보내기</button></form><p id="chat-status" class="chat-status" role="status"></p><button id="join-another" class="text-button" data-action="join-another" hidden>다른 대화 입장</button></section>`,'chat-page');setOrb();}
-function updateParticipant(next){room=next;renderMessages(next);$('#message-input').disabled=next.ended;$('.send-button').disabled=next.ended||busy;$('#chat-status').textContent=next.ended?'대화가 종료되었습니다.':next.waiting?'다음 안내를 준비하고 있어요.':'';$('#join-another').hidden=!next.ended;if(next.ended)setOrb('paused');}
+function participantShell(){page(`<section class="participant-chat" aria-label="시음 대화"><div class="chat-heading"><a href="/">처음으로</a><a href="/#wheel">향미휠</a></div><div class="chat-stream"><div class="chat-orb-area"><div class="voice-orb">${voiceOrbMarkup()}</div></div><div id="messages" class="messages" role="log" aria-label="시음 대화 기록" aria-live="polite" aria-relevant="additions" tabindex="0"></div></div><form id="message-form" class="composer"><label class="sr-only" for="message-input">맛 표현 입력</label><textarea id="message-input" name="text" rows="1" maxlength="2000" placeholder="느낀 맛을 이야기해 주세요." required></textarea><button class="send-button" type="submit">보내기</button></form><p id="chat-status" class="chat-status" role="status"></p></section>`,'chat-page');setOrb();}
+function updateParticipant(next){
+  room=next;renderMessages(next);
+  $('#message-input').disabled=next.ended;$('.send-button').disabled=next.ended||busy;
+  $('#chat-status').textContent=!next.ended&&next.waiting?'다음 안내를 준비하고 있어요.':'';
+  if(next.ended){
+    const log=$('#messages');
+    if(!$('#chat-ended',log)){
+      const nearEnd=log.scrollHeight-log.scrollTop-log.clientHeight<110;
+      log.insertAdjacentHTML('beforeend','<p id="chat-ended" class="chat-end-note" data-message="conversation-ended">대화가 종료되었습니다.</p>');
+      if(nearEnd)log.scrollTop=log.scrollHeight;
+    }
+    setOrb('paused');
+  }
+}
 function joinPage(){page(`<section class="join-panel"><a class="text-back" href="/">처음으로</a><h1>시음 대화</h1><form id="join-form"><label for="join-code">참여 코드</label><input id="join-code" name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" placeholder="진행자가 알려준 코드" required><button class="primary-button" type="submit" ${ready?'':'disabled'}>대화 시작하기</button></form></section>`);}
 function home(){page(`<section class="home-panel"><p class="eyebrow">커피 언어 실험</p><h1>한 잔의 감각을,<br><span>나만의 언어로.</span></h1><div class="home-actions"><a class="primary-button" href="#chat">시음 대화 시작하기</a><a class="secondary-button" href="#wheel">향미휠 살펴보기</a></div></section>`);if(!ready)notice('채팅 서버를 준비 중입니다. 향미휠은 바로 살펴볼 수 있어요.');}
 function loginPage(){page(`<section class="join-panel"><h1>관리자 로그인</h1><form id="login-form"><label for="admin-password">관리자 암호</label><input id="admin-password" name="password" type="password" autocomplete="current-password" required><button type="submit" class="primary-button" ${ready?'':'disabled'}>로그인</button></form></section>`);if(!ready)notice('채팅 저장소와 관리자 암호 설정이 필요합니다.');}
@@ -87,7 +100,6 @@ document.addEventListener('click',async event=>{
   try{notice('');
     if(target.dataset.room){if($('#admin-input')?.value&&!confirm('작성 중인 메시지를 남겨두고 다른 대화로 이동할까요?'))return;await selectRoom(target.dataset.room);return;}
     if(action==='new-room'){newRoomForm();return;}
-    if(action==='join-another'){await api('leave',{});++generation;clearTimeout(pollTimer);room=null;joinPage();return;}
     if(action==='logout'){if(room?.mode==='manual'&&room.canControl){notice('기본 진행으로 넘긴 뒤 로그아웃해 주세요.');return;}await api('admin-logout',{});loggedIn=false;++generation;clearTimeout(pollTimer);room=null;loginPage();return;}
     if(action==='export-json'||action==='export-csv'){await exportData(action==='export-csv');return;}
     if(action==='end'&&!confirm('이 대화를 종료할까요? 기록은 보관됩니다.'))return;
