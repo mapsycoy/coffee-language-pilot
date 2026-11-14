@@ -1,12 +1,13 @@
 import { coffeeMenu, CHAMPAGNE_SPECTRUM } from './coffee-menu.js';
-import { BRANCH_RULES } from './branch-rules.js';
+import { PDF_BRANCH_RULES } from './branch-rules.js';
 import { flavorCues } from './elaboration-prompts.js';
+import { COFFEE_NOTE_GUIDANCE } from './coffee-note-guidance.js';
 
 // The roaster supplies this coffee's notes; RP3 supplies the six branch rows.
 // Mechanisms explain possible origins of those impressions, not measurements
 // of this product. Never infer a processing method from "Winey" or "Juicy".
 const CHAMPAGNE_GUIDANCE={
-  id:'lowkey-champagne',version:'lowkey-champagne-guidance-2026-11-14-v1',name:'Lowkey Champagne Blend',verifiedAt:'2026-11-14',
+  id:'lowkey-champagne',version:'lowkey-champagne-guidance-2026-11-14-v2',name:'Lowkey Champagne Blend',verifiedAt:'2026-11-14',
   source:{id:'lowkey-champagne-official',label:'로우키 샴페인 블렌드',url:'https://lowkeycoffee.com/shop/4829014102',title:'로우키 공식 샴페인 블렌드 상품 설명',
     detail:'Cupping Note / Description / Details. RED CURRANT, CHERRY, WINEY, CHOCOLATE, JUICY; Ethiopian blend; lightest roast among Lowkey blends. Checked 2026-11-14.',
     imageUrl:'https://lowkeycoffee.com/data/editor/2607/19befcb2813ce16b4663fb857425db5d_1783226393_2406.webp'},
@@ -19,7 +20,9 @@ const CHAMPAGNE_GUIDANCE={
   ],
   facts:{origin:'Ethiopia',roasting:'Lightest roast among Lowkey blends',processing:null,blendRatio:null},
   // Keep the supplied PDF wording alongside the adapted participant wording.
-  pdf:{file:'RP3_AI 분기 개입.docx.pdf',pages:'1–3',rulesVersion:BRANCH_RULES.version,rows:BRANCH_RULES.categories.map(({id,responses})=>({id,...responses}))},
+  pdf:{file:'RP3_AI 분기 개입.docx.pdf',pages:'1–3',rulesVersion:PDF_BRANCH_RULES.version,rows:PDF_BRANCH_RULES.categories.map(({id,responses})=>({id,...responses}))},
+  noteGuidance:COFFEE_NOTE_GUIDANCE,
+  noteCategories:{red_currant:'fruity',cherry:'fruity',winey:'winey',chocolate:'nutty_cocoa',juicy:'juicy'},
   lead:'지금 마신 샴페인 블렌드의 공식 커핑 노트는 레드커런트·체리·와인 같은 향·초콜릿·과즙감이에요.',
   invitation:'공식 설명과 다르게 느껴져도 괜찮아요. 직접 느낀 맛을 기준으로 이야기해 주세요.',
   families:{
@@ -77,10 +80,19 @@ export function coffeeGuidanceFor(menu){
 export function coffeeInformation({text,support,wheel,category}){
   const profile=support.coffeeGuidance;
   if(!profile)return wheel;
-  const cues=flavorCues(String(text).toLowerCase(),{topics:profile.notes.map(note=>({id:note.id,pattern:note.pattern}))});
-  const allowed=category==='fruity'?['red_currant','cherry','winey','juicy']:category==='nutty_cocoa'?['chocolate']:category?[]:profile.notes.map(n=>n.id);
+  const cues=flavorCues(String(text).toLowerCase(),{aliases:support.wheelGuidance.aliases,topics:profile.notes.map(note=>({id:note.id,pattern:note.pattern}))});
+  const allowed=profile.noteCategories?profile.notes.filter(n=>!category||profile.noteCategories[n.id]===category).map(n=>n.id):
+    category==='fruity'?['red_currant','cherry','winey','juicy']:category==='nutty_cocoa'?['chocolate']:category?[]:profile.notes.map(n=>n.id);
   const note=cues.positive.find(c=>allowed.includes(c.topic.id))?.topic.id||
-    (allowed.includes(wheel.metadata.coffeePromptNote)?wheel.metadata.coffeePromptNote:undefined);
+    (allowed.includes(wheel.metadata.coffeePromptNote)?wheel.metadata.coffeePromptNote:undefined)||
+    (profile.noteGuidance&&['winey','juicy'].includes(category)?category:undefined);
+  const specific=profile.noteGuidance?.[note];
+  if(specific){
+    const sources=note==='juicy'?[profile.source,support.sources.character]:[profile.source,...wheel.sources];
+    return {...wheel,...specific,lead:profile.lead,topic:note,question:specific.questions[0],mechanismSourceKeys:specific.mechanismSources,
+      sources,metadata:{...wheel.metadata,coffeeId:profile.id,coffeeVersion:profile.version,coffeeNotes:specific.noteIds,
+        pdfCategory:specific.extension?null:category,pdfBasis:specific.pdfBasis,noteExtension:!!specific.extension}};
+  }
   const family=profile.families[category],extra=profile.extra[note];
   const body=family?.text||extra?.text||profile.general;
   const questions=family?.questions||[extra?.question||support.wheelGuidance.common,support.wheelGuidance.generalObservation];

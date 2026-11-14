@@ -42,7 +42,7 @@ test('nested matches remain in one category; mixed categories always use poor an
   assert.equal(branchResponse(classifyFlavor('맛있어요.')),BRANCH_RULES.common);
   // The supplied protocol specifies substring matches; it does not infer negation or unlisted synonyms.
   assert.equal(classifyFlavor('초콜릿은 안 느껴져요.').category,'nutty_cocoa');
-  assert.equal(classifyFlavor('coffee chocolate').category,null);
+  assert.equal(classifyFlavor('coffee chocolate').category,'nutty_cocoa');
 });
 
 test('CSV includes reproducible branch evidence and omitted tests; historical manual records remain exportable',()=>{

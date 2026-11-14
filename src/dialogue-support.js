@@ -4,8 +4,10 @@ import { ELABORATION_PROMPTS, selectElaborationQuestion } from './elaboration-pr
 import { ACKNOWLEDGMENT_POLICY, contextualAcknowledgment } from './acknowledgments.js';
 import { ELICITATION_POLICY, sensoryInformation, observationPrompt } from './elicitation.js';
 import { WHEEL_GUIDANCE, wheelInformation } from './wheel-guidance.js';
+import { BRANCH_RULES } from './branch-rules.js';
+import { normalizeFlavorText } from './flavor-language.js';
 export const DIALOGUE_SUPPORT = {
-  version:'rp3-dialogue-2026-11-14-v11',
+  version:'rp3-dialogue-2026-11-14-v12',
   wheelGuidance:WHEEL_GUIDANCE,
   elaboration:ELABORATION_PROMPTS,
   acknowledgmentPolicy:ACKNOWLEDGMENT_POLICY,
@@ -55,11 +57,19 @@ export const DIALOGUE_SUPPORT = {
     invitation:'떠오르지 않으면 넘어가도 괜찮아요.'
   },
   sources:{
+    acidity:{id:'batali-2021-acidity',label:'커피 산미 연구',url:'https://doi.org/10.1021/acsfoodscitech.0c00078',title:'Batali et al. (2021), Titratable Acidity, Perceived Sourness, and Liking of Acidity in Drip Brewed Coffee',detail:'Acidity and perceived sourness in brewed coffee; not a measurement of this product.'},
+    character:{id:'williams-2023-character',label:'커피 감각 표현 연구',url:'https://onlinelibrary.wiley.com/doi/10.1111/joss.12886',title:'Williams et al. (2023), Coffee is more than flavor, the creation of a coffee character wheel',detail:'Tables 2–3: Juicy is used for acidity and mouthfeel. Terminology study, not a causal test of this product.'},
     lexicon:{id:'wcr-2017',label:'WCR 감각 사전',url:'https://worldcoffeeresearch.org/resources/sensory-lexicon',title:'World Coffee Research Sensory Lexicon 2.0 (2017)'},
     roasting:{id:'zakidou-2021',label:'향미·로스팅 연구',url:'https://www.mdpi.com/1420-3049/26/15/4609',title:'Zakidou et al. (2021), Single Origin Coffee Aroma',detail:'§2.1–2.2, Table 1. Aroma compounds and pathways; not a chemical analysis of the pilot coffee.'},
     fermentation:{id:'vale-2023',label:'커피 발효 연구',url:'https://www.mdpi.com/2304-8158/12/1/37',title:'Vale et al. (2023), Understanding the Effects of Self-Induced Anaerobic Fermentation on Coffee Beans Quality',detail:'§3.3–3.4. One fermentation experiment; not a universal processing-to-flavor rule.'}
   },
   categories:{
+    winey:{poor:BRANCH_RULES.categories.find(c=>c.id==='winey').responses.poor,
+      super:BRANCH_RULES.categories.find(c=>c.id==='winey').responses.super,
+      plain:'커피 발효에서 생긴 향 성분이 와인을 떠올리게 할 수 있어요. 와인을 넣었다는 뜻은 아니에요.',superSources:['fermentation']},
+    juicy:{poor:BRANCH_RULES.categories.find(c=>c.id==='juicy').responses.poor,
+      super:BRANCH_RULES.categories.find(c=>c.id==='juicy').responses.super,
+      plain:'새콤한 맛과 과일 향, 입안의 느낌을 함께 살펴보세요. 과즙감은 하나의 성분으로 정해지는 맛이 아니에요.',superSources:['acidity','fermentation','character']},
     floral:{
       poor:'WCR 감각 사전에서 Floral은 생화를 떠올리게 하는 가볍고 달콤한 향으로 설명해요.',
       question:'자스민차, 로즈티, 캐모마일, 홍차 중 어디에 가까운가요?',
@@ -112,7 +122,7 @@ const displayTerm=term=>({고소:'고소한 느낌',구수:'구수한 느낌',�
 
 // Literal, bounded response cues. They never alter the PDF's keyword/group decision.
 export function replyContext(text,rules){
-  const input=normalize(text),candidates=[];
+  const input=normalizeFlavorText(text,rules).trim(),candidates=[];
   for(const category of rules.categories)for(const keyword of new Set([...category.poor,...category.super])){
     let from=0,index;
     while((index=input.indexOf(keyword,from))>=0){candidates.push({keyword,index,end:index+keyword.length});from=index+keyword.length;}
@@ -123,7 +133,7 @@ export function replyContext(text,rules){
   for(const [i,term] of terms.entries()){
     const following=input.slice(term.end,terms[i+1]?.index??input.length).split(/[.!?。！？,;\n]/u)[0];
     const before=input.slice(Math.max(0,term.index-8),term.index);
-    const excluded=/^(?:[은는이가을를도랑의]|\s|맛|향|느낌|처럼|같은|쪽|하고|한|하지|이)?(?:\s|맛|향|느낌|은|는|이|가|을|를|도|처럼|같은|쪽|하|지|진|거의)*?(?:아니|아닌|안\s*(?:나|느껴|느끼)|없|않|못\s*느끼|보다는|보단|보다(?![가-힣]))/u.test(following)||/안\s*$/u.test(before);
+    const excluded=/^(?:[은는이가을를도랑의]|\s|맛|향|느낌|처럼|같은|쪽|하고|한|하지|이)?(?:\s|맛|향|느낌|은|는|이|가|을|를|도|처럼|같은|쪽|하|지|진|거의)*?(?:아니|아닌|안\s*(?:나|느껴|느끼)|없|않|못\s*느끼|보다는|보단|보다(?![가-힣]))/u.test(following)||/안\s*$/u.test(before)||/(?:\bno|\bnot|\bwithout|(?:don't|do not|can't|cannot) (?:taste|smell))(?:\s+like)?\s*$/iu.test(input.slice(0,term.index));
     (excluded?negative:positive).push(displayTerm(term.keyword));
   }
   const unique=list=>[...new Set(list)].slice(0,4);
@@ -215,7 +225,8 @@ export function followUpBridge(text,initialText,decision,rules,support=DIALOGUE_
     !['skip','uncertain','clarify','question'].includes(context.intent)&&
     !history.some(m=>m.author==='script'&&m.responseContext?.informationTopic===wheelInfo.topic);
   if(newWheelInformation){acknowledgment+="\n\n"+wheelInfo.text;sources=wheelInfo.sources;}
-  if(wheelInfo&&context.intent==='clarify'&&decision?.group==='poor')sources=wheelInfo.sources;
+  if(wheelInfo&&context.intent==='clarify')sources=decision?.group==='super'&&support.coffeeGuidance
+    ?[...wheelInfo.sources,...(wheelInfo.mechanismSourceKeys||[]).map(id=>support.sources[id])]:decision?.group==='poor'?wheelInfo.sources:sources;
   const next=nextGuide??(support.acknowledgments
     ?comparison?'조금 식힌 커피도 드셔 보세요. 같은 느낌이 남아 있는지 살펴볼게요.':'커피를 조금 식힌 후 다시 드셔 보세요.'
     :comparison?'조금 식힌 뒤 다시 마시면서, 방금 표현한 느낌이 유지되는지 살펴보세요.':'이제 커피를 조금 식힌 후 다시 드셔 보세요. 새로운 느낌이 생기는지 살펴볼게요.');
@@ -249,7 +260,7 @@ export function predictionPrompt(text,rules,support=DIALOGUE_SUPPORT,history=[])
 }
 
 export function expressionDetail(text,rules,policy){
-  const input=normalize(text),context=predictionContext(text,{categories:[...rules.categories,{poor:[],super:policy.references}]});
+  const input=normalizeFlavorText(text,rules).trim(),context=predictionContext(text,{...rules,categories:[...rules.categories,{poor:[],super:policy.references}]});
   const specific=new Set([...rules.categories.flatMap(c=>c.super),...policy.references].map(displayTerm));
   const reference=context.positive.some(term=>specific.has(term));
   const aspects=policy.aspects.filter(words=>words.some(word=>input.includes(word)));

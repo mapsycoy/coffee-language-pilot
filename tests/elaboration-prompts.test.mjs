@@ -103,7 +103,8 @@ test('adaptive questions preserve one-probe limits and original Poor/Super decis
 
 test('prompt focus, evidence, source answer and frozen wording are available in exports but hidden from participants',()=>{
   const s=send(branch('고소해요'),'네'),record=exportRoom(s),message=s.messages.at(-1);
-  assert.deepEqual(record.dialogueSupport.elaboration,ELABORATION_PROMPTS);
+  const {aliases,...legacyPrompts}=ELABORATION_PROMPTS;
+  assert.deepEqual(record.dialogueSupport.elaboration,legacyPrompts);
   assert.notEqual(record.dialogueSupport.elaboration,ELABORATION_PROMPTS);
   assert.deepEqual(message.responseContext.promptKeywords,['고소']);
   const csv=conversationCsv(record);

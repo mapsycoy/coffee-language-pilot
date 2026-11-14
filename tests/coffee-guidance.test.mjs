@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {randomUUID} from 'node:crypto';
 import {coffeeGuidanceFor} from '../src/coffee-guidance.js';
-import {BRANCH_RULES,classifyFlavor} from '../src/branch-rules.js';
+import {BRANCH_RULES,PDF_BRANCH_RULES,classifyFlavor} from '../src/branch-rules.js';
 import {createRoom,applyCommand,exportRoom,publicRoom,upgradeRoom} from '../src/chat-flow.js';
 import {createTestChat} from '../src/test-chat.js';
 
@@ -20,7 +20,7 @@ test('only the actual Champagne menu receives the five sourced notes and the ori
     const p=coffeeGuidanceFor({name});assert.equal(p.id,'lowkey-champagne');
     assert.deepEqual(p.notes.map(n=>n.name),['Red Currant','Cherry','Winey','Chocolate','Juicy']);
     assert.equal(p.source.url,'https://lowkeycoffee.com/shop/4829014102');assert.equal(p.facts.processing,null);
-    assert.deepEqual(p.pdf.rows,BRANCH_RULES.categories.map(({id,responses})=>({id,...responses})));
+    assert.deepEqual(p.pdf.rows,PDF_BRANCH_RULES.categories.map(({id,responses})=>({id,...responses})));
   }
   for(const name of ['Lowkey Blend','다른 커피','샴페인 느낌의 다른 원두',''])assert.equal(coffeeGuidanceFor({name}),null);
   const other=start([{name:'다른 커피'},{name:'Lowkey Champagne Blend'}]);assert.equal(other.dialogueSupport.coffeeGuidance,undefined);
@@ -57,16 +57,17 @@ test('every PDF branch now explains the served Champagne coffee with official no
 
 test('Winey and Juicy get the actual product information without becoming invented PDF groups',()=>{
   for(const [text,topic,expected] of [['와인 향 같아요','winey','공식 노트인 Winey'],['과즙이 느껴져요','juicy','공식 노트인 Juicy'],['RED CURRANT 같아요','red_currant','붉은 커런트 열매']]){
-    const s=first(text),m=branch(s);assert.equal(s.branchDecision.group,'poor');assert.equal(s.branchDecision.category,null);
+    const s=first(text),m=branch(s);assert.equal(s.branchDecision.group,'super');assert.equal(s.branchDecision.category,topic==='red_currant'?'fruity':topic);
+    assert.equal(m.responseContext.pdfCategory,topic==='red_currant'?'fruity':null);
     assert.equal(m.responseContext.informationTopic,topic);assert.ok(m.text.includes(expected));
-    assert.doesNotMatch(m.text,/마이야르|에스터류|질감은 커피를|여운이라고/);
+    assert.match(m.text,/에스터류/);
   }
   const m=branch(first('맛있어요'));assert.ok(m.text.includes(BRANCH_RULES.common));assert.ok(m.text.includes('샴페인 블렌드'));
 });
 
 test('current product notes override previous families; denied notes are not restored from history',()=>{
   const s=first('고소해요'),wine=send(s,'와인 향이 나요');
-  assert.match(wine.messages.at(-1).text,/공식 노트인 Winey/);assert.deepEqual(wine.branchDecision,s.branchDecision);
+  assert.match(wine.messages.findLast(m=>m.scriptKey==='cooledGuide').text,/공식 노트인 Winey/);assert.deepEqual(wine.branchDecision,s.branchDecision);
   const juicy=first('과즙감이 있어요'),again=send(juicy,'네');
   assert.equal(again.messages.at(-1).responseContext.coffeePromptNote,'juicy');
   assert.equal(again.messages.at(-1).responseContext.coffeePromptSourceMessageId,juicy.branchDecision.sourceMessageId);
@@ -98,7 +99,7 @@ test('follow-up and clarification keep the coffee context and never relabel the 
 
 test('coffee evidence and PDF rows are frozen with records while old rooms keep their protocol',()=>{
   const s=first('상큼해요'),record=JSON.parse(JSON.stringify(exportRoom(s)));
-  assert.equal(record.dialogueSupport.coffeeGuidance.version,'lowkey-champagne-guidance-2026-11-14-v1');
+  assert.equal(record.dialogueSupport.coffeeGuidance.version,'lowkey-champagne-guidance-2026-11-14-v2');
   assert.equal(record.messages.find(m=>m.scriptKey==='branch').sources[0].id,'lowkey-champagne-official');
   const copy=coffeeGuidanceFor(config.menus[0]);copy.notes[0].name='changed';assert.equal(s.dialogueSupport.coffeeGuidance.notes[0].name,'Red Currant');
   let old=start();old.schema=14;delete old.dialogueSupport.coffeeGuidance;

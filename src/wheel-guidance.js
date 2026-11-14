@@ -5,11 +5,20 @@ import { coffeeInformation } from './coffee-guidance.js';
 // Snapshot this with each room. These are prepared descriptions, not a new
 // classifier, inferred tasting notes, or measurements of the served coffee.
 export const WHEEL_GUIDANCE={
-  version:'rp3-wheel-guidance-2026-11-14-v1',
+  version:'rp3-wheel-guidance-2026-11-14-v2',
+  aliases:BRANCH_RULES.aliases,
   common:BRANCH_RULES.common,
   keywords:BRANCH_RULES.categories.map(({id,label,poor,super:specific})=>({id,label,words:[...new Set([...poor,...specific])]})),
   source:{id:'sca-wcr-wheel-2016',label:'SCA·WCR 향미휠',url:'https://atlanticspecialtycoffee.com/wp-content/uploads/SCA_TasterWheel_English_8.5x11.pdf',title:'SCA / WCR Coffee Taster’s Flavor Wheel (2016)'},
   families:{
+    winey:{label:'와인 같은 향',path:'Sour/Fermented → Alcohol/Fermented → Winey',section:'Winey, p. 26',
+      text:'와인 같은 향은 향미휠의 발효 계열에서 살펴봐요. 과일과 발효를 떠올리게 하는 향을 비교하는 표현이에요.',
+      questions:['잔의 향을 다시 맡아보세요. 와인과 닮은 향의 특징이 있나요?','한 모금 더 마신 뒤 남는 향을 살펴보세요. 와인과 닮은 점이 있나요?'],
+      superQuestion:'와인을 떠올리게 한 향의 특징은 무엇인가요?'},
+    juicy:{label:'과즙감',path:null,section:null,
+      text:'과즙감은 과일즙을 마시는 듯한 인상으로, 향미휠의 독립된 항목은 아니에요. 향과 산미, 입안의 느낌을 나누어 살펴보세요.',
+      questions:['한 모금 더 마셔보세요. 과일즙을 떠올리는 향과 입안의 느낌이 있나요?','삼킨 뒤에도 과일즙 같은 느낌이 남는지 살펴보세요.'],
+      superQuestion:'과일 향과 새콤한 맛, 입안의 느낌을 각각 이야기해 주세요.'},
     floral:{
       label:'꽃',path:'Floral → Black Tea / Floral → Chamomile, Rose, Jasmine',section:'Floral, pp. 48–49',
       superQuestion:'꽃이나 차를 떠올리게 한 향의 특징을 조금 더 이야기해 주실래요?',
@@ -58,8 +67,8 @@ const tastingStages=new Set(['first','branch','branch_detail','branch_observe','
 // Only participant words can supply the focus. Negative mentions are excluded
 // from follow-up questions, without changing the PDF's literal classification.
 export function wheelFocus(text,support,history=[]){
-  const policy={topics:support.wheelGuidance.keywords.map(c=>({id:c.id,label:c.label,pattern:c.words.map(escapePattern).join('|')}))};
-  const coffeePolicy={topics:(support.coffeeGuidance?.notes||[]).map(({id,pattern})=>({id,pattern}))};
+  const policy={aliases:support.wheelGuidance.aliases,topics:support.wheelGuidance.keywords.map(c=>({id:c.id,label:c.label,pattern:c.words.map(escapePattern).join('|')}))};
+  const coffeePolicy={aliases:support.wheelGuidance.aliases,topics:(support.coffeeGuidance?.notes||[]).map(({id,pattern})=>({id,pattern}))};
   const inspect=input=>({wheel:flavorCues(input,policy),other:flavorCues(input,support.elaboration),coffee:flavorCues(String(input).toLowerCase(),coffeePolicy)});
   const current=inspect(text);
   let cues=current.wheel.positive,coffeeCues=current.coffee.positive,origin='current',sourceId=null;
@@ -83,7 +92,8 @@ export function wheelInformation(text,support,history=[],category){
   const topic=category===undefined?selected.category:category;
   const policy=support.wheelGuidance,family=policy.families[topic];
   const sources=[{...policy.source,detail:family?.path||'RP3 selected families: Floral, Fruity, Roasted, Spices, Nutty/Cocoa, Sweet'}];
-  if(family)sources.push({...support.sources.lexicon,detail:family.section});
+  if(family?.section)sources.push({...support.sources.lexicon,detail:family.section});
+  if(topic==='juicy'&&support.sources.character)sources.splice(0,sources.length,support.sources.character);
   const wheel={text:family?.text||policy.general,question:family?.questions[0]||policy.common,topic:topic||'generic',category:topic||null,sources,metadata:selected.metadata};
   return coffeeInformation({text,support,wheel,category:topic});
 }

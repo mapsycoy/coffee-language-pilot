@@ -1,5 +1,7 @@
+import { FLAVOR_ALIASES, normalizeFlavorText } from './flavor-language.js';
 // Question cues are separate from the experiment's fixed RP3 classifier.
 export const ELABORATION_PROMPTS={
+  aliases:FLAVOR_ALIASES,
   topics:[
     {id:'sweet',label:'단맛',pattern:'단\\s*맛|달콤|달달|달큰|꿀|캐러멜|카라멜|바닐라|(?<![가-힣])달(?:아요|아|고|지만|지|진|다|게|네|더|겠|다고|\\s*(?:것|거|듯))',
       pre:'어떤 단맛을 떠올리셨나요? 닮은 음식이나 음료에 빗대어 이야기해 주세요.',
@@ -51,7 +53,7 @@ export const ELABORATION_PROMPTS={
 };
 
 export function flavorCues(text,policy){
-  const input=String(text??'').normalize('NFC'),candidates=[];
+  const input=normalizeFlavorText(text,policy),candidates=[];
   for(const topic of policy.topics){
     for(const match of input.matchAll(new RegExp(topic.pattern,'gu')))candidates.push({topic,keyword:match[0].trim(),index:match.index,end:match.index+match[0].length});
   }
@@ -61,7 +63,7 @@ export function flavorCues(text,policy){
   for(const [i,match] of matches.entries()){
     const after=input.slice(match.end,matches[i+1]?.index??input.length).split(/[.!?。！？,;\n]/u)[0];
     const before=input.slice(Math.max(0,match.index-8),match.index);
-    const negated=/안\s*$/u.test(before)||/^(?:\s|맛|향|느낌|은|는|이|가|을|를|도|처럼|같은|쪽|것|건|거|하|한|운|지|진)*?(?:아니|아닌|않|없|안\s*(?:나|느껴|느끼)|못\s*느끼|보다는|보단|보다(?![가-힣]))/u.test(after);
+    const negated=/안\s*$/u.test(before)||/(?:\bno|\bnot|\bwithout|(?:don't|do not|can't|cannot) (?:taste|smell))(?:\s+like)?\s*$/iu.test(input.slice(0,match.index))||/^(?:\s|맛|향|느낌|은|는|이|가|을|를|도|처럼|같은|쪽|것|건|거|하|한|운|지|진)*?(?:아니|아닌|않|없|안\s*(?:나|느껴|느끼)|못\s*느끼|보다는|보단|보다(?![가-힣]))/u.test(after);
     if(!negated)positive.push(match);
   }
   return {matches,positive};

@@ -1,5 +1,6 @@
-// RP3_AI 분기 개입, pp. 1–3. Literal substring matching, not semantic inference.
-export const BRANCH_RULES = {
+import { FLAVOR_ALIASES, flavorInput } from './flavor-language.js';
+// Original RP3 rules remain available for historical snapshots and PDF provenance.
+export const PDF_BRANCH_RULES = {
   version: 'rp3-keywords-2026-11-14-v1',
   multipleCategories: 'first-mentioned',
   followUp: 'one-answer-then-cooled',
@@ -62,11 +63,26 @@ export const BRANCH_RULES = {
   ]
 };
 
+// Authorized pilot additions. Winey is a wheel category outside the PDF's six;
+// Juicy is a product descriptor, not an invented SCA wheel category.
+export const BRANCH_RULES={...structuredClone(PDF_BRANCH_RULES),version:'rp3-keywords-2026-11-14-v2',aliases:FLAVOR_ALIASES,
+  categories:[...structuredClone(PDF_BRANCH_RULES.categories).map(c=>c.id==='fruity'?{...c,super:[...c.super,'레드커런트']}:c),
+    {id:'winey',label:'Winey',basis:'pilot-note-extension',poor:['발효','술향'],super:['와인'],responses:{
+      poor:'와인 같은 향은 과일 향과 발효를 떠올리게 하는 향이 겹치는 느낌이에요. 잔의 향을 다시 맡고 어떤 점이 와인과 닮았는지 살펴보세요.',
+      super:'발효 중 미생물이 만든 알코올과 산의 반응으로 에스터류가 생길 수 있고, 이런 향 성분이 과일과 발효를 함께 떠올리게 할 수 있어요.'}},
+    {id:'juicy',label:'Juicy',basis:'pilot-note-extension',poor:['촉촉','수분감'],super:['과즙감','과즙','주스'],responses:{
+      poor:'과즙감은 과일즙을 마시는 듯한 새콤달콤한 인상을 살펴보는 표현이에요. 한 모금 마시고 과일 향과 입안의 느낌을 나누어 보세요.',
+      super:'과일을 떠올리는 향과 산미가 함께 느껴지면 과일즙 같은 인상으로 연결될 수 있어요. 하나의 특정 성분이 아니라 향과 맛을 함께 살펴보는 설명이에요.'}}
+  ]};
+
 export function classifyFlavor(text,rules=BRANCH_RULES) {
-  const input=String(text).normalize('NFC'),matches=[];
+  const {input,original,offsets}=flavorInput(text,rules),matches=[];
   for(const category of rules.categories)for(const group of ['poor','super'])for(const keyword of category[group]){
     const index=input.indexOf(keyword);
-    if(index>=0)matches.push({keyword,group,category:category.id,index});
+    if(index>=0){
+      const start=offsets[index].start,end=offsets[index+keyword.length-1].end,typed=original.slice(start,end);
+      matches.push({keyword:typed,group,category:category.id,index:start,...(typed!==keyword?{canonicalKeyword:keyword}:{})});
+    }
   }
   matches.sort((a,b)=>a.index-b.index||b.keyword.length-a.keyword.length);
   const categories=[...new Set(matches.map(m=>m.category))];
