@@ -72,7 +72,7 @@ test('semantic paraphrase, negation and bilingual results apply without inventin
 test('follow-up semantic classification fills the missing PDF family but preserves first unprompted group',()=>{
   let s=first();s=act(s,{type:'message',text:'잘 모르겠어요',stage:s.stage},analysis('잘 모르겠어요',[]));
   assert.equal(s.branchDecision.category,null);assert.equal(s.branchDecision.group,'poor');
-  s=act(s,{type:'message',text:'견과를 볶은 향이요',stage:s.stage},analysis('견과를 볶은 향이요',[{id:'nutty_cocoa',term:'아몬드'}]));
+  s=act(s,{type:'message',text:'almond 향이요',stage:s.stage},analysis('almond 향이요',[{id:'nutty_cocoa',term:'아몬드'}]));
   assert.equal(s.messages.at(-1).text,BRANCH_RULES.categories.find(c=>c.id==='nutty_cocoa').responses.poor);
   assert.equal(s.messages.at(-1).guidanceDecision.observedGroup,'super');assert.equal(s.branchDecision.group,'poor');
 });

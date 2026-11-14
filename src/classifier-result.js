@@ -1,6 +1,6 @@
 import {BRANCH_RULES, classifyFlavor} from './branch-rules.js';
 
-export const CLASSIFIER_VERSION='rp3-gemini-classifier-v1';
+export const CLASSIFIER_VERSION='rp3-gemini-classifier-v2';
 export const CLASSIFIER_MODEL='gemini-decision-1';
 export const CLASSIFIER_THRESHOLD=0.8;
 const familyIds=BRANCH_RULES.categories.map(c=>c.id);
