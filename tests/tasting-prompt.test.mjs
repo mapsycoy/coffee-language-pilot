@@ -8,7 +8,9 @@ import { createRoom,applyCommand,exportRoom,publicRoom,upgradeRoom } from '../sr
 import { conversationCsv } from '../src/chat-export.js';
 const script=JSON.parse(await readFile(new URL('../data/chat-script.json',import.meta.url),'utf8'));
 const actor={role:'participant',id:randomUUID()};
-const send=(s,text)=>applyCommand(s,{type:'message',text,stage:s.stage,requestId:randomUUID()},actor);
+// Taste-response tests explicitly confirm readiness before their next tasting answer.
+const confirmCooling=s=>s.stage==='cooling'?applyCommand(s,{type:'cooling',ready:true,stage:s.stage,requestId:randomUUID()},actor):s;
+const send=(s,text)=>{s=confirmCooling(s);return applyCommand(s,{type:'message',text,stage:s.stage,requestId:randomUUID()},actor);};
 function start(){
   const s=createRoom({id:randomUUID(),participant:'P01',code:'P01',menus:[{name:'메뉴 A'},{name:'메뉴 B'}],script,at:new Date().toISOString()});
   return applyCommand(s,{type:'start',requestId:randomUUID()},actor);
@@ -24,7 +26,7 @@ test('the screenshot prediction and broad tasting replies each receive one bound
   const decision=structuredClone(s.branchDecision);
   s=send(s,'달아요');assert.equal(s.stage,'branch_detail');
   assert.doesNotMatch(s.messages.at(-1).text,/식힌 후 다시|캐러멜|바닐라|정답/);
-  s=send(s,'네');assert.equal(s.stage,'cooled');
+  s=send(s,'네');assert.equal(s.stage,'cooling');
   s=send(s,'맛있어요');assert.equal(s.stage,'cooled_detail');
   assert.equal(s.messages.some(m=>m.scriptKey==='post'),false);
   s=send(s,'잘 모르겠어요');assert.equal(s.stage,'post');
@@ -42,7 +44,7 @@ test('Poor, Super, mixed and unmatched first answers keep their source and origi
     assert.equal(initial.messages.at(-1).responseContext.type,responseType);
     if(!category)assert.ok(initial.messages.at(-1).text.endsWith(BRANCH_RULES.common));
     const asked=send(initial,'네');assert.equal(asked.stage,'branch_detail');
-    const next=send(asked,'블루베리');assert.equal(next.stage,'cooled');
+    const next=send(asked,'블루베리');assert.equal(next.stage,'cooling');
     assert.deepEqual(next.branchDecision,snapshot);
     assert.equal(next.messages.find(m=>m.id===snapshot.sourceMessageId).text,text);
     assert.equal(next.messages.filter(m=>m.scriptKey==='branch').length,1);
@@ -67,16 +69,16 @@ test('concrete descriptions need no probe; broad, uncertain and acknowledgment r
 test('explicit skips progress immediately and repeated uncertainty never creates a prompt loop',()=>{
   for(const reply of ['모르겠어요','네','그냥 달아요','넘어갈게요']){
     const asked=send(branch('고소해요'),'잘 모르겠어요');assert.equal(asked.stage,'branch_detail');
-    const cooled=send(asked,reply);assert.equal(cooled.stage,'cooled');
+    const cooled=send(asked,reply);assert.equal(cooled.stage,'cooling');
     const next=send(cooled,'잘 모르겠어요');assert.equal(next.stage,'cooled_detail');
     assert.equal(send(next,reply).stage,'post');
   }
-  const cooled=send(branch('고소해요'),'넘어갈게요');assert.equal(cooled.stage,'cooled');
+  const cooled=send(branch('고소해요'),'넘어갈게요');assert.equal(cooled.stage,'cooling');
   assert.equal(send(cooled,'넘어갈게요').stage,'post');
 });
 
 test('elaboration stages survive restoration and reject stale or duplicate submissions',()=>{
-  for(const base of [branch('고소해요'),send(branch('고소해요'),'아몬드')]){
+  for(const base of [branch('고소해요'),confirmCooling(send(branch('고소해요'),'아몬드'))]){
     const command={type:'message',stage:base.stage,text:'달아요',requestId:randomUUID()};
     const asked=applyCommand(base,command,actor),restored=JSON.parse(JSON.stringify(asked));
     assert.equal(restored.stage,`${base.stage}_detail`);assert.equal(upgradeRoom(restored),restored);
@@ -84,15 +86,15 @@ test('elaboration stages survive restoration and reject stale or duplicate submi
     assert.throws(()=>applyCommand(restored,{...command,requestId:randomUUID()},actor),/다음 질문/);
     const reply={...command,stage:restored.stage,text:'아몬드',requestId:randomUUID()};
     const next=applyCommand(restored,reply,actor);
-    assert.equal(next.stage,base.stage==='branch'?'cooled':'post');
+    assert.equal(next.stage,base.stage==='branch'?'cooling':'post');
     assert.equal(applyCommand(next,reply,actor),next);
-    assert.throws(()=>applyCommand(next,{...reply,requestId:randomUUID()},actor),/다음 질문/);
+    assert.throws(()=>applyCommand(next,{...reply,requestId:randomUUID()},actor),/다음 질문|예 또는 아직이요/);
   }
 });
 
 test('exports distinguish spontaneous replies from guided details and preserve the prompt policy',()=>{
   let s=branch('고소해요');s=send(s,'달아요');s=send(s,'땅콩');s=send(s,'맛있어요');s=send(s,'꿀');
-  const record=exportRoom(s),answers=record.messages.filter(m=>m.author==='participant');
+  const record=exportRoom(s),answers=record.messages.filter(m=>m.author==='participant'&&m.kind!=='cooling-choice');
   assert.deepEqual(answers.slice(2).map(m=>m.stage),['branch','branch_detail','cooled','cooled_detail']);
   for(const question of record.messages.filter(m=>m.responseContext?.type==='tasting-elaboration')){
     assert.equal(record.messages.find(m=>m.id===question.sourceMessageId).stage,question.responseContext.phase);

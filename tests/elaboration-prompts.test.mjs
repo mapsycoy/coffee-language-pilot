@@ -9,7 +9,9 @@ import { createRoom,applyCommand,exportRoom,publicRoom } from '../src/chat-flow.
 import { conversationCsv } from '../src/chat-export.js';
 const script=JSON.parse(await readFile(new URL('../data/chat-script.json',import.meta.url),'utf8'));
 const actor={role:'participant',id:randomUUID()};
-const send=(s,text)=>applyCommand(s,{type:'message',text,stage:s.stage,requestId:randomUUID()},actor);
+// Taste-response tests explicitly confirm readiness before their next tasting answer.
+const confirmCooling=s=>s.stage==='cooling'?applyCommand(s,{type:'cooling',ready:true,stage:s.stage,requestId:randomUUID()},actor):s;
+const send=(s,text)=>{s=confirmCooling(s);return applyCommand(s,{type:'message',text,stage:s.stage,requestId:randomUUID()},actor);};
 const start=()=>applyCommand(createRoom({id:randomUUID(),participant:'P01',code:'P01',menus:[{name:'A'},{name:'B'}],script,at:new Date().toISOString()}),{type:'start',requestId:randomUUID()},actor);
 const branch=text=>send(send(start(),'아몬드 같아요'),text);
 
@@ -89,7 +91,7 @@ test('adaptive questions preserve one-probe limits and original Poor/Super decis
   for(const initial of ['고소해요','헤이즐넛','맛있어요','고소하고 블루베리 향이 나요']){
     let s=branch(initial);const frozen=structuredClone(s.branchDecision);
     s=send(s,'써요');assert.equal(s.stage,'branch_detail');
-    s=send(s,'써요');assert.equal(s.stage,'cooled');
+    s=send(s,'써요');assert.equal(s.stage,'cooling');
     s=send(s,'달아요');assert.equal(s.stage,'cooled_detail');
     s=send(s,'넘어갈게요');assert.equal(s.stage,'post');
     assert.deepEqual(s.branchDecision,frozen);

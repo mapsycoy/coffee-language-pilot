@@ -8,7 +8,9 @@ import { DIALOGUE_SUPPORT,predictionPrompt,tastingPrompt,followUpBridge,supporte
 import { contextualAcknowledgment } from '../src/acknowledgments.js';
 const script=JSON.parse(await readFile(new URL('../data/chat-script.json',import.meta.url),'utf8'));
 const actor={role:'participant',id:'ack-test'};
-const send=(s,text)=>applyCommand(s,{type:'message',text,stage:s.stage,requestId:randomUUID()},actor);
+// Taste-response tests explicitly confirm readiness before their next tasting answer.
+const confirmCooling=s=>s.stage==='cooling'?applyCommand(s,{type:'cooling',ready:true,stage:s.stage,requestId:randomUUID()},actor):s;
+const send=(s,text)=>{s=confirmCooling(s);return applyCommand(s,{type:'message',text,stage:s.stage,requestId:randomUUID()},actor);};
 const start=()=>applyCommand(createRoom({id:randomUUID(),participant:'TEST',code:'TEST',isTest:true,menus:[{name:'A'},{name:'B'}],script,at:new Date().toISOString()}),{type:'start',requestId:randomUUID()},actor);
 const opening=message=>message.text.split('\n\n')[0];
 
@@ -32,7 +34,7 @@ test('uncertainty, corrections and rejection take priority over confident flavor
 test('repeated uncertainty changes acknowledgment through a full session without adding questions',()=>{
   let s=send(send(start(),'아몬드 같아요'),'고소해요');
   const decision=structuredClone(s.branchDecision),openings=[];
-  for(const stage of ['branch_detail','cooled','cooled_detail','post']){
+  for(const stage of ['branch_detail','cooling','cooled_detail','post']){
     s=send(s,'아직 모르겠어요');assert.equal(s.stage,stage);
     const message=s.messages.findLast(m=>m.author==='script'&&['branchDetail','cooledGuide','cooledDetail','explanation'].includes(m.scriptKey));
     openings.push(opening(message));

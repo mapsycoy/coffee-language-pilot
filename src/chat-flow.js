@@ -7,7 +7,7 @@ export class ChatError extends Error {
 }
 const fail=(condition,message,status=400)=>{if(condition)throw new ChatError(message,status);};
 export function createRoom({id,code,participant,menus,script,at,isTest=false}) {
-  return {schema:10,id,code,participant,isTest,menus:structuredClone(menus),scriptVersion:script.version,script:structuredClone(script),dialogueSupport:structuredClone(DIALOGUE_SUPPORT),
+  return {schema:11,id,code,participant,isTest,menus:structuredClone(menus),scriptVersion:script.version,script:structuredClone(script),dialogueSupport:structuredClone(DIALOGUE_SUPPORT),
     branchRules:structuredClone(BRANCH_RULES),branchDecision:null,skippedStages:[],
     revision:0,started:false,stage:'pre',mode:'bot',
     createdAt:at,updatedAt:at,endedAt:null,messages:[],events:[],requests:[]};
@@ -51,13 +51,15 @@ function advance(s,at,source) {
   }
   else if(s.stage==='first') {s.stage='branch';guide(s,source,at);}
   else if(s.stage==='branch'||s.stage==='branch_detail') {
-    s.stage='cooled';
+    const waitForCooling=s.schema>=11&&!!s.script.coolingCheck;
+    s.stage=waitForCooling?'cooling':'cooled';
+    if(waitForCooling)s.cooling={askedAt:at,waited:false,confirmedAt:null};
     if(s.dialogueSupport){
       const initial=s.messages.find(m=>m.id===s.branchDecision?.sourceMessageId)?.text||'';
-      const reply=followUpBridge(source.text,initial,s.branchDecision,s.branchRules,s.dialogueSupport,history);
+      const reply=followUpBridge(source.text,initial,s.branchDecision,s.branchRules,s.dialogueSupport,history,waitForCooling?s.script.coolingGuide:undefined);
       append(s,'script',reply.text,at,{scriptKey:'cooledGuide',sourceMessageId:source.id,sources:reply.sources,responseContext:reply.responseContext,supportVersion:s.dialogueSupport.version});
-    }else bot(s,'cooledGuide',at);
-    bot(s,'cooled',at);
+    }else bot(s,waitForCooling?'coolingGuide':'cooledGuide',at);
+    bot(s,waitForCooling?'coolingCheck':'cooled',at);
   }
   else if(s.stage==='cooled'||s.stage==='cooled_detail') {
     if(s.dialogueSupport)append(s,'script',`${s.dialogueSupport.tasting?tastingReflection(source.text,s.branchRules,s.dialogueSupport,history):reflectStage(source.text)}\n\n${s.script.explanation}`,at,{scriptKey:'explanation',sourceMessageId:source.id});
@@ -89,7 +91,7 @@ export function applyCommand(current,command,actor,at=new Date().toISOString()) 
   const {type}=command;
   fail(!!current.archivedAt,'초기화된 대화입니다. 참여 코드를 다시 선택해 주세요.',404);
   fail(actor.role==='admin'&&type!=='end','관리자 대화 개입은 지원하지 않습니다.',403);
-  fail(actor.role==='participant'&&!['start','message'].includes(type),'접근할 수 없습니다.',403);
+  fail(actor.role==='participant'&&!['start','message','cooling'].includes(type),'접근할 수 없습니다.',403);
   if(current.requests.includes(command.requestId))return current;
   const s=structuredClone(current);
   fail(s.mode==='ended','종료된 대화입니다.',409);
@@ -104,17 +106,30 @@ export function applyCommand(current,command,actor,at=new Date().toISOString()) 
   }else{
     fail(!s.started,'참여자가 아직 입장하지 않았습니다.',409);
     if(type==='message'){
+      fail(s.stage==='cooling','커피가 식었는지 예 또는 아직이요로 선택해 주세요.',409);
       const text=typeof command.text==='string'?command.text.trim():'';
       fail(!text||text.length>2000,'메시지를 1~2,000자로 입력해 주세요.');
       fail(command.stage!==s.stage,'다음 질문이 도착했습니다. 내용을 확인한 뒤 보내 주세요.',409);
       const source=append(s,'participant',text,at);
       advance(s,at,source);
       if(s.branchDecision?.sourceMessageId===source.id)decision=s.branchDecision;
+    }else if(type==='cooling'){
+      fail(s.stage!=='cooling'||command.stage!==s.stage,'현재는 커피가 식었는지 확인하는 단계가 아닙니다.',409);
+      fail(typeof command.ready!=='boolean','예 또는 아직이요를 선택해 주세요.');
+      // Repeated "not yet" clicks do not create duplicate waiting messages.
+      if(!command.ready&&s.cooling.waited)return current;
+      append(s,'participant',command.ready?'예':'아직이요',at,{kind:'cooling-choice',ready:command.ready});
+      if(command.ready){
+        s.cooling.confirmedAt=at;s.stage='cooled';
+        bot(s,'cooledTaste',at);bot(s,'cooled',at);
+      }else{
+        s.cooling.waited=true;s.cooling.waitedAt=at;bot(s,'coolingWait',at);
+      }
     }else if(type==='end')finish(s,at);
     else throw new ChatError('지원하지 않는 동작입니다.');
   }
   s.events.push({id:command.requestId,type,actor:actor.role,operatorId:actor.role==='admin'?actor.id:undefined,
-    at,fromStage:current.stage,toStage:s.stage,fromMode:current.mode,toMode:s.mode,branchDecision:decision});
+    at,fromStage:current.stage,toStage:s.stage,fromMode:current.mode,toMode:s.mode,branchDecision:decision,...(type==='cooling'?{ready:command.ready}:{})});
   s.requests.push(command.requestId);s.revision++;s.updatedAt=at;
   return s;
 }
@@ -131,11 +146,11 @@ export function publicRoom(s,admin=false) {
   if(admin)return {id:s.id,code:s.participantCode||s.code,participant:s.participant,isTest:!!s.isTest,archivedAt:s.archivedAt||null,menus:s.menus,revision:s.revision,started:s.started,
     stage:s.stage,mode:s.mode,branchDecision:s.branchDecision,createdAt:s.createdAt,updatedAt:s.updatedAt,
     endedAt:s.endedAt,messages:s.messages,stages:s.script.stages};
-  return {id:s.id,participant:s.participant,isTest:!!s.isTest,revision:s.revision,stage:s.stage,ended:s.mode==='ended',
+  return {id:s.id,participant:s.participant,isTest:!!s.isTest,revision:s.revision,stage:s.stage,ended:s.mode==='ended',cooling:s.stage==='cooling'?{waited:s.cooling.waited}:undefined,
     messages:s.messages.map(m=>({id:m.id,sequence:m.sequence,
       side:m.author==='participant'?'participant':'barista',text:m.text,at:m.at,kind:m.kind,menu:m.menu,sources:m.sources}))};
 }
 export function exportRoom(s) {
   return {schema:s.schema,id:s.id,participantCode:s.participantCode,participant:s.participant,isTest:!!s.isTest,archivedAt:s.archivedAt||null,menus:s.menus,scriptVersion:s.scriptVersion,
-    script:s.script,branchRules:s.branchRules,dialogueSupport:s.dialogueSupport,skippedStages:s.skippedStages||[],createdAt:s.createdAt,endedAt:s.endedAt,stage:s.stage,messages:s.messages,events:s.events};
+    script:s.script,branchRules:s.branchRules,dialogueSupport:s.dialogueSupport,cooling:s.cooling,skippedStages:s.skippedStages||[],createdAt:s.createdAt,endedAt:s.endedAt,stage:s.stage,messages:s.messages,events:s.events};
 }

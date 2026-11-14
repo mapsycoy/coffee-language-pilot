@@ -10,6 +10,10 @@ export function createTestChat({menus,script}){
     send(text,stage,requestId=crypto.randomUUID()){
       state=applyCommand(state,{type:'message',text,stage,requestId},actor);
       return publicRoom(state);
+    },
+    chooseCooling(ready,stage,requestId=crypto.randomUUID()){
+      state=applyCommand(state,{type:'cooling',ready,stage,requestId},actor);
+      return publicRoom(state);
     }
   };
 }

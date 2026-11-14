@@ -126,7 +126,7 @@ export function createChatHandler({env=process.env,store=createChatStore(env),sc
       }
       if(req.method==='GET'&&action==='admin-export'){send(200,exportRoom(room));return;}
       if(req.method!=='POST'||!['command','admin-command'].includes(action))throw new ChatError('찾을 수 없는 요청입니다.',404);
-      if(!uuid(body.requestId)||(!isAdmin&&body.type!=='message')||body.type==='start')throw new ChatError('잘못된 동작입니다.');
+      if(!uuid(body.requestId)||(!isAdmin&&!['message','cooling'].includes(body.type))||body.type==='start')throw new ChatError('잘못된 동작입니다.');
       if(isAdmin&&body.type!=='end')throw new ChatError('관리자 대화 개입은 지원하지 않습니다.',403);
       if(!await store.rate('command:'+actor.id,90))throw new ChatError('잠시 후 다시 보내 주세요.',429);
       for(let i=0;i<8;i++) {

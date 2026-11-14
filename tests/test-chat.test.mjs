@@ -22,6 +22,7 @@ test('memory-only TEST follows the same branch and end flow; another run starts 
   room=one.send('고소하고 블루베리 향이 나요',room.stage);
   assert.equal(room.stage,'branch');assert.match(room.messages.at(-1).text,/Nutty\/Cocoa/);
   room=one.send('볶은 아몬드 같아요',room.stage);
+  assert.equal(room.stage,'cooling');room=one.chooseCooling(true,room.stage);
   room=one.send('식으니 달아요',room.stage);assert.equal(room.stage,'cooled_detail');
   room=one.send('꿀처럼 달아요',room.stage);assert.equal(room.ended,true);
   assert.equal(room.messages.filter(m=>m.kind==='menu').length,1);
@@ -38,7 +39,7 @@ test('TEST setup only reads menus, sends no session cookie, and does not call an
     const response=await fetch(base+'test-config');assert.equal(response.status,200);assert.equal(response.headers.get('set-cookie'),null);
     const data=await response.json();const chat=createTestChat(data.config);assert.equal(chat.snapshot().isTest,true);
     assert.deepEqual(data.config.menus[1],{name:POST_COFFEE_NAME,spectrum:LOWKEY_BLEND_SPECTRUM});
-    for(const text of ['레몬처럼 상큼할 것 같아요','고소해요','아몬드 같아요','식으니 끝맛이 달아요'])chat.send(text,chat.snapshot().stage);
+    for(const text of ['레몬처럼 상큼할 것 같아요','고소해요','아몬드 같아요','식으니 끝맛이 달아요']){if(chat.snapshot().stage==='cooling')chat.chooseCooling(true,'cooling');chat.send(text,chat.snapshot().stage);}
     const post=chat.snapshot();assert.equal(post.stage,'post');assert.equal(post.ended,false);
     assert.deepEqual(post.messages.at(-1).menu,{name:POST_COFFEE_NAME,spectrum:LOWKEY_BLEND_SPECTRUM});
     assert.equal(chat.send('초콜릿 맛일 것 같아요',post.stage).ended,true);

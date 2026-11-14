@@ -67,10 +67,10 @@ test('follow-up retains its context and original Poor/Super group through one op
     const room=first('고소해요'),original=structuredClone(room),command={type:'message',text:reply,stage:room.stage,requestId:randomUUID()};
     const result=applyCommand(room,command,actor);
     const needsDetail=['uncertain','reject','agree','clarify'].includes(intent);
-    assert.equal(result.stage,needsDetail?'branch_detail':'cooled');
+    assert.equal(result.stage,needsDetail?'branch_detail':'cooling');
     const next=needsDetail?send(result,reply):result,bridge=next.messages.at(-2);
-    assert.equal(next.stage,'cooled');assert.equal(bridge.responseContext.intent,intent);assert.ok(bridge.text.includes(expected));
-    assert.equal(next.messages.at(-1).text,script.cooled);assert.deepEqual(next.branchDecision,original.branchDecision);
+    assert.equal(next.stage,'cooling');assert.equal(bridge.responseContext.intent,intent);assert.ok(bridge.text.includes(expected));
+    assert.equal(next.messages.at(-1).text,script.coolingCheck);assert.deepEqual(next.branchDecision,original.branchDecision);
     assert.equal(next.messages.filter(m=>m.scriptKey==='branch').length,1);assert.deepEqual(room,original);
     assert.doesNotMatch(bridge.text,/라고 (?:말씀|답변)|쪽으로 (?:느낌을 표현|표현을 바꿔)/);
     assert.ok(next.messages.some(m=>m.author==='participant'&&m.text===reply));

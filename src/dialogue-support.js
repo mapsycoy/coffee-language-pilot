@@ -150,7 +150,7 @@ export function supportedBranch(text,decision,rules,support=DIALOGUE_SUPPORT,his
   return {text:`${intro}${mixed}\n\n${content[decision.group]}\n\n${question}`,sources,responseContext:{...context,type:decision.group==='poor'?'source-information':'why-principle'}};
 }
 
-export function followUpBridge(text,initialText,decision,rules,support=DIALOGUE_SUPPORT,history=[]){
+export function followUpBridge(text,initialText,decision,rules,support=DIALOGUE_SUPPORT,history=[],nextGuide){
   const context=replyContext(text,rules),earlier=replyContext(initialText,rules),content=support.categories[decision?.category];
   let acknowledgment,comparison=false,sources=[];
   const picked=context.positive.map(term=>quote(term)).join(' · ');
@@ -176,9 +176,9 @@ export function followUpBridge(text,initialText,decision,rules,support=DIALOGUE_
       :support.acknowledgments.follow[context.intent]||support.acknowledgments.follow[context.intent==='clarify'?'question':'unrecognized'];
   }
   acknowledgment=contextualAcknowledgment(text,context,'follow',support,history)??acknowledgment;
-  const next=support.acknowledgments
+  const next=nextGuide??(support.acknowledgments
     ?comparison?'조금 식힌 커피도 드셔 보세요. 같은 느낌이 남아 있는지 살펴볼게요.':'커피를 조금 식힌 후 다시 드셔 보세요.'
-    :comparison?'조금 식힌 뒤 다시 마시면서, 방금 표현한 느낌이 유지되는지 살펴보세요.':'이제 커피를 조금 식힌 후 다시 드셔 보세요. 새로운 느낌이 생기는지 살펴볼게요.';
+    :comparison?'조금 식힌 뒤 다시 마시면서, 방금 표현한 느낌이 유지되는지 살펴보세요.':'이제 커피를 조금 식힌 후 다시 드셔 보세요. 새로운 느낌이 생기는지 살펴볼게요.');
   return {text:`${acknowledgment}\n\n${next}`,sources,responseContext:{...context,type:'follow-up',initialGroup:decision?.group||null}};
 }
 

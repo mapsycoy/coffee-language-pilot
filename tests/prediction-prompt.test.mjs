@@ -8,7 +8,9 @@ import { createRoom,applyCommand,exportRoom,publicRoom } from '../src/chat-flow.
 import { conversationCsv } from '../src/chat-export.js';
 const script=JSON.parse(await readFile(new URL('../data/chat-script.json',import.meta.url),'utf8'));
 const actor={role:'participant',id:randomUUID()};
-const send=(s,text)=>applyCommand(s,{type:'message',text,stage:s.stage,requestId:randomUUID()},actor);
+// Taste-response tests explicitly confirm readiness before their next tasting answer.
+const confirmCooling=s=>s.stage==='cooling'?applyCommand(s,{type:'cooling',ready:true,stage:s.stage,requestId:randomUUID()},actor):s;
+const send=(s,text)=>{s=confirmCooling(s);return applyCommand(s,{type:'message',text,stage:s.stage,requestId:randomUUID()},actor);};
 function start(){
   const s=createRoom({id:randomUUID(),participant:'P01',code:'P01',menus:[{name:'메뉴 A'},{name:'메뉴 B'}],script,at:new Date().toISOString()});
   return applyCommand(s,{type:'start',requestId:randomUUID()},actor);
@@ -47,7 +49,7 @@ test('one elicitation stays before tasting, then accepts any reply without chang
     assert.equal(branch.branchDecision.group,'poor');assert.equal(branch.branchDecision.category,'nutty_cocoa');
     assert.equal(branch.messages.find(m=>m.id===branch.branchDecision.sourceMessageId).text,'고소해요');
     const cooled=send(branch,'땅콩 같아요');
-    assert.equal(cooled.stage,'cooled');assert.deepEqual(cooled.branchDecision,branch.branchDecision);
+    assert.equal(cooled.stage,'cooling');assert.deepEqual(cooled.branchDecision,branch.branchDecision);
     const post=send(cooled,'꿀 같아요');assert.equal(post.stage,'post');
     assert.equal(send(post,'달콤할 것 같아요').mode,'ended');
   }

@@ -12,7 +12,7 @@ import { FIRST_COFFEE_NAME, CHAMPAGNE_SPECTRUM } from '../src/coffee-menu.js';
 const script=JSON.parse(await readFile(new URL('../data/chat-script.json',import.meta.url),'utf8'));
 const admin={role:'admin',id:randomUUID()},participant={role:'participant',id:randomUUID()};
 const make=()=>createRoom({id:randomUUID(),code:'ABCDEFGHJK',participant:'P01',menus:[{name:'메뉴 A'},{name:'메뉴 B'}],script,at:new Date().toISOString()});
-const act=(s,type,actor=admin,extra={})=>applyCommand(s,{type,requestId:randomUUID(),revision:s.revision,stage:s.stage,...extra},actor);
+const act=(s,type,actor=admin,extra={})=>{if(type==='message'&&actor.role==='participant'&&s.stage==='cooling')s=applyCommand(s,{type:'cooling',ready:true,stage:s.stage,requestId:randomUUID()},actor);return applyCommand(s,{type,requestId:randomUUID(),revision:s.revision,stage:s.stage,...extra},actor);};
 const start=()=>act(make(),'start',participant);
 
 test('automatic branch gives one guide, accepts one follow-up and finishes without an operator',()=>{
@@ -21,11 +21,11 @@ test('automatic branch gives one guide, accepts one follow-up and finishes witho
   s=act(s,'message',participant,{text:'고소해요'});assert.equal(s.stage,'branch');assert.equal(s.mode,'bot');
   assert.equal(s.branchDecision.group,'poor');assert.equal(s.branchDecision.category,'nutty_cocoa');
   assert.match(s.messages.at(-1).text,/볶은 땅콩/);
-  s=act(s,'message',participant,{text:'아몬드 같아요'});assert.equal(s.stage,'cooled');
+  s=act(s,'message',participant,{text:'아몬드 같아요'});assert.equal(s.stage,'cooling');
   assert.equal(s.messages.filter(m=>m.scriptKey==='branch').length,1);
   s=act(s,'message',participant,{text:'식으니 레몬 같아요'});assert.equal(s.stage,'post');
   s=act(s,'message',participant,{text:'새 메뉴는 산뜻할 것 같아요'});assert.equal(s.mode,'ended');
-  assert.equal(s.messages.filter(m=>m.author==='participant').length,5);
+  assert.equal(s.messages.filter(m=>m.author==='participant'&&m.kind!=='cooling-choice').length,5);
   assert.equal(s.messages.filter(m=>m.author==='admin').length,0);
   assert.throws(()=>act(s,'message',participant,{text:'닫힌 방'}),/종료된/);
 });

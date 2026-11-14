@@ -62,4 +62,6 @@ html:has(.participant-chat)::-webkit-scrollbar{display:none}
 .message-sources{max-width:86%;margin:8px 8px 0;color:var(--muted);font-size:11px;line-height:1.7;overflow-wrap:anywhere}
 .message-sources a{color:inherit;text-underline-offset:3px}
 .message-sources a:hover,.message-sources a:focus-visible{color:var(--accent)}
+.cooling-controls{display:flex;align-items:stretch;gap:12px;min-height:60px;flex-shrink:0}
+.cooling-controls button{flex:1;min-width:0}
 .archive-toggle{margin:-10px 0 12px;font-size:12px}.archive-toggle[aria-pressed=true]{color:var(--accent)}.reset-confirmation{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:14px;border:1px solid var(--border);border-radius:10px}.reset-confirmation p{width:100%;font-size:13px;line-height:1.6;color:var(--muted)}
