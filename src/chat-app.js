@@ -6,7 +6,7 @@ import { enterParticipant } from './participant-entry.js';
 import { FIRST_COFFEE_NAME, coffeeMenuMarkup } from './coffee-menu.js';
 import { conversationCsv } from './chat-export.js';
 import { createTestChat } from './test-chat.js';
-import { presentReply, needsOpening, presentOpening } from './reply-transition.js';
+import { presentReply, needsOpening, presentOpening, readingDelayMs } from './reply-transition.js';
 const $=(s,r=document)=>r.querySelector(s);
 const e=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const admin=/^\/admin\/?$/.test(location.pathname),orb=createVoiceOrb();
@@ -23,7 +23,7 @@ async function api(action,body){
 }
 function page(content,cls=''){$('#app').innerHTML=pageMarkup(content,cls,admin);$('#app').dataset.view='';}
 function setOrb(mode='woz'){orbMode=replyPending&&mode!=='speaking'?'processing':mode;orb.update($('.voice-orb'),document.hidden?'paused':orbMode,$('#message-input')?.value||'');}
-function speak(){clearTimeout(orbTimer);setOrb('speaking');orbTimer=setTimeout(()=>setOrb(room?.ended?'paused':$('#message-input')?.value?'listening':'woz'),2200);}
+function speak(message){clearTimeout(orbTimer);setOrb('speaking');orbTimer=setTimeout(()=>setOrb(room?.ended?'paused':$('#message-input')?.value?'listening':'woz'),readingDelayMs(message));}
 function messagesMarkup(messages,forAdmin=false){return messages.map(m=>{
   const own=forAdmin?m.author==='participant':m.side==='participant';
   const label=forAdmin?(m.scriptKey==='branch'?'자동 분기':{script:'기본 대본',admin:'관리자',participant:'참여자'}[m.author]):own?'나':'바리스타';
@@ -35,14 +35,14 @@ function renderMessages(next,forAdmin=false){
   const ids=new Set(Array.from(log.children).map(n=>n.dataset.message)),fresh=next.messages.filter(m=>!ids.has(m.id));
   if(fresh.length)log.insertAdjacentHTML('beforeend',messagesMarkup(fresh,forAdmin));
   if(nearEnd||fresh.some(m=>forAdmin?m.author==='admin':m.side==='participant'))log.scrollTop=log.scrollHeight;
-  if(!forAdmin&&(hadMessages||openingPending)&&fresh.some(m=>m.side==='barista'))speak();
+  if(!forAdmin&&(hadMessages||openingPending)&&fresh.some(m=>m.side==='barista'))speak(fresh.findLast(m=>m.side==='barista'));
 }
 function participantShell(){if(!$('#message-form'))page(participantMarkup(),'chat-page');setOrb();}
 function updateParticipant(next){
   room=next;renderMessages(next);
   $('#message-input').disabled=next.ended||replyPending||openingPending;$('.send-button').disabled=next.ended||busy||replyPending||openingPending;
   $('.participant-chat').setAttribute('aria-busy',String(replyPending||openingPending));
-  $('#chat-status').innerHTML=(openingPending?'<span class="sr-only">대화를 시작하는 중</span>':replyPending?'<span class="sr-only">답변을 준비하는 중</span>':'')+(next.isTest?`<button class="test-restart" data-action="test-again" ${busy||openingPending?'disabled':''}>처음부터 테스트</button>`:'');
+  $('#chat-status').innerHTML=openingPending?'<span class="sr-only">대화를 시작하는 중</span>':replyPending?'<span class="sr-only">답변을 준비하는 중</span>':'';
   $('#message-input').placeholder=next.stage==='branch'?'안내를 보고 떠오르는 생각을 이야기해 주세요.':'느낀 맛을 이야기해 주세요.';
   if(next.ended){
     const log=$('#messages');
@@ -189,7 +189,6 @@ document.addEventListener('click',async event=>{
     if(action==='reset'){$('#reset-description').textContent=room.isTest?'이 대화는 초기화 기록에 보관됩니다. TEST 코드는 계속 사용할 수 있습니다.':/^P(0[1-9]|10)$/.test(room.code)?`이 대화는 초기화 기록에 보관되고 ${room.code} 코드를 다시 사용할 수 있습니다.`:'이 대화는 초기화 기록에 보관됩니다.';$('#reset-confirmation').hidden=false;return;}
     if(action==='reset-cancel'){$('#reset-confirmation').hidden=true;return;}
     if(action==='reset-confirm'){busy=true;updateAdmin(room);const data=await api('admin-reset',{id:room.id,revision:room.revision,requestId:crypto.randomUUID()});++generation;room=null;pending=null;await refreshList();dashboard();startPolling();notice(`${data.code} 대화를 초기화했습니다.`);return;}
-    if(action==='test-again'){busy=true;const data=await beginTest();++generation;pending=null;page(participantMarkup(),'chat-page');await openParticipant(data.room);return;}
     if(action==='end'&&!confirm('이 대화를 종료할까요? 기록은 보관됩니다.'))return;
     if(action==='end'){busy=true;await command('end');}
   }catch(error){notice(error.message);if(admin&&room&&error.status===409){const data=await api('admin-room&id='+room.id);updateAdmin(data.room);}}finally{busy=false;if(admin&&room&&$('#admin-state'))updateAdmin(room);else if(!admin&&room&&$('#message-form'))updateParticipant(room);}

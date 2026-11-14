@@ -1,6 +1,13 @@
 export const REPLY_DELAY_MS=1800;
-export const MESSAGE_GAP_MS=1600;
-export const OPENING_STEP_DELAY_MS=MESSAGE_GAP_MS;
+
+// A presentation estimate, not a measured reading speed. Count the bubble already shown.
+export function readingDelayMs(message={}){
+  const text=String(message.kind==='menu'?message.menu?.name||'':message.text||'').normalize('NFC');
+  const characters=Array.from(text.replace(/\s/gu,'')).length;
+  const sentencePauses=(text.match(/[.!?。！？]+/gu)||[]).length;
+  const minimum=message.kind==='menu'?3000:1600;
+  return Math.min(10000,Math.max(minimum,800+characters*65+sentencePauses*200));
+}
 
 export function needsOpening(room){
   return !room.ended&&room.messages.length>0&&room.messages.every(message=>message.side==='barista');
@@ -10,7 +17,7 @@ export function needsOpening(room){
 export async function presentOpening({room,onMessage,isCurrent,wait=ms=>new Promise(resolve=>setTimeout(resolve,ms))}){
   for(const [index,message] of room.messages.entries()){
     if(!isCurrent())return false;
-    await wait(index===0?REPLY_DELAY_MS:OPENING_STEP_DELAY_MS);
+    await wait(index===0?REPLY_DELAY_MS:readingDelayMs(room.messages[index-1]));
     if(!isCurrent())return false;
     onMessage(message);
   }
@@ -27,7 +34,7 @@ export async function presentReply({load,knownIds=new Set(),onAccepted,onMessage
   if(!isCurrent())return false;
   const replies=next.messages.filter(message=>message.side==='barista'&&!knownIds.has(message.id));
   for(const [index,message] of replies.entries()){
-    if(index>0)await wait(MESSAGE_GAP_MS);
+    if(index>0)await wait(readingDelayMs(replies[index-1]));
     if(!isCurrent())return false;
     onMessage(message);
   }
