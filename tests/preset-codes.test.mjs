@@ -22,18 +22,18 @@ test('preset codes create no empty records, start on selection exactly once, and
     const options=await(await call('join-options')).json();assert.equal(options.codes.length,30);
     assert.deepEqual(await store.list(),[]);
     assert.equal((await call('join',{code:'P99'})).status,404);
-    assert.equal((await call('join',{code:'P01'})).status,409);assert.deepEqual(await store.list(),[]);
     const login=await call('admin-login',{password:'testpw'}),cookie=login.headers.get('set-cookie').split(';')[0];
     const menus={firstMenu:FIRST_COFFEE_NAME,postMenu:'사후 메뉴 검증'};
     assert.equal((await call('admin-settings',menus)).status,401);
-    assert.equal((await call('admin-settings',menus,cookie)).status,200);
-    assert.deepEqual(await createChatStore(env).getSettings(),menus);
     const results=await Promise.all(Array.from({length:4},()=>call('join',{code:'P12'})));
     assert.ok(results.every(r=>r.status===200));
     const joined=await Promise.all(results.map(r=>r.json())),s=joined[0].room;
     assert.ok(joined.every(r=>r.room.id===s.id&&r.room.messages.length===3));
     assert.equal((await store.list()).length,1);assert.equal(s.participant,'P12');
-    assert.equal(s.messages[1].menu.name,FIRST_COFFEE_NAME);
+    assert.equal(s.messages[1].menu.name,FIRST_COFFEE_NAME);assert.equal((await store.get(s.id)).menus[1],null);
+    assert.equal((await call('admin-settings',menus,cookie)).status,200);
+    assert.deepEqual(await createChatStore(env).getSettings(),menus);
+    assert.equal((await store.get(s.id)).menus[1],null);
     assert.equal((await(await call('admin-list',null,cookie)).json()).rooms[0].code,'P12');
     const ended=await call('admin-command',{id:s.id,type:'end',requestId:randomUUID(),revision:s.revision},cookie);assert.equal(ended.status,200);
     assert.deepEqual((await(await call('join-options')).json()).codes[11],{code:'P12',ended:true});
@@ -43,6 +43,8 @@ test('preset codes create no empty records, start on selection exactly once, and
     const next=await(await call('join',{code:'P01'})).json();assert.equal(next.room.messages[1].menu.name,'변경 후 메뉴');
     const restored=createChatStore(env);assert.equal(await restored.byCode('P12'),s.id);assert.equal((await restored.get(s.id)).mode,'ended');
     assert.equal((await restored.list()).length,2);
+    assert.equal((await call('admin-settings',{postMenu:''},cookie)).status,200);
+    const optional=await(await call('join',{code:'P02'})).json();assert.ok(optional.room);assert.equal((await store.get(optional.room.id)).menus[1],null);
   }finally{await new Promise(r=>server.close(r));await rm(dir,{recursive:true,force:true});}
 });
 

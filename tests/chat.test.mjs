@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import http from 'node:http';
-import { createRoom, applyCommand, publicRoom, exportRoom } from '../server/chat-model.js';
+import { createRoom, applyCommand, publicRoom, exportRoom, upgradeRoom } from '../server/chat-model.js';
 import { createChatStore } from '../server/chat-store.js';
 import { createChatHandler } from '../server/chat-handler.js';
 import { FIRST_COFFEE_NAME, CHAMPAGNE_SPECTRUM } from '../src/coffee-menu.js';
@@ -15,46 +15,59 @@ const make=()=>createRoom({id:randomUUID(),code:'ABCDEFGHJK',participant:'P01',m
 const act=(s,type,actor=admin,extra={})=>applyCommand(s,{type,requestId:randomUUID(),revision:s.revision,stage:s.stage,...extra},actor);
 const start=()=>act(make(),'start',participant);
 
-test('full scripted flow pauses at branching; manual replies and handoff preserve every answer',()=>{
+test('automatic branch gives one guide, accepts one follow-up and finishes without an operator',()=>{
   let s=start();assert.equal(s.messages.length,3);
   s=act(s,'message',participant,{text:'산미가 있을 것 같아요'});assert.equal(s.stage,'first');
-  s=act(s,'message',participant,{text:'고소해요'});assert.equal(s.stage,'branch');assert.equal(s.mode,'waiting');
-  const count=s.messages.length;s=act(s,'message',participant,{text:'초콜릿도 떠올라요'});assert.equal(s.messages.length,count+1);assert.equal(s.stage,'branch');
-  s=act(s,'takeover');assert.throws(()=>act(s,'resume'),/안내를 먼저/);
-  s=act(s,'message',admin,{text:'그 느낌을 뒷맛에서도 느끼셨나요?',branch:'custom'});
-  s=act(s,'message',participant,{text:'뒷맛은 달라요'});assert.equal(s.stage,'branch');
-  s=act(s,'resume');assert.equal(s.stage,'cooled');assert.equal(s.mode,'bot');
+  s=act(s,'message',participant,{text:'고소해요'});assert.equal(s.stage,'branch');assert.equal(s.mode,'bot');
+  assert.equal(s.branchDecision.group,'poor');assert.equal(s.branchDecision.category,'nutty_cocoa');
+  assert.match(s.messages.at(-1).text,/볶은 땅콩/);
+  s=act(s,'message',participant,{text:'아몬드 같아요'});assert.equal(s.stage,'cooled');
+  assert.equal(s.messages.filter(m=>m.scriptKey==='branch').length,1);
   s=act(s,'message',participant,{text:'식으니 과일 같아요'});assert.equal(s.stage,'post');
   s=act(s,'message',participant,{text:'새 메뉴는 산뜻할 것 같아요'});assert.equal(s.mode,'ended');
-  assert.equal(s.messages.filter(m=>m.author==='participant').length,6);
-  assert.equal(s.messages.filter(m=>m.author==='admin').length,1);
-  assert.ok(s.events.some(e=>e.type==='takeover'));assert.ok(s.events.some(e=>e.type==='resume'));
+  assert.equal(s.messages.filter(m=>m.author==='participant').length,5);
+  assert.equal(s.messages.filter(m=>m.author==='admin').length,0);
   assert.throws(()=>act(s,'message',participant,{text:'닫힌 방'}),/종료된/);
 });
-test('takeover during a question suspends automatic progression and can wait for another reply',()=>{
-  let s=act(start(),'takeover');s=act(s,'message',participant,{text:'예상하기 어려워요'});assert.equal(s.stage,'pre');
-  s=act(s,'message',admin,{text:'떠오르는 인상을 이야기해 주세요.',branch:'custom'});
-  s=act(s,'resume',admin,{advance:false});assert.equal(s.stage,'pre');assert.equal(s.pendingReply,false);
-  s=act(s,'message',participant,{text:'가벼운 맛'});assert.equal(s.stage,'first');
+test('an absent post menu skips only the post test and preserves why it was omitted',()=>{
+  let s=make();s.menus[1]=null;s=act(s,'start',participant);
+  for(const text of ['상큼할 것 같아요','헤이즐넛 같아요','고소한 향이 더 분명해요','조금 더 달아요'])s=act(s,'message',participant,{text});
+  assert.equal(s.mode,'ended');assert.equal(s.branchDecision.group,'super');
+  assert.equal(s.messages.filter(m=>m.kind==='menu').length,1);
+  assert.equal(s.messages.some(m=>m.scriptKey==='post'),false);
+  assert.equal(exportRoom(s).skippedStages[0].reason,'menu-not-configured');
 });
 test('duplicate requests are idempotent and stale participant sends never answer the next question',()=>{
   const s=start(),command={type:'message',requestId:randomUUID(),stage:'pre',text:'사과'};
   const next=applyCommand(s,command,participant);assert.equal(applyCommand(next,command,participant),next);
   assert.throws(()=>applyCommand(next,{...command,requestId:randomUUID()},participant),/다음 질문/);
-  assert.throws(()=>applyCommand(next,{type:'takeover',requestId:randomUUID(),revision:s.revision},admin),/새로운 대화/);
+  assert.throws(()=>applyCommand(next,{type:'end',requestId:randomUUID(),revision:s.revision},admin),/새로운 대화/);
 });
-test('admin ownership prevents cross-operator sends; explicit handoff recovery is possible',()=>{
-  const other={role:'admin',id:randomUUID()},s=act(start(),'takeover');
-  assert.throws(()=>act(s,'message',other,{text:'침입',branch:'custom'}),/개입하기/);
-  assert.throws(()=>act(s,'resume',other),/개입 중인/);
-  assert.throws(()=>act(s,'takeover',other),/다른 관리자/);
-  const recovered=act(s,'takeover',other,{force:true});assert.equal(recovered.owner,other.id);
-  assert.equal(publicRoom(recovered,true,admin.id).canControl,false);
+test('administrator intervention is rejected; reading and ending remain available',()=>{
+  const s=start();
+  for(const type of ['message','takeover','resume'])assert.throws(()=>act(s,type,admin,{text:'직접 개입'}),/개입은 지원하지/);
+  assert.equal(act(s,'end').mode,'ended');
+  assert.throws(()=>act(s,'end',participant),/접근할 수/);
 });
-test('participant projection hides join codes, admin identity, branches and control events',()=>{
-  let s=act(start(),'takeover');s=act(s,'message',admin,{text:'안내',branch:'why'});
-  const p=publicRoom(s);assert.equal(p.code,undefined);assert.equal(p.events,undefined);assert.equal(p.messages.at(-1).author,undefined);assert.equal(p.messages.at(-1).side,'barista');
-  const record=exportRoom(s);assert.equal(record.messages.at(-1).author,'admin');assert.equal(record.messages.at(-1).branch,'why');assert.equal(record.code,undefined);assert.equal(record.requests,undefined);
+test('participant projection hides classification while export preserves the decision and rule snapshot',()=>{
+  let s=act(start(),'message',participant,{text:'달 것 같아요'});
+  s=act(s,'message',participant,{text:'고소하고 블루베리 향이 나요.'});
+  const p=publicRoom(s);assert.equal(p.code,undefined);assert.equal(p.events,undefined);assert.equal(p.branchDecision,undefined);
+  assert.equal(p.messages.at(-1).branchDecision,undefined);assert.equal(p.messages.at(-1).side,'barista');
+  const record=exportRoom(s),decision=record.messages.at(-1).branchDecision;
+  assert.equal(decision.group,'poor');assert.deepEqual(decision.categories,['nutty_cocoa','fruity']);
+  assert.equal(record.branchRules.version,decision.version);assert.equal(record.code,undefined);assert.equal(record.requests,undefined);
+});
+test('legacy waiting rooms gain their automatic guide once; old messages and ended records stay intact',()=>{
+  let s=act(start(),'message',participant,{text:'상큼할 것 같아요'});
+  s={...s,schema:3,stage:'branch',mode:'waiting',pendingReply:true};
+  s.messages.push({id:randomUUID(),author:'participant',stage:'first',text:'고소해요',at:s.updatedAt,sequence:s.messages.length+1});
+  const original=structuredClone(s.messages),next=upgradeRoom(s);
+  assert.equal(next.mode,'bot');assert.equal(next.branchDecision.category,'nutty_cocoa');
+  assert.deepEqual(next.messages.slice(0,original.length),original);assert.deepEqual(s.messages,original);
+  assert.equal(upgradeRoom(next),next);
+  assert.equal(act(next,'message',participant,{text:'땅콩 같은 느낌'}).stage,'cooled');
+  const ended={...s,mode:'ended'};assert.equal(upgradeRoom(ended),ended);
 });
 test('local compare-and-set has one winner and persists across store instances',async()=>{
   const dir=await mkdtemp(join(tmpdir(),'coffee-chat-'));
@@ -65,7 +78,7 @@ test('local compare-and-set has one winner and persists across store instances',
     assert.equal(createChatStore({CHAT_LOCAL_DIR:dir,VERCEL:'1'}),null);
   }finally{await rm(dir,{recursive:true,force:true});}
 });
-test('HTTP authentication, private rooms, intervention, reconnection and export work end to end',async()=>{
+test('HTTP authentication, automatic branches, reconnection and export work end to end',async()=>{
   const dir=await mkdtemp(join(tmpdir(),'coffee-chat-http-'));
   const env={CHAT_LOCAL_DIR:dir,CHAT_ADMIN_PASSWORD:'testpw',CHAT_SESSION_SECRET:'test-secret-012345678901234567890123456789'};
   const server=http.createServer(createChatHandler({env,script}));await new Promise(r=>server.listen(0,'127.0.0.1',r));
@@ -92,11 +105,13 @@ test('HTTP authentication, private rooms, intervention, reconnection and export 
     s=(await(await call('command',send,pc)).json()).room;assert.equal(s.stage,'first');
     assert.equal((await(await call('command',send,pc)).json()).room.messages.length,s.messages.length);
     assert.equal((await(await call('room',null,pc)).json()).room.id,s.id);
-    let a=(await(await call('admin-room&id='+s.id,null,ac)).json()).room;
-    a=(await(await call('admin-command',{id:a.id,type:'takeover',requestId:randomUUID(),revision:a.revision},ac)).json()).room;assert.equal(a.mode,'manual');
-    const response=await call('admin-command',{id:a.id,type:'message',requestId:randomUUID(),revision:a.revision,text:'원하는 만큼 천천히 드셔 보세요.',branch:'custom'},ac);assert.equal(response.status,200);
-    const restored=(await(await call('room',null,pc)).json()).room;assert.equal(restored.messages.at(-1).text,'원하는 만큼 천천히 드셔 보세요.');
-    const exported=await(await call('admin-export&id='+s.id,null,ac)).json();assert.equal(exported.messages.at(-1).author,'admin');assert.equal((await call('admin-export&id='+s.id,null,pc)).status,401);
+    const a=(await(await call('admin-room&id='+s.id,null,ac)).json()).room;
+    for(const type of ['takeover','resume','message']){
+      const rejected=await call('admin-command',{id:a.id,type,requestId:randomUUID(),revision:a.revision,text:'직접 답변'},ac);assert.equal(rejected.status,403);
+    }
+    const response=await call('command',{type:'message',requestId:randomUUID(),stage:s.stage,text:'고소하고 블루베리 향이 나요.'},pc);assert.equal(response.status,200);
+    const restored=(await(await call('room',null,pc)).json()).room;assert.equal(restored.stage,'branch');assert.match(restored.messages.at(-1).text,/Nutty\/Cocoa/);
+    const exported=await(await call('admin-export&id='+s.id,null,ac)).json();assert.equal(exported.messages.at(-1).branchDecision.group,'poor');assert.equal((await call('admin-export&id='+s.id,null,pc)).status,401);
     assert.deepEqual(exported.messages[1].menu,{name:FIRST_COFFEE_NAME,spectrum:CHAMPAGNE_SPECTRUM});
     assert.equal((await call('room&revision='+restored.revision,null,pc)).status,200);
     const ended=await call('admin-command',{id:s.id,type:'end',requestId:randomUUID(),revision:restored.revision},ac);
