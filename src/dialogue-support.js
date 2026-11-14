@@ -4,11 +4,12 @@ import { ELABORATION_PROMPTS, selectElaborationQuestion } from './elaboration-pr
 import { ACKNOWLEDGMENT_POLICY, contextualAcknowledgment } from './acknowledgments.js';
 import { ELICITATION_POLICY, sensoryInformation, observationPrompt } from './elicitation.js';
 import { WHEEL_GUIDANCE, wheelInformation, tastingEvidence, informationAlreadyGiven } from './wheel-guidance.js';
-import { BRANCH_RULES, LEGACY_NOTE_BRANCH_RULES } from './branch-rules.js';
+import { BRANCH_RULES, LEGACY_NOTE_BRANCH_RULES, branchResponse } from './branch-rules.js';
 import { normalizeFlavorText } from './flavor-language.js';
 import { COOLING_EXPLANATION } from './cooling-explanation.js';
 export const DIALOGUE_SUPPORT = {
-  version:'rp3-dialogue-2026-11-14-v17',
+  version:'rp3-dialogue-2026-11-14-v18',
+  literalBranch:{version:'rp3-pdf-verbatim-v1',source:'RP3_AI 분기 개입.docx.pdf',pages:'1-2'},
   coolingExplanation:COOLING_EXPLANATION,
   wheelGuidance:WHEEL_GUIDANCE,
   elaboration:ELABORATION_PROMPTS,
@@ -153,6 +154,19 @@ export function replyContext(text,rules){
 
 export function supportedBranch(text,decision,rules,support=DIALOGUE_SUPPORT,history=[],ending){
   const context=replyContext(text,rules),content=support.categories[decision.category];
+  if(support.literalBranch){
+    const family=support.wheelGuidance.families[decision.category];
+    const sources=!decision.category?[]:decision.group==='poor'
+      ?[{...support.wheelGuidance.source,detail:family.path},{...support.sources.lexicon,detail:family.section}]
+      :content.superSources.map(id=>support.sources[id]);
+    return {text:branchResponse(decision,rules),sources,responseContext:{...context,
+      type:!decision.category?'common-question':decision.group==='poor'?'source-information':'why-principle',
+      informationTopic:decision.category||'generic',guidanceCategory:decision.category,
+      protocolSource:support.literalBranch.source,protocolTextVersion:support.literalBranch.version,
+      protocolVerbatim:true,protocolFamily:decision.category,elicitationRound:1,elicitationMethod:'protocol',
+      promptTargets:decision.category?[family.label]:[],promptTargetIds:decision.category?[decision.category]:[],
+      promptOrigin:decision.category?'current':'generic',promptSourceMessageId:null}};
+  }
   let intro=context.intent==='uncertain'?`${asQuote(text)} 말씀하셨네요. 아직 뚜렷하게 정하기 어려워도 괜찮아요.`
     :context.negative.length?`${quote(text)}라는 말씀이군요. 언급하신 표현을 구분하는 참고 정보로 안내할게요.`
     :`${asQuote(text)} 표현하셨네요.`;
@@ -227,7 +241,7 @@ export function followUpBridge(text,initialText,decision,rules,support=DIALOGUE_
   acknowledgment=contextualAcknowledgment(text,context,'follow',support,history)??acknowledgment;
   // A newly supplied concrete flavor can receive Poor information without
   // turning this guided answer into a new Super classification.
-  const newWheelInformation=wheelInfo&&decision?.group==='poor'&&wheelInfo.category&&(context.positive.length||support.wheelGuidance.familyFirst)&&
+  const newWheelInformation=!support.literalBranch&&wheelInfo&&decision?.group==='poor'&&wheelInfo.category&&(context.positive.length||support.wheelGuidance.familyFirst)&&
     !['skip','uncertain','clarify','question'].includes(context.intent)&&
     !informationAlreadyGiven(wheelInfo,support,history);
   if(newWheelInformation){acknowledgment+="\n\n"+wheelInfo.text;sources=wheelInfo.sources;}

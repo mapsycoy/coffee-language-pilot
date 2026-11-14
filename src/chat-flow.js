@@ -14,7 +14,7 @@ const fail=(condition,message,status=400)=>{if(condition)throw new ChatError(mes
 export function createRoom({id,code,participant,menus,script,at,isTest=false}) {
   const dialogueSupport=structuredClone(DIALOGUE_SUPPORT),coffeeGuidance=coffeeGuidanceFor(menus[0]);
   if(coffeeGuidance)dialogueSupport.coffeeGuidance=coffeeGuidance;
-  return {schema:21,id,code,participant,isTest,menus:structuredClone(menus),scriptVersion:script.version,script:structuredClone(script),dialogueSupport,
+  return {schema:22,id,code,participant,isTest,menus:structuredClone(menus),scriptVersion:script.version,script:structuredClone(script),dialogueSupport,
     branchRules:structuredClone(BRANCH_RULES),branchDecision:null,skippedStages:[],
     revision:0,started:false,stage:'pre',mode:'bot',
     createdAt:at,updatedAt:at,endedAt:null,messages:[],events:[],requests:[]};
@@ -42,7 +42,7 @@ function maybeElicit(s,phase,source,at,history,{questionAlreadySent=false}={}){
   const support=s.dialogueSupport,policy=support.elicitation,progress=progressFor(s,phase);
   if(progress.round>=policy.maxPrompts)return false;
   const {context}=expressionDetail(source.text,s.branchRules,support.prediction);
-  const includeInformation=s.branchDecision?.group==='poor'&&!(phase==='cooled'&&support.coolingExplanation);
+  const includeInformation=!support.literalBranch&&s.branchDecision?.group==='poor'&&!(phase==='cooled'&&support.coolingExplanation);
   if(context.intent==='skip')return false;
   if(phase==='branch'&&context.intent!=='clarify'&&tastingEvidence(source.text,support).sufficient)return false;
   if(phase==='cooled'&&support.coolingExplanation?.language&&!['uncertain','clarify'].includes(context.intent)){
@@ -83,7 +83,7 @@ function guide(s,source,at){
   s.branchDecision=decision;
   const history=s.messages.filter(m=>m.id!==source.id).toReversed();
   let ending,observation,needsHelp=false;
-  if(hasElicitation(s)){
+  if(hasElicitation(s)&&!s.dialogueSupport.literalBranch){
     const support=s.dialogueSupport,{context}=expressionDetail(source.text,s.branchRules,support.prediction);
     needsHelp=context.intent==='uncertain'&&support.elicitation.mode!=='direct';
     if(needsHelp)ending=support.elicitation.helpQuestion;
@@ -100,6 +100,7 @@ function guide(s,source,at){
   if(reply.responseContext?.coffeePromptOrigin==='current')reply.responseContext.coffeePromptSourceMessageId=source.id;
   const message=append(s,'script',reply.text,at,{scriptKey:'branch',branchDecision:decision,sources:reply.sources,responseContext:reply.responseContext,supportVersion:s.dialogueSupport?.version});
   if(observation){const progress=progressFor(s,'branch');progress.round=1;progress.lastFocus=observation.responseContext.observationFocus;progress.lastMethod='observe';progress.promptId=message.id;}
+  if(s.dialogueSupport?.literalBranch){const progress=progressFor(s,'branch');progress.round=1;progress.lastFocus=`${decision.category||'generic'}-aroma`;progress.lastMethod='protocol';progress.promptId=message.id;}
   if(needsHelp)maybeElicit(s,'branch',source,at,history,{questionAlreadySent:true});
 }
 function advance(s,at,source,{skipElicitation=false}={}) {

@@ -78,7 +78,7 @@ export const LEGACY_NOTE_BRANCH_RULES={...structuredClone(PDF_BRANCH_RULES),vers
 // The current protocol has exactly the PDF's six families. Keep the previously
 // requested bilingual/red-currant vocabulary, but no Winey/Juicy branch rows.
 // Old rooms carry their own v2 snapshot and are never reclassified.
-export const BRANCH_RULES={...structuredClone(PDF_BRANCH_RULES),version:'rp3-keywords-2026-11-14-v3',aliases:FLAVOR_ALIASES,
+export const BRANCH_RULES={...structuredClone(PDF_BRANCH_RULES),version:'rp3-keywords-2026-11-14-v4',aliases:FLAVOR_ALIASES,
   categories:structuredClone(PDF_BRANCH_RULES.categories).map(c=>c.id==='fruity'?{...c,super:[...c.super,'레드커런트']}:c)};
 
 export function classifyFlavor(text,rules=BRANCH_RULES) {

@@ -1,8 +1,10 @@
+import {asV17} from './fixtures/v17-snapshot.mjs';
+const createRoom=options=>asV17(createCurrentRoom(options));
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {BRANCH_RULES,PDF_BRANCH_RULES,LEGACY_NOTE_BRANCH_RULES,classifyFlavor} from '../src/branch-rules.js';
-import {createRoom,applyCommand,exportRoom,upgradeRoom} from '../src/chat-flow.js';
+import {createRoom as createCurrentRoom,applyCommand,exportRoom,upgradeRoom} from '../src/chat-flow.js';
 import {tastingEvidence,wheelInformation} from '../src/wheel-guidance.js';
 const script=JSON.parse(await readFile(new URL('../data/chat-script.json',import.meta.url)));
 const actor={role:'participant',id:'family-test'};

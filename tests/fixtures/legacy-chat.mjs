@@ -12,6 +12,7 @@ export function createLegacyRoom(options){
   delete room.dialogueSupport.elicitation;
   delete room.dialogueSupport.wheelGuidance;
   delete room.dialogueSupport.coffeeGuidance;
+  delete room.dialogueSupport.literalBranch;
   room.dialogueSupport.version='rp3-dialogue-2026-11-14-v6';
   return room;
 }

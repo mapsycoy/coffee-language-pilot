@@ -1,10 +1,12 @@
+import {asV17} from './fixtures/v17-snapshot.mjs';
+const createRoom=options=>asV17(createCurrentRoom(options));
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {randomUUID} from 'node:crypto';
 import {coffeeGuidanceFor} from '../src/coffee-guidance.js';
 import {BRANCH_RULES,PDF_BRANCH_RULES,classifyFlavor} from '../src/branch-rules.js';
-import {createRoom,applyCommand,exportRoom,publicRoom,upgradeRoom} from '../src/chat-flow.js';
+import {createRoom as createCurrentRoom,applyCommand,exportRoom,publicRoom,upgradeRoom} from '../src/chat-flow.js';
 import {createTestChat} from '../src/test-chat.js';
 
 const script=JSON.parse(await readFile(new URL('../data/chat-script.json',import.meta.url),'utf8'));
@@ -116,7 +118,7 @@ test('coffee evidence and PDF rows are frozen with records while old rooms keep 
 test('memory-only TEST uses the same menu-linked Poor and Super explanations',()=>{
   for(const reply of ['고소해요','헤이즐넛 같아요']){
     const chat=createTestChat(config);let r=chat.send('아몬드 같아요','pre');r=chat.send(reply,r.stage);
-    assert.match(r.messages.at(-1).text,/이 커피의 공식 노트/);assert.equal(r.messages.at(-1).sources[0].id,'lowkey-champagne-official');
+    assert.equal(r.messages.at(-1).text,PDF_BRANCH_RULES.categories.find(c=>c.id==='nutty_cocoa').responses[classifyFlavor(reply).group]);
     assert.equal(createTestChat(config).snapshot().messages.some(m=>m.text.includes(reply)),false);
   }
 });

@@ -1,3 +1,5 @@
+import {asV17} from './fixtures/v17-snapshot.mjs';
+const createRoom=options=>asV17(createCurrentRoom(options));
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile,mkdtemp,rm} from 'node:fs/promises';
@@ -5,7 +7,7 @@ import {randomUUID} from 'node:crypto';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import http from 'node:http';
-import {createRoom,applyCommand,publicRoom,exportRoom,upgradeRoom} from '../src/chat-flow.js';
+import {createRoom as createCurrentRoom,applyCommand,publicRoom,exportRoom,upgradeRoom} from '../src/chat-flow.js';
 import {BRANCH_RULES,classifyFlavor} from '../src/branch-rules.js';
 import {createTestChat} from '../src/test-chat.js';
 import {conversationCsv} from '../src/chat-export.js';

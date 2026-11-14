@@ -1,10 +1,12 @@
+import {asV17} from './fixtures/v17-snapshot.mjs';
+const createRoom=options=>asV17(createCurrentRoom(options));
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {randomUUID} from 'node:crypto';
 import {ELABORATION_PROMPTS,referenceFocus,selectElaborationQuestion} from '../src/elaboration-prompts.js';
 import {classifyFlavor} from '../src/branch-rules.js';
-import {createRoom,applyCommand,exportRoom,publicRoom,upgradeRoom} from '../src/chat-flow.js';
+import {createRoom as createCurrentRoom,applyCommand,exportRoom,publicRoom,upgradeRoom} from '../src/chat-flow.js';
 import {createTestChat} from '../src/test-chat.js';
 import {wheelInformation} from '../src/wheel-guidance.js';
 
