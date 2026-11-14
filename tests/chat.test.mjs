@@ -67,11 +67,13 @@ test('local compare-and-set has one winner and persists across store instances',
 });
 test('HTTP authentication, private rooms, intervention, reconnection and export work end to end',async()=>{
   const dir=await mkdtemp(join(tmpdir(),'coffee-chat-http-'));
-  const env={CHAT_LOCAL_DIR:dir,CHAT_ADMIN_PASSWORD:'test-admin-password',CHAT_SESSION_SECRET:'test-secret-012345678901234567890123456789'};
+  const env={CHAT_LOCAL_DIR:dir,CHAT_ADMIN_PASSWORD:'testpw',CHAT_SESSION_SECRET:'test-secret-012345678901234567890123456789'};
   const server=http.createServer(createChatHandler({env,script}));await new Promise(r=>server.listen(0,'127.0.0.1',r));
   const base='http://127.0.0.1:'+server.address().port;
   async function call(action,body,cookie='',extra={}){return fetch(base+'/api/chat?action='+action,{method:body?'POST':'GET',headers:{...(body?{'Content-Type':'application/json'}:{}),cookie,...extra},body:body?JSON.stringify(body):undefined});}
   try{
+    assert.equal((await(await call('status')).json()).ready,true);
+    assert.deepEqual(await(await call('join-options')).json(),{codes:[]});
     assert.equal((await call('admin-list')).status,401);assert.equal((await call('admin-login',{password:'bad'})).status,401);
     const login=await call('admin-login',{password:env.CHAT_ADMIN_PASSWORD});assert.equal(login.status,200);assert.match(login.headers.get('set-cookie'),/HttpOnly; SameSite=Strict/);
     const ac=login.headers.get('set-cookie').split(';')[0];
@@ -79,6 +81,7 @@ test('HTTP authentication, private rooms, intervention, reconnection and export 
     assert.equal((await call('admin-create',create,'',{Origin:'https://attacker.test'})).status,403);
     const created=await(await call('admin-create',create,ac)).json();assert.ok(created.room.code);
     assert.deepEqual(created.room.menus,[{name:FIRST_COFFEE_NAME,spectrum:CHAMPAGNE_SPECTRUM},{name:'메뉴 B'}]);
+    assert.deepEqual(await(await call('join-options')).json(),{codes:[{code:created.room.code,ended:false}]});
     const repeat=await(await call('admin-create',create,ac)).json();assert.equal(repeat.room.id,created.room.id);
     const joined=await call('join',{code:created.room.code}),pc=joined.headers.get('set-cookie').split(';')[0];let s=(await joined.json()).room;
     assert.equal(s.messages.length,3);assert.equal((await call('admin-list',null,pc)).status,401);
@@ -95,5 +98,21 @@ test('HTTP authentication, private rooms, intervention, reconnection and export 
     const exported=await(await call('admin-export&id='+s.id,null,ac)).json();assert.equal(exported.messages.at(-1).author,'admin');assert.equal((await call('admin-export&id='+s.id,null,pc)).status,401);
     assert.deepEqual(exported.messages[1].menu,{name:FIRST_COFFEE_NAME,spectrum:CHAMPAGNE_SPECTRUM});
     assert.equal((await call('room&revision='+restored.revision,null,pc)).status,200);
+    const ended=await call('admin-command',{id:s.id,type:'end',requestId:randomUUID(),revision:restored.revision},ac);
+    assert.equal(ended.status,200);
+    assert.deepEqual(await(await call('join-options')).json(),{codes:[{code:created.room.code,ended:true}]});
+    const rejected=await call('join',{code:created.room.code});assert.equal(rejected.status,409);
+    assert.equal(rejected.headers.get('set-cookie'),null);
   }finally{await new Promise(r=>server.close(r));await rm(dir,{recursive:true,force:true});}
+});
+
+test('joining rechecks completion after lookup and never issues a session for a newly ended code',async()=>{
+  const live=start(),ended=act(live,'end');let reads=0,writes=0;
+  const store={rate:async()=>true,byCode:async()=>live.id,get:async()=>++reads===1?live:ended,compareAndSet:async()=>{writes++;return true;}};
+  const env={CHAT_ADMIN_PASSWORD:'testpw',CHAT_SESSION_SECRET:'test-secret-012345678901234567890123456789'};
+  const server=http.createServer(createChatHandler({env,store,script}));await new Promise(r=>server.listen(0,'127.0.0.1',r));
+  try{
+    const response=await fetch('http://127.0.0.1:'+server.address().port+'/?action=join',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:live.code})});
+    assert.equal(response.status,409);assert.equal(response.headers.get('set-cookie'),null);assert.equal(writes,0);
+  }finally{await new Promise(r=>server.close(r));}
 });

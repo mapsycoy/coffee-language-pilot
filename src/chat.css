@@ -45,3 +45,4 @@ html:has(.participant-chat)::-webkit-scrollbar{display:none}
 .coffee-menu--champagne{min-height:215px;display:flex;flex-direction:column;justify-content:center;align-items:center}
 .coffee-menu--champagne h2{font-size:16px;font-weight:700;line-height:26px;text-align:center}
 .coffee-menu--champagne .menu-spectrum{width:219px;max-width:100%;height:30px;flex-shrink:0;border-radius:10px;margin-top:24px}
+.join-panel select{width:100%;min-height:50px}.join-panel select:disabled{opacity:.55}.join-panel option:disabled{color:#81766b}.join-help{font-size:13px;line-height:1.6;color:var(--muted)}.join-help:empty{display:none}

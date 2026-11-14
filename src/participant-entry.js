@@ -6,5 +6,7 @@ export async function enterParticipant({load,isCurrent,showRoom,showJoin,showErr
     if(error.status===401||error.status===404)showJoin();else showError(error);
     return;
   }
-  if(isCurrent())showRoom(data.room);
+  if(isCurrent()){
+    if(data.room.ended)showJoin();else showRoom(data.room);
+  }
 }

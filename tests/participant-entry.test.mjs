@@ -14,6 +14,10 @@ test('a visitor without a session goes directly to the join form',async()=>{
   const view=screen();await enterParticipant({...view,load:async()=>{throw Object.assign(new Error('join'),{status:401});}});
   assert.deepEqual(view.commits,[['join']]);
 });
+test('a completed session returns to code selection instead of reopening the finished conversation',async()=>{
+  const view=screen();await enterParticipant({...view,load:async()=>({room:{id:'finished',ended:true}})});
+  assert.deepEqual(view.commits,[['join']]);
+});
 test('connection failures never replace the current page with a join form',async()=>{
   const view=screen();await enterParticipant({...view,load:async()=>{throw Object.assign(new Error('unavailable'),{status:503});}});
   assert.deepEqual(view.commits,[['error',503]]);

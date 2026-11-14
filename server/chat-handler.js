@@ -16,7 +16,7 @@ export function createChatHandler({env=process.env,store=createChatStore(env),sc
   const secret=env.CHAT_SESSION_SECRET||env.FW_SESSION_SECRET,password=env.CHAT_ADMIN_PASSWORD||env.FW_ADMIN_KEY;
   return async(req,res)=>{
     const send=(status,data)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(data));};
-    const ready=!!(store&&secret?.length>=32&&password?.length>=12);
+    const ready=!!(store&&secret?.length>=32&&password?.length>=6);
     const url=new URL(req.url,'http://localhost'),action=url.searchParams.get('action')||'status';
     const cookies=Object.fromEntries((req.headers.cookie||'').split(';').map(s=>s.trim().split('=')));
     const auth=role=>verify(cookies['coffee_chat_'+role],secret,role);
@@ -38,6 +38,10 @@ export function createChatHandler({env=process.env,store=createChatStore(env),sc
         if(!data||Array.isArray(data)||typeof data!=='object'||Buffer.byteLength(JSON.stringify(data))>16000)throw new ChatError('잘못된 요청입니다.');return data;
       };
       const body=req.method==='POST'?await read():{};
+      if(action==='join-options'&&req.method==='GET') {
+        const rooms=(await store.list()).sort((a,b)=>Number(a.mode==='ended')-Number(b.mode==='ended')||b.createdAt.localeCompare(a.createdAt));
+        send(200,{codes:rooms.slice(0,200).map(s=>({code:s.code,ended:s.mode==='ended'}))});return;
+      }
       if(action==='admin-login'&&req.method==='POST') {
         if(!await store.rate('login:'+ip,12))throw new ChatError('잠시 후 다시 시도해 주세요.',429);
         if(!same(body.password,password))throw new ChatError('관리자 암호를 확인해 주세요.',401);
@@ -52,7 +56,9 @@ export function createChatHandler({env=process.env,store=createChatStore(env),sc
         const room=await store.get(id);if(!room||room.mode==='ended')throw new ChatError('종료된 대화입니다.',409);
         let saved=room;
         for(let i=0;i<8;i++){
-          const current=await store.get(id);if(current.started){saved=current;break;}
+          const current=await store.get(id);
+          if(!current||current.mode==='ended')throw new ChatError('완료된 참여 코드는 선택할 수 없습니다.',409);
+          if(current.started){saved=current;break;}
           saved=applyCommand(current,{type:'start',requestId:randomUUID()},actor);
           if(await store.compareAndSet(id,current.revision,saved))break;
           if(i===7)throw new ChatError('다시 시도해 주세요.',409);
