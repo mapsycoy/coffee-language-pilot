@@ -1,7 +1,7 @@
 const cell=v=>'"'+String(v??'').replace(/^[=+@\-\t\r]/,"'$&").replaceAll('"','""')+'"';
 const branchColumns=d=>d?[d.group,d.category||'',d.categories.join(' · '),d.matches.map(m=>m.keyword).join(' · '),d.reason,d.version]:['','','','','',''];
 export function conversationCsv(data){
-  const rows=[['참여 번호','유형','시각','단계','작성 주체','메시지','안내 종류','이전 상태','다음 상태','분기 그룹','선택 계열','감지한 모든 계열','감지 키워드','판정 이유','규칙 버전']];
+  const rows=[['참여 번호','유형','시각','단계','작성 주체','메시지','안내 종류','이전 상태','다음 상태','분기 그룹','선택 계열','감지한 모든 계열','감지 키워드','판정 이유','규칙 버전','대화 ID','구분','초기화 시각']];
   const stages=data.script.stages,branches=data.script.branches||{};
   const authors={script:'기본 대본',admin:'관리자',participant:'참여자',system:'시스템'};
   const items=[
@@ -9,6 +9,6 @@ export function conversationCsv(data){
     ...data.events.map(v=>({at:v.at,row:[data.participant,v.type,v.at,stages[v.toStage],authors[v.actor]||v.actor,'',branches[v.branch]||'',v.fromMode,v.toMode,...branchColumns(v.branchDecision)]})),
     ...(data.skippedStages||[]).map(v=>({at:v.at,row:[data.participant,'단계 건너뜀',v.at,stages[v.stage],'시스템',v.reason,'','','','','','','',v.reason,'']}))
   ];
-  items.sort((a,b)=>a.at.localeCompare(b.at));rows.push(...items.map(i=>i.row));
+  items.sort((a,b)=>a.at.localeCompare(b.at));rows.push(...items.map(i=>[...i.row,data.id||'',data.isTest?'테스트':'실험',data.archivedAt||'']));
   return '\uFEFF'+rows.map(r=>r.map(cell).join(',')).join('\r\n');
 }

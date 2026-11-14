@@ -5,8 +5,8 @@ export class ChatError extends Error {
   constructor(message,status=400) { super(message); this.status=status; }
 }
 const fail=(condition,message,status=400)=>{if(condition)throw new ChatError(message,status);};
-export function createRoom({id,code,participant,menus,script,at}) {
-  return {schema:4,id,code,participant,menus:structuredClone(menus),scriptVersion:script.version,script:structuredClone(script),
+export function createRoom({id,code,participant,menus,script,at,isTest=false}) {
+  return {schema:4,id,code,participant,isTest,menus:structuredClone(menus),scriptVersion:script.version,script:structuredClone(script),
     branchRules:structuredClone(BRANCH_RULES),branchDecision:null,skippedStages:[],
     revision:0,started:false,stage:'pre',mode:'bot',
     createdAt:at,updatedAt:at,endedAt:null,messages:[],events:[],requests:[]};
@@ -37,7 +37,7 @@ function advance(s,at,source) {
 
 // Preserve old messages and finished records; release active rooms from the removed manual controls.
 export function upgradeRoom(current,at=new Date().toISOString()) {
-  if(current.schema>=4||current.mode==='ended')return current;
+  if(current.schema>=4||current.mode==='ended'||current.archivedAt)return current;
   const s=structuredClone(current),pending=s.pendingReply;
   s.schema=4;s.branchRules=structuredClone(BRANCH_RULES);s.branchDecision=null;s.skippedStages=[];
   s.mode='bot';delete s.owner;delete s.pendingReply;delete s.branch;
@@ -54,6 +54,7 @@ export function upgradeRoom(current,at=new Date().toISOString()) {
 
 export function applyCommand(current,command,actor,at=new Date().toISOString()) {
   const {type}=command;
+  fail(!!current.archivedAt,'초기화된 대화입니다. 참여 코드를 다시 선택해 주세요.',404);
   fail(actor.role==='admin'&&type!=='end','관리자 대화 개입은 지원하지 않습니다.',403);
   fail(actor.role==='participant'&&!['start','message'].includes(type),'접근할 수 없습니다.',403);
   if(current.requests.includes(command.requestId))return current;
@@ -84,15 +85,24 @@ export function applyCommand(current,command,actor,at=new Date().toISOString()) 
   s.requests.push(command.requestId);s.revision++;s.updatedAt=at;
   return s;
 }
+export function archiveRoom(current,{requestId,revision},actor,at=new Date().toISOString()){
+  fail(actor.role!=='admin','접근할 수 없습니다.',403);
+  if(current.archivedAt)return current;
+  fail(revision!==current.revision,'새로운 대화 내용이 있습니다. 확인 후 다시 눌러 주세요.',409);
+  const s=structuredClone(current);
+  s.archivedAt=at;s.resetBy=actor.id;s.resetRequestId=requestId;s.updatedAt=at;s.revision++;
+  s.events.push({id:requestId,type:'reset',actor:'admin',operatorId:actor.id,at,fromStage:s.stage,toStage:s.stage,fromMode:s.mode,toMode:s.mode});
+  return s;
+}
 export function publicRoom(s,admin=false) {
-  if(admin)return {id:s.id,code:s.participantCode||s.code,participant:s.participant,menus:s.menus,revision:s.revision,started:s.started,
+  if(admin)return {id:s.id,code:s.participantCode||s.code,participant:s.participant,isTest:!!s.isTest,archivedAt:s.archivedAt||null,menus:s.menus,revision:s.revision,started:s.started,
     stage:s.stage,mode:s.mode,branchDecision:s.branchDecision,createdAt:s.createdAt,updatedAt:s.updatedAt,
     endedAt:s.endedAt,messages:s.messages,stages:s.script.stages};
-  return {id:s.id,participant:s.participant,revision:s.revision,stage:s.stage,ended:s.mode==='ended',
+  return {id:s.id,participant:s.participant,isTest:!!s.isTest,revision:s.revision,stage:s.stage,ended:s.mode==='ended',
     messages:s.messages.map(m=>({id:m.id,sequence:m.sequence,
       side:m.author==='participant'?'participant':'barista',text:m.text,at:m.at,kind:m.kind,menu:m.menu}))};
 }
 export function exportRoom(s) {
-  return {schema:s.schema,id:s.id,participantCode:s.participantCode,participant:s.participant,menus:s.menus,scriptVersion:s.scriptVersion,
+  return {schema:s.schema,id:s.id,participantCode:s.participantCode,participant:s.participant,isTest:!!s.isTest,archivedAt:s.archivedAt||null,menus:s.menus,scriptVersion:s.scriptVersion,
     script:s.script,branchRules:s.branchRules,skippedStages:s.skippedStages||[],createdAt:s.createdAt,endedAt:s.endedAt,stage:s.stage,messages:s.messages,events:s.events};
 }

@@ -86,18 +86,18 @@ test('HTTP authentication, automatic branches, reconnection and export work end 
   async function call(action,body,cookie='',extra={}){return fetch(base+'/api/chat?action='+action,{method:body?'POST':'GET',headers:{...(body?{'Content-Type':'application/json'}:{}),cookie,...extra},body:body?JSON.stringify(body):undefined});}
   try{
     assert.equal((await(await call('status')).json()).ready,true);
-    const options=(await(await call('join-options')).json()).codes;assert.equal(options.length,30);assert.deepEqual(options[0],{code:'P01',ended:false});assert.equal(options.at(-1).code,'P30');
+    const options=(await(await call('join-options')).json()).codes;assert.equal(options.length,11);assert.deepEqual(options[0],{code:'P01',ended:false});assert.equal(options.at(-1).code,'TEST');
     assert.equal((await call('admin-list')).status,401);assert.equal((await call('admin-login',{password:'bad'})).status,401);
     const login=await call('admin-login',{password:env.CHAT_ADMIN_PASSWORD});assert.equal(login.status,200);assert.match(login.headers.get('set-cookie'),/HttpOnly; SameSite=Strict/);
     const ac=login.headers.get('set-cookie').split(';')[0];
-    const create={requestId:randomUUID(),participant:'P01',firstMenu:FIRST_COFFEE_NAME,postMenu:'메뉴 B'};
-    assert.equal((await call('admin-create',create,'',{Origin:'https://attacker.test'})).status,403);
-    const created=await(await call('admin-create',create,ac)).json();assert.ok(created.room.code);
-    assert.equal(created.room.code,'P01');
+    const menus={firstMenu:FIRST_COFFEE_NAME,postMenu:'메뉴 B'};
+    assert.equal((await call('admin-settings',menus,'',{Origin:'https://attacker.test'})).status,403);
+    assert.equal((await call('admin-settings',menus,ac)).status,200);
+    assert.equal((await call('admin-create',{requestId:randomUUID(),participant:'P11'},ac)).status,410);
+    const joined=await call('join',{code:'P01'}),pc=joined.headers.get('set-cookie').split(';')[0];let s=(await joined.json()).room;
+    const created=await(await call('admin-room&id='+s.id,null,ac)).json();assert.equal(created.room.code,'P01');
     assert.deepEqual(created.room.menus,[{name:FIRST_COFFEE_NAME,spectrum:CHAMPAGNE_SPECTRUM},{name:'메뉴 B'}]);
-    assert.deepEqual((await(await call('join-options')).json()).codes[0],{code:created.room.code,ended:false});
-    const repeat=await(await call('admin-create',create,ac)).json();assert.equal(repeat.room.id,created.room.id);
-    const joined=await call('join',{code:created.room.code}),pc=joined.headers.get('set-cookie').split(';')[0];let s=(await joined.json()).room;
+    const repeat=await(await call('join',{code:'P01'})).json();assert.equal(repeat.room.id,s.id);
     assert.equal(s.messages.length,3);assert.equal((await call('admin-list',null,pc)).status,401);
     assert.deepEqual(s.messages[1].menu,created.room.menus[0]);
     assert.equal((await call('admin-command',{id:s.id,type:'takeover',requestId:randomUUID(),revision:s.revision},pc)).status,401);
@@ -128,7 +128,7 @@ test('joining rechecks completion after lookup and never issues a session for a 
   const env={CHAT_ADMIN_PASSWORD:'testpw',CHAT_SESSION_SECRET:'test-secret-012345678901234567890123456789'};
   const server=http.createServer(createChatHandler({env,store,script}));await new Promise(r=>server.listen(0,'127.0.0.1',r));
   try{
-    const response=await fetch('http://127.0.0.1:'+server.address().port+'/?action=join',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:live.code})});
+    const response=await fetch('http://127.0.0.1:'+server.address().port+'/?action=join',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:'P01'})});
     assert.equal(response.status,409);assert.equal(response.headers.get('set-cookie'),null);assert.equal(writes,0);
   }finally{await new Promise(r=>server.close(r));}
 });

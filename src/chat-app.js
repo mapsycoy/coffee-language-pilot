@@ -9,6 +9,7 @@ const $=(s,r=document)=>r.querySelector(s);
 const e=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const admin=/^\/admin\/?$/.test(location.pathname),orb=createVoiceOrb();
 let room=null,rooms=[],loggedIn=false,generation=0,busy=false,ready=null,wheel=null,pollTimer,orbTimer,listKey='',pending=null;
+let showArchived=false,testRestartId=null;
 let viewStorage;try{viewStorage=sessionStorage;}catch{}
 const wheelState=loadWheelView(viewStorage);
 function notice(message){$('#notice').textContent=message;}
@@ -37,7 +38,7 @@ function participantShell(){if(!$('#message-form'))page(participantMarkup(),'cha
 function updateParticipant(next){
   room=next;renderMessages(next);
   $('#message-input').disabled=next.ended;$('.send-button').disabled=next.ended||busy;
-  $('#chat-status').textContent='';
+  $('#chat-status').innerHTML=next.isTest?'<button class="test-restart" data-action="test-again">처음부터 테스트</button>':'';
   $('#message-input').placeholder=next.stage==='branch'?'안내를 보고 떠오르는 생각을 이야기해 주세요.':'느낀 맛을 이야기해 주세요.';
   if(next.ended){
     const log=$('#messages');
@@ -63,7 +64,7 @@ async function refreshJoinCodes(){
     if(ticket!==generation||select!==$('#join-code'))return;
     const key=JSON.stringify(data.codes),value=select.value;
     if(select.dataset.codes!==key){
-      select.innerHTML='<option value="" disabled>참여 코드를 선택하세요</option>'+data.codes.map(item=>`<option value="${e(item.code)}" ${item.ended?'disabled':''}>${e(item.code)}${item.ended?' · 완료':''}</option>`).join('');
+      select.innerHTML='<option value="" disabled>참여 코드를 선택하세요</option>'+data.codes.map(item=>`<option value="${e(item.code)}" ${item.ended?'disabled':''}>${e(item.code)}${item.isTest?' · 반복 테스트':item.ended?' · 완료':''}</option>`).join('');
       select.value=data.codes.some(item=>item.code===value&&!item.ended)?value:'';
       select.dataset.codes=key;
     }
@@ -85,23 +86,25 @@ function joinPage(){
 }
 function home(){if(!$('.home-panel'))page(homeMarkup());if(ready===false)notice('채팅 서버를 준비 중입니다. 향미휠은 바로 살펴볼 수 있어요.');}
 function loginPage(){page(`<section class="join-panel"><h1>관리자 로그인</h1><form id="login-form"><label for="admin-password">관리자 암호</label><input id="admin-password" name="password" type="password" autocomplete="current-password" required><button type="submit" class="primary-button" ${ready===false?'disabled':''}>로그인</button></form></section>`);if(ready===false)notice('채팅 저장소와 관리자 암호 설정이 필요합니다.');}
-function dashboard(){page(`<div class="admin-layout"><aside class="session-sidebar"><div class="sidebar-title"><h1>대화 목록</h1><button class="text-button" data-action="settings">공통 메뉴</button></div><div id="room-list"></div></aside><section id="admin-detail" class="admin-detail"><div class="admin-empty"><h2>참여자 입장을 기다리고 있습니다.</h2></div></section></div>`,'admin-page');listKey='';renderList();}
-function renderList(){const node=$('#room-list');if(!node)return;const key=JSON.stringify(rooms)+room?.id;if(key===listKey)return;listKey=key;node.innerHTML=rooms.length?rooms.map(s=>`<button class="room-item ${room?.id===s.id?'active':''}" data-room="${e(s.id)}"><strong>${e(s.participant)}</strong><span>${e(s.started?s.stageLabel:'입장 대기')} · ${e(s.mode==='ended'?'종료':'자동 진행')}</span><small>${e(new Date(s.createdAt).toLocaleDateString('ko-KR'))} · ${e(s.code)}</small></button>`).join(''):'<p class="empty-list">아직 시작된 대화가 없습니다.</p>';}
+function dashboard(){page(`<div class="admin-layout"><aside class="session-sidebar"><div class="sidebar-title"><h1>대화 목록</h1><button class="text-button" data-action="settings">공통 메뉴</button></div><button class="text-button archive-toggle" data-action="toggle-archived" aria-pressed="${showArchived}">${showArchived?'현재 대화 보기':'초기화 기록 보기'}</button><div id="room-list"></div></aside><section id="admin-detail" class="admin-detail"><div class="admin-empty"><h2>참여자 입장을 기다리고 있습니다.</h2></div></section></div>`,'admin-page');listKey='';renderList();}
+function renderList(){const node=$('#room-list');if(!node)return;const key=JSON.stringify(rooms)+room?.id;if(key===listKey)return;listKey=key;node.innerHTML=rooms.length?rooms.map(s=>`<button class="room-item ${room?.id===s.id?'active':''}" data-room="${e(s.id)}"><strong>${e(s.isTest?'TEST · 테스트':s.participant)}</strong><span>${e(s.archivedAt?'초기화한 대화':s.started?s.stageLabel:'입장 대기')} · ${e(s.mode==='ended'?'종료':'자동 진행')}</span><small>${e(new Date(s.createdAt).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'}))} · ${e(s.code)}</small></button>`).join(''):'<p class="empty-list">아직 시작된 대화가 없습니다.</p>';}
 async function settingsForm(){const ticket=++generation;room=null;pending=null;startPolling();renderList();const data=await api('admin-settings');if(ticket!==generation)return;$('#admin-detail').innerHTML=`<form id="settings-form" class="create-panel"><h2>공통 메뉴</h2><p class="join-help">저장 후 새로 시작하는 대화에 적용됩니다.</p><label>시음할 커피 메뉴<input name="firstMenu" maxlength="160" value="${e(data.settings.firstMenu||FIRST_COFFEE_NAME)}" required></label><label>사후 테스트 메뉴 (선택)<input name="postMenu" maxlength="160" value="${e(data.settings.postMenu)}" placeholder="비워두면 사후 테스트를 건너뜁니다."></label><button type="submit" class="primary-button">저장</button></form>`;}
-function adminRoomShell(){$('#admin-detail').innerHTML=`<div class="admin-chat-head"><div><h2 id="participant-name"></h2><p>참여 코드 <strong id="room-code"></strong></p></div><div class="export-actions"><button class="text-button" data-action="export-json">기록 내려받기</button><button class="text-button" data-action="export-csv">표로 내려받기</button></div></div><div id="admin-state" class="admin-state" role="status"></div><div id="messages" class="messages admin-messages" role="log" aria-label="실시간 대화 기록" aria-live="polite" aria-relevant="additions"></div><div class="admin-controls"><div class="control-actions"><button class="text-button" data-action="end">대화 종료</button></div></div>`;}
-function updateAdmin(next){room=next;renderList();$('#participant-name').textContent=next.participant;$('#room-code').textContent=next.code;renderMessages(next,true);
+function adminRoomShell(){$('#admin-detail').innerHTML=`<div class="admin-chat-head"><div><h2 id="participant-name"></h2><p>참여 코드 <strong id="room-code"></strong></p></div><div class="export-actions"><button class="text-button" data-action="export-json">기록 내려받기</button><button class="text-button" data-action="export-csv">표로 내려받기</button></div></div><div id="admin-state" class="admin-state" role="status"></div><div id="messages" class="messages admin-messages" role="log" aria-label="실시간 대화 기록" aria-live="polite" aria-relevant="additions"></div><div class="admin-controls"><div class="control-actions"><button class="secondary-button" data-action="reset">대화 초기화</button><button class="text-button" data-action="end">대화 종료</button></div><div id="reset-confirmation" class="reset-confirmation" hidden><p id="reset-description"></p><button class="secondary-button" data-action="reset-confirm">초기화하기</button><button class="text-button" data-action="reset-cancel">취소</button></div></div>`;}
+function updateAdmin(next){room=next;renderList();$('#participant-name').textContent=next.isTest?'TEST · 테스트':next.participant;$('#room-code').textContent=next.code;renderMessages(next,true);
   const ended=next.mode==='ended';
-  $('#admin-state').textContent=!next.started?'참여자 입장을 기다리고 있습니다.':`${next.stages[next.stage]} · ${ended?'종료':'자동 진행 중'}`;
-  $('[data-action="end"]').disabled=busy||!next.started||ended;
+  $('#admin-state').textContent=next.archivedAt?'초기화 기록 · 읽기 전용':!next.started?'참여자 입장을 기다리고 있습니다.':`${next.stages[next.stage]} · ${ended?'종료':'자동 진행 중'}`;
+  $('[data-action="end"]').disabled=busy||!next.started||ended||!!next.archivedAt;
+  $('[data-action="reset"]').disabled=busy||!!next.archivedAt;
+  $('[data-action="reset-confirm"]').disabled=busy||!!next.archivedAt;
 }
-async function refreshList(){const data=await api('admin-list');rooms=data.rooms;renderList();}
+async function refreshList(){const archived=showArchived,data=await api('admin-list'+(archived?'&archived=1':''));if(archived!==showArchived)return;rooms=data.rooms;renderList();}
 async function selectRoom(id){pending=null;const ticket=++generation;const data=await api('admin-room&id='+encodeURIComponent(id));if(ticket!==generation)return;adminRoomShell();updateAdmin(data.room);startPolling();}
 function startPolling(){clearTimeout(pollTimer);const ticket=generation;let ticks=0;const poll=async()=>{
   if(ticket!==generation)return;
   if(!document.hidden&&!busy){try{
     if(++ticks%3===0){if(admin&&loggedIn)await refreshList();else if($('#join-form'))await refreshJoinCodes();}
     if(room){const id=room.id,revision=room.revision;const data=await api((admin?'admin-room&id='+id:'room')+'&revision='+revision);if(ticket!==generation)return;if(data.room&&room?.id===id&&data.room.revision>=(room?.revision??0)){admin?updateAdmin(data.room):updateParticipant(data.room);}if($('#notice').textContent.startsWith('연결을 확인'))notice('');}
-  }catch(error){if(ticket!==generation)return;notice(error.status===401?'로그인이 만료되었습니다. 새로고침 후 다시 입장해 주세요.':'연결을 확인하고 있어요. 입력 내용은 유지됩니다.');}}
+  }catch(error){if(ticket!==generation)return;if(!admin&&room&&error.status===404){++generation;pending=null;orb.update(null,'paused');joinPage();notice(error.message);return;}notice(error.status===401?'로그인이 만료되었습니다. 새로고침 후 다시 입장해 주세요.':'연결을 확인하고 있어요. 입력 내용은 유지됩니다.');}}
   if(ticket===generation)pollTimer=setTimeout(poll,1500);
 };pollTimer=setTimeout(poll,1500);}
 async function command(type,extra={}){const signature=JSON.stringify({id:room.id,type,...extra});if(pending?.signature!==signature)pending={signature,requestId:crypto.randomUUID()};const data=await api(admin?'admin-command':'command',{id:room.id,type,requestId:pending.requestId,revision:room.revision,stage:room.stage,...extra});pending=null;admin?updateAdmin(data.room):updateParticipant(data.room);}
@@ -129,24 +132,29 @@ document.addEventListener('submit',async event=>{
   const submit=$('button[type="submit"]',form);if(submit)submit.disabled=true;
   try{notice('');
     if(form.id==='login-form'){await api('admin-login',values);loggedIn=true;form.reset();await refreshList();dashboard();startPolling();}
-    if(form.id==='join-form'){updateJoinButton();$('#join-help').textContent='대화를 시작하고 있습니다.';const data=await api('join',values);if(form.isConnected){participantShell();updateParticipant(data.room);startPolling();}}
+    if(form.id==='join-form'){if(form.dataset.joinCode!==values.code){form.dataset.joinCode=values.code;form.dataset.requestId=crypto.randomUUID();}updateJoinButton();$('#join-help').textContent='대화를 시작하고 있습니다.';const data=await api('join',{...values,requestId:form.dataset.requestId});if(form.isConnected){participantShell();updateParticipant(data.room);startPolling();}}
     if(form.id==='settings-form'){await api('admin-settings',values);notice('공통 메뉴를 저장했습니다.');}
     if(form.id==='message-form'){await command('message',{text:values.text});const input=$('#message-input');input.value='';input.style.height='';if(!admin&&room.messages.at(-1)?.side==='participant')setOrb('woz');input.focus();}
-  }catch(error){notice(error.message);if(form.id==='join-form'&&form.isConnected){$('#join-code').value='';await refreshJoinCodes();}if(error.status===409&&room){try{const data=await api(admin?'admin-room&id='+room.id:'room');admin?updateAdmin(data.room):updateParticipant(data.room);}catch{}}}
+  }catch(error){notice(error.message);if(form.id==='join-form'&&form.isConnected){$('#join-code').value='';if(error.status===409)delete form.dataset.joinCode;await refreshJoinCodes();}if(!admin&&room&&error.status===404){++generation;pending=null;orb.update(null,'paused');joinPage();notice(error.message);}if(error.status===409&&room){try{const data=await api(admin?'admin-room&id='+room.id:'room');admin?updateAdmin(data.room):updateParticipant(data.room);}catch{}}}
   finally{busy=false;if(submit?.isConnected)submit.disabled=false;updateJoinButton();if(room){admin?updateAdmin(room):updateParticipant(room);}}
 });
 document.addEventListener('click',async event=>{
   if(busy&&event.target.closest('a'))event.preventDefault();const target=event.target.closest('[data-action],[data-room]');if(!target||busy)return;const action=target.dataset.action;
   try{notice('');
     if(target.dataset.room){await selectRoom(target.dataset.room);return;}
+    if(action==='toggle-archived'){++generation;room=null;pending=null;showArchived=!showArchived;await refreshList();dashboard();startPolling();return;}
     if(action==='settings'){await settingsForm();return;}
     if(action==='retry-codes'){await refreshJoinCodes();return;}
     if(action==='retry-chat'){target.hidden=true;$('.chat-entry').setAttribute('aria-busy','true');await route();return;}
     if(action==='logout'){await api('admin-logout',{});loggedIn=false;++generation;clearTimeout(pollTimer);room=null;loginPage();return;}
     if(action==='export-json'||action==='export-csv'){await exportData(action==='export-csv');return;}
+    if(action==='reset'){$('#reset-description').textContent=room.isTest?'이 대화는 초기화 기록에 보관됩니다. TEST 코드는 계속 사용할 수 있습니다.':/^P(0[1-9]|10)$/.test(room.code)?`이 대화는 초기화 기록에 보관되고 ${room.code} 코드를 다시 사용할 수 있습니다.`:'이 대화는 초기화 기록에 보관됩니다.';$('#reset-confirmation').hidden=false;return;}
+    if(action==='reset-cancel'){$('#reset-confirmation').hidden=true;return;}
+    if(action==='reset-confirm'){busy=true;updateAdmin(room);const data=await api('admin-reset',{id:room.id,revision:room.revision,requestId:crypto.randomUUID()});++generation;room=null;pending=null;await refreshList();dashboard();startPolling();notice(`${data.code} 대화를 초기화했습니다.`);return;}
+    if(action==='test-again'){busy=true;testRestartId ||= crypto.randomUUID();const data=await api('join',{code:'TEST',requestId:testRestartId});testRestartId=null;++generation;pending=null;page(participantMarkup(),'chat-page');setOrb();updateParticipant(data.room);startPolling();return;}
     if(action==='end'&&!confirm('이 대화를 종료할까요? 기록은 보관됩니다.'))return;
     if(action==='end'){busy=true;await command('end');}
-  }catch(error){notice(error.message);}finally{busy=false;if(admin&&room&&$('#admin-state'))updateAdmin(room);}
+  }catch(error){notice(error.message);if(action==='test-again'&&error.status===409)testRestartId=null;if(admin&&room&&error.status===409){const data=await api('admin-room&id='+room.id);updateAdmin(data.room);}}finally{busy=false;if(admin&&room&&$('#admin-state'))updateAdmin(room);else if(!admin&&room&&$('#message-form'))updateParticipant(room);}
 });
 document.addEventListener('input',event=>{if(event.target.id==='message-input'){event.target.style.height='auto';event.target.style.height=Math.min(event.target.scrollHeight,140)+'px';setOrb(event.target.value?'listening':'woz');}});
 document.addEventListener('change',event=>{if(event.target.id==='join-code'&&event.target.value&&!busy&&!event.target.selectedOptions[0]?.disabled)event.target.form.requestSubmit();});
