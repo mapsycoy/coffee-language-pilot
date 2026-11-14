@@ -23,7 +23,7 @@ test('automatic branch gives one guide, accepts one follow-up and finishes witho
   assert.match(s.messages.at(-1).text,/볶은 땅콩/);
   s=act(s,'message',participant,{text:'아몬드 같아요'});assert.equal(s.stage,'cooled');
   assert.equal(s.messages.filter(m=>m.scriptKey==='branch').length,1);
-  s=act(s,'message',participant,{text:'식으니 과일 같아요'});assert.equal(s.stage,'post');
+  s=act(s,'message',participant,{text:'식으니 레몬 같아요'});assert.equal(s.stage,'post');
   s=act(s,'message',participant,{text:'새 메뉴는 산뜻할 것 같아요'});assert.equal(s.mode,'ended');
   assert.equal(s.messages.filter(m=>m.author==='participant').length,5);
   assert.equal(s.messages.filter(m=>m.author==='admin').length,0);
@@ -31,7 +31,7 @@ test('automatic branch gives one guide, accepts one follow-up and finishes witho
 });
 test('an absent post menu skips only the post test and preserves why it was omitted',()=>{
   let s=make();s.menus[1]=null;s=act(s,'start',participant);
-  for(const text of ['레몬 같을 것 같아요','헤이즐넛 같아요','고소한 향이 더 분명해요','조금 더 달아요'])s=act(s,'message',participant,{text});
+  for(const text of ['레몬 같을 것 같아요','헤이즐넛 같아요','헤이즐넛 향이 더 분명해요','끝맛이 조금 더 달아요'])s=act(s,'message',participant,{text});
   assert.equal(s.mode,'ended');assert.equal(s.branchDecision.group,'super');
   assert.equal(s.messages.filter(m=>m.kind==='menu').length,1);
   assert.equal(s.messages.some(m=>m.scriptKey==='post'),false);

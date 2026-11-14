@@ -57,7 +57,7 @@ test('response cues preserve negation and corrections without confusing Korean s
   ])assert.deepEqual(replyContext(text,BRANCH_RULES),{intent,positive,negative},text);
 });
 
-test('follow-up changes wording, never the initial Poor/Super group, and advances exactly once',()=>{
+test('follow-up retains its context and original Poor/Super group through one optional elaboration',()=>{
   for(const [reply,intent,expected] of [
     ['아몬드보다는 땅콩 같아요','correction','땅콩'],['아직 모르겠어요','uncertain','이름을 붙이지 않고'],
     ['아니요','reject','설명에 맞추어'],['다음으로 갈게요','skip','다음 시음'],['네','agree','고소한 느낌'],
@@ -65,13 +65,16 @@ test('follow-up changes wording, never the initial Poor/Super group, and advance
     ['입안이 매끈해요','unrecognized','입안이 매끈해요']
   ]){
     const room=first('고소해요'),original=structuredClone(room),command={type:'message',text:reply,stage:room.stage,requestId:randomUUID()};
-    const next=applyCommand(room,command,actor),bridge=next.messages.at(-2);
+    const result=applyCommand(room,command,actor);
+    const needsDetail=['uncertain','reject','agree','clarify'].includes(intent);
+    assert.equal(result.stage,needsDetail?'branch_detail':'cooled');
+    const next=needsDetail?send(result,reply):result,bridge=next.messages.at(-2);
     assert.equal(next.stage,'cooled');assert.equal(bridge.responseContext.intent,intent);assert.ok(bridge.text.includes(expected));
     assert.equal(next.messages.at(-1).text,script.cooled);assert.deepEqual(next.branchDecision,original.branchDecision);
     assert.equal(next.messages.filter(m=>m.scriptKey==='branch').length,1);assert.deepEqual(room,original);
     assert.equal(applyCommand(next,command,actor),next);
   }
-  const superRoom=first('헤이즐넛 같아요'),next=send(superRoom,'아직 잘 모르겠어요');
+  const superRoom=first('헤이즐넛 같아요'),next=send(send(superRoom,'아직 잘 모르겠어요'),'아직 잘 모르겠어요');
   assert.equal(next.branchDecision.group,'super');assert.equal(next.messages.at(-2).responseContext.initialGroup,'super');
 });
 

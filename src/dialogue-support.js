@@ -1,15 +1,22 @@
 // Prepared, source-checked text only. No model, semantic inference, or runtime source requests.
 // RP3 classification stays in branch-rules.js; these rules only shape the conversation around it.
 export const DIALOGUE_SUPPORT = {
-  version:'rp3-dialogue-2026-11-14-v2',
+  version:'rp3-dialogue-2026-11-14-v3',
   prediction:{
     // This is a bounded prompting rule, not the PDF's Poor/Super classification.
-    references:['초콜릿','초코','요거트','요구르트','우유','두유','사탕','잼','크림','버터','식빵','토스트','쿠키','비스킷','누룽지','옥수수','밤','호두','망고','귤','살구','자두','바나나','수박'],
+    references:['초콜릿','초코','요거트','요구르트','우유','두유','사탕','잼','크림','버터','식빵','토스트','쿠키','비스킷','누룽지','옥수수','호두','망고','귤','살구','자두','바나나','수박'],
     aspects:[['단맛','달콤','달달','달아','달 것','달거','달 거'],['산미','신맛','상큼','새콤','시큼'],['쓴맛','쌉쌀','쌉싸','씁쓸','써요','쓸 것'],['고소','견과','구수'],['향긋','꽃'],['과일','베리','시트러스'],['향신료','알싸'],['탄 맛','탄맛','스모키','불향'],['부드러','묵직','가벼','가볍','매끈','거칠','텁텁']],
     detailCues:['은은','진하','진할','진한','연하','연할','연한','강하','강할','강한','약하','약할','약한','끝맛','뒷맛','처음에는','처음엔','뒤에','나중','오래','여운','잔향'],
+    requireConcreteDetail:true,
+    sensoryContext:['끝맛','뒷맛','삼키','삼킨','입안','혀에','혀끝','목넘김','잔향','여운','마신 뒤','마신 후'],
     questions:{sweet:'어떤 단맛을 떠올리셨나요?',fruity:'어떤 과일 같은 느낌을 떠올리셨나요?',nutty_cocoa:'어떤 고소함을 떠올리셨나요?',floral:'어떤 꽃향을 떠올리셨나요?',roasted:'어떤 구운 향을 떠올리셨나요?',spices:'어떤 향신료 느낌을 떠올리셨나요?'},
     genericQuestion:'어떤 향이나 맛을 떠올리셨나요?',
     invitation:'전에 먹거나 마셨던 것에 빗대어 조금 더 이야기해 주세요. 떠오르지 않으면 넘어가도 괜찮아요.'
+  },
+  tasting:{
+    branchQuestion:'방금 느낀 맛과 닮은 음식이나 음료가 떠오르나요? 이름이 어렵다면 입안의 느낌이나 삼킨 뒤 남는 맛을 이야기해 주세요.',
+    cooledQuestion:'식기 전과 비교해 어떤 느낌이 달라졌나요? 닮은 음식이나 음료, 입안의 느낌 또는 삼킨 뒤 남는 맛으로 이야기해 주세요.',
+    invitation:'떠오르지 않으면 넘어가도 괜찮아요.'
   },
   sources:{
     lexicon:{id:'wcr-2017',label:'WCR 감각 사전',url:'https://worldcoffeeresearch.org/resources/sensory-lexicon',title:'World Coffee Research Sensory Lexicon 2.0 (2017)'},
@@ -145,16 +152,56 @@ function predictionContext(text,rules){
 export function predictionPrompt(text,rules,support=DIALOGUE_SUPPORT){
   const policy=support?.prediction;
   if(!policy)return null; // A room created before this rule keeps its original protocol.
-  const context=predictionContext(text,{categories:[...rules.categories,{poor:[],super:policy.references}]}),input=normalize(text);
-  if(['skip','uncertain'].includes(context.intent))return null;
-  const specific=new Set([...rules.categories.flatMap(c=>c.super),...policy.references].map(displayTerm));
-  if(context.positive.some(term=>specific.has(term)))return null;
-  const aspects=policy.aspects.filter(words=>words.some(word=>input.includes(word)));
-  if(aspects.length>=2||(aspects.length&&policy.detailCues.some(word=>input.includes(word))))return null;
+  const {context,concrete,hasSensoryTerms}=expressionDetail(text,rules,policy);
+  if(context.intent==='skip'||(context.intent==='uncertain'&&(!policy.requireConcreteDetail||!hasSensoryTerms)))return null;
+  if(concrete)return null;
   const category=rules.categories.find(c=>c.poor.some(word=>context.positive.includes(displayTerm(word))));
   const question=policy.questions[category?.id]||policy.genericQuestion;
   return {text:`${reflectStage(text,'prediction')}\n\n${question} ${policy.invitation}`,
     responseContext:{...context,type:'prediction-elaboration',reason:'broad-or-unspecified-prediction'}};
+}
+
+function expressionDetail(text,rules,policy){
+  const input=normalize(text),context=predictionContext(text,{categories:[...rules.categories,{poor:[],super:policy.references}]});
+  const specific=new Set([...rules.categories.flatMap(c=>c.super),...policy.references].map(displayTerm));
+  const reference=context.positive.some(term=>specific.has(term));
+  const aspects=policy.aspects.filter(words=>words.some(word=>input.includes(word)));
+  const described=policy.requireConcreteDetail
+    ?aspects.length>0&&policy.sensoryContext.some(word=>input.includes(word))
+    :aspects.length>=2||(aspects.length>0&&policy.detailCues.some(word=>input.includes(word)));
+  return {context,concrete:reference||described,hasSensoryTerms:aspects.length>0||context.positive.length>0};
+}
+
+// The original first-taste reply is still classified exactly once. This only
+// decides whether to ask for one more description after its guide or cooled tasting.
+export function tastingPrompt(text,stage,decision,rules,support=DIALOGUE_SUPPORT){
+  if(!support?.tasting||!support.prediction)return null;
+  const {context,concrete}=expressionDetail(text,rules,support.prediction);
+  const asksForInformation=context.intent==='question'&&/왜|뭐예|뭔가요|무엇|어떻게|인가요/u.test(normalize(text));
+  if(context.intent==='skip'||asksForInformation||concrete)return null;
+  const unchanged=/^(?:맛(?:은|이)?\s*)?(?:(?:아까|이전|식기\s*전)(?:와|과|랑)?\s*)?(?:그대로(?:예요|에요|야)?|똑같(?:아요|네요|아|은\s*것\s*같아요)|같아요|변화(?:가|는)?\s*없(?:어요|네요)|차이(?:가|는)?\s*없(?:어요|네요)|달라진\s*(?:게|것이)\s*없어요)[.!\s]*$/u.test(normalize(text));
+  if(stage==='cooled'&&unchanged)return null;
+  let intro=reflectStage(text),sources=[];
+  if(context.intent==='uncertain')intro='정확한 맛 이름이 아니어도 괜찮아요.';
+  else if(context.intent==='agree')intro='그 느낌을 조금 더 들려주세요.';
+  else if(context.intent==='reject')intro='안내한 표현과 다르게 느끼셨군요. 직접 느낀 인상을 들려주세요.';
+  else if(context.intent==='clarify'){
+    const content=support.categories[decision?.category];
+    if(stage==='branch'&&content){
+      intro=`쉽게 말하면, ${decision.group==='super'?content.plain:content.poor}`;
+      sources=decision.group==='super'?content.superSources.map(id=>support.sources[id]):[{...support.sources.lexicon,detail:content.poorSection}];
+    }else intro='느낌을 정확한 용어로 맞힐 필요는 없어요. 직접 느낀 인상을 들려주세요.';
+  }
+  const question=stage==='cooled'?support.tasting.cooledQuestion:support.tasting.branchQuestion;
+  return {text:`${intro}\n\n${question} ${support.tasting.invitation}`,sources,
+    responseContext:{...context,type:'tasting-elaboration',phase:stage,reason:'broad-or-unspecified-tasting',initialGroup:decision?.group||null}};
+}
+
+export function tastingReflection(text,rules){
+  const context=predictionContext(text,rules);
+  if(context.intent==='skip')return '지금 느낀 인상은 여기까지 남겨둘게요.';
+  if(context.intent==='uncertain'||context.intent==='clarify')return '아직 이름을 붙이기 어려워도 괜찮아요. 지금의 인상을 그대로 남겨둘게요.';
+  return reflectStage(text);
 }
 
 export function predictionBridge(text,rules){

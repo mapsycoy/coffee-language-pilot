@@ -15,7 +15,7 @@ function start(){
 }
 
 test('broad predictions invite elaboration regardless of length, without suggesting flavor answers',()=>{
-  for(const text of ['뭔가 달콤할 거 같아요..','고소해요','상큼할 것 같아요','맛있겠어요','부드러울 것 같아요','메뉴 이름을 보니 왠지 달콤할 것 같은데 지금 생각으로는 아무래도 달콤한 맛이 날 것 같아요']){
+  for(const text of ['뭔가 달콤할 거 같아요..','글쎄요 뭔가 달콤하고 살짝 쌉쌀할 거 같아요.','달콤하고 쓸 것 같아요','달콤하고 상큼해요','은은하게 달 것 같아요','잘 모르겠지만 달콤할 것 같아요','고소해요','상큼할 것 같아요','맛있겠어요','부드러울 것 같아요','메뉴 이름을 보니 왠지 달콤할 것 같은데 지금 생각으로는 아무래도 달콤한 맛이 날 것 같아요']){
     const reply=predictionPrompt(text,BRANCH_RULES);
     assert.ok(reply,text);assert.ok(reply.text.includes(text));
     assert.ok(reply.text.includes('떠오르지 않으면 넘어가도 괜찮아요.'));
@@ -28,7 +28,7 @@ test('broad predictions invite elaboration regardless of length, without suggest
 });
 
 test('a short concrete reference or richer description needs no extra prompt; uncertainty and refusal are respected',()=>{
-  for(const text of ['헤이즐넛','초콜릿','요거트','달콤하고 상큼해요','산미가 강하고 끝맛이 쓸 것 같아요','은은하게 달 것 같아요','잘 모르겠어요','안 떠올라요','떠오르지 않아요','생각이 안 나요','말하기 어려워요','안 떠오르니 넘어갈게요','다음으로 갈게요']){
+  for(const text of ['헤이즐넛','초콜릿','요거트','산미가 강하고 끝맛이 쓸 것 같아요','입안이 매끈할 것 같아요','잘 모르겠어요','안 떠올라요','떠오르지 않아요','생각이 안 나요','말하기 어려워요','안 떠오르니 넘어갈게요','다음으로 갈게요']){
     assert.equal(predictionPrompt(text,BRANCH_RULES),null,text);
     assert.equal(send(start(),text).stage,'first',text);
   }
@@ -48,7 +48,7 @@ test('one elicitation stays before tasting, then accepts any reply without chang
     assert.equal(branch.messages.find(m=>m.id===branch.branchDecision.sourceMessageId).text,'고소해요');
     const cooled=send(branch,'땅콩 같아요');
     assert.equal(cooled.stage,'cooled');assert.deepEqual(cooled.branchDecision,branch.branchDecision);
-    const post=send(cooled,'달콤해요');assert.equal(post.stage,'post');
+    const post=send(cooled,'꿀 같아요');assert.equal(post.stage,'post');
     assert.equal(send(post,'달콤할 것 같아요').mode,'ended');
   }
 });

@@ -1,13 +1,13 @@
 const randomUUID=()=>globalThis.crypto.randomUUID();
 import { BRANCH_RULES, classifyFlavor, branchResponse } from './branch-rules.js';
-import { DIALOGUE_SUPPORT, supportedBranch, followUpBridge, reflectStage, predictionPrompt, predictionBridge } from './dialogue-support.js';
+import { DIALOGUE_SUPPORT, supportedBranch, followUpBridge, reflectStage, predictionPrompt, predictionBridge, tastingPrompt, tastingReflection } from './dialogue-support.js';
 
 export class ChatError extends Error {
   constructor(message,status=400) { super(message); this.status=status; }
 }
 const fail=(condition,message,status=400)=>{if(condition)throw new ChatError(message,status);};
 export function createRoom({id,code,participant,menus,script,at,isTest=false}) {
-  return {schema:6,id,code,participant,isTest,menus:structuredClone(menus),scriptVersion:script.version,script:structuredClone(script),dialogueSupport:structuredClone(DIALOGUE_SUPPORT),
+  return {schema:7,id,code,participant,isTest,menus:structuredClone(menus),scriptVersion:script.version,script:structuredClone(script),dialogueSupport:structuredClone(DIALOGUE_SUPPORT),
     branchRules:structuredClone(BRANCH_RULES),branchDecision:null,skippedStages:[],
     revision:0,started:false,stage:'pre',mode:'bot',
     createdAt:at,updatedAt:at,endedAt:null,messages:[],events:[],requests:[]};
@@ -26,6 +26,14 @@ function guide(s,source,at){
   append(s,'script',reply.text,at,{scriptKey:'branch',branchDecision:decision,sources:reply.sources,responseContext:reply.responseContext,supportVersion:s.dialogueSupport?.version});
 }
 function advance(s,at,source) {
+  if(['branch','cooled'].includes(s.stage)&&s.dialogueSupport?.tasting){
+    const prompt=tastingPrompt(source.text,s.stage,s.branchDecision,s.branchRules,s.dialogueSupport);
+    if(prompt){
+      const phase=s.stage;s.stage=`${phase}_detail`;
+      append(s,'script',prompt.text,at,{scriptKey:`${phase}Detail`,sourceMessageId:source.id,sources:prompt.sources,responseContext:prompt.responseContext,supportVersion:s.dialogueSupport.version});
+      return;
+    }
+  }
   if(s.stage==='pre'||s.stage==='pre_detail') {
     const prompt=s.stage==='pre'&&s.dialogueSupport?.prediction?predictionPrompt(source.text,s.branchRules,s.dialogueSupport):null;
     if(prompt){
@@ -39,7 +47,7 @@ function advance(s,at,source) {
     bot(s,'first',at);
   }
   else if(s.stage==='first') {s.stage='branch';guide(s,source,at);}
-  else if(s.stage==='branch') {
+  else if(s.stage==='branch'||s.stage==='branch_detail') {
     s.stage='cooled';
     if(s.dialogueSupport){
       const initial=s.messages.find(m=>m.id===s.branchDecision?.sourceMessageId)?.text||'';
@@ -48,8 +56,8 @@ function advance(s,at,source) {
     }else bot(s,'cooledGuide',at);
     bot(s,'cooled',at);
   }
-  else if(s.stage==='cooled') {
-    if(s.dialogueSupport)append(s,'script',`${reflectStage(source.text)}\n\n${s.script.explanation}`,at,{scriptKey:'explanation',sourceMessageId:source.id});
+  else if(s.stage==='cooled'||s.stage==='cooled_detail') {
+    if(s.dialogueSupport)append(s,'script',`${s.dialogueSupport.tasting?tastingReflection(source.text,s.branchRules):reflectStage(source.text)}\n\n${s.script.explanation}`,at,{scriptKey:'explanation',sourceMessageId:source.id});
     else bot(s,'explanation',at);
     if(s.menus[1]?.name?.trim()){s.stage='post';bot(s,'post',at);menu(s,1,at);}
     else{s.skippedStages.push({stage:'post',reason:'menu-not-configured',at});finish(s,at);}

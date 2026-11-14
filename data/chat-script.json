@@ -1,5 +1,5 @@
 {
-  "version": "scripted-tasting-rp3-2026-11-14-v2",
+  "version": "scripted-tasting-rp3-2026-11-14-v3",
   "greeting": "안녕하세요, {participant}님! 오늘의 커피를 소개해 드릴게요.",
   "pre": "이 커피는 어떤 맛일까요? 맛을 예상해서 표현해 보세요.",
   "firstGuide": "이제 커피를 드릴게요. 향을 먼저 맡은 후에 한번 드셔 보세요.",
@@ -9,5 +9,5 @@
   "explanation": "온도에 따라 커피의 향과 맛이 다르게 느껴질 수 있어요. 방금 느낀 변화와 함께 살펴보세요.",
   "post": "이번에는 새로운 커피 메뉴를 보여 드릴게요. 이 커피의 맛은 어떨까요?",
   "complete": "오늘 실험은 여기까지예요. 참여해 주셔서 감사합니다.",
-  "stages": {"pre":"사전 맛 예상","pre_detail":"사전 맛 예상 · 추가 표현","first":"첫 시음","branch":"분기 안내","cooled":"식힌 후 시음","post":"사후 맛 예상","complete":"종료"}
+  "stages": {"pre":"사전 맛 예상","pre_detail":"사전 맛 예상 · 추가 표현","first":"첫 시음","branch":"분기 안내","branch_detail":"분기 안내 후 · 추가 표현","cooled":"식힌 후 시음","cooled_detail":"식힌 후 시음 · 추가 표현","post":"사후 맛 예상","complete":"종료"}
 }
