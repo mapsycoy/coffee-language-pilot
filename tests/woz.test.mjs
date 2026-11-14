@@ -72,7 +72,7 @@ test('manual pause stops the timer and microphone, survives visibility sync, and
     '#voice-status':{},
     '[data-action="voice-mock-mic"]':{setAttribute(name,value){this[name]=value;}},
     '[data-action="voice-pause-toggle"]':{},
-    '.voice-orb':{isConnected:false},
+    '.voice-orb':{isConnected:false,dataset:{},setAttribute(name,value){this[name]=value;}},
   };
   const root={dataset:{},querySelector:selector=>elements[selector]};
   const options={open:true,querySelector:()=>({focus(){}})};

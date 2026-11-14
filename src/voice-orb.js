@@ -37,19 +37,20 @@ export function createVoiceOrb() {
   }
   function draw(time, animated = true) {
     if (!element?.isConnected) return;
-    const speaking = status === 'speaking', listening = status === 'listening';
-    // Speaking uses broad, syllable-like swells; listening keeps its quiet contour.
-    const energy = !animated ? 0 : speaking ? 22 + Math.sin(time*3.3)*8 + Math.sin(time*6)*4 : listening ? 3 + pulse*6 : 1.6;
-    const breath = !animated ? 0 : speaking ? Math.sin(time*3.3)*7 + Math.sin(time*6)*3 : Math.sin(time*1.3)*1.2;
-    const motionTime = speaking ? time*1.35 : time;
-    const shape = contour(153 + breath,energy,motionTime);
+    const speaking = status === 'speaking', listening = status === 'listening', thinking = status === 'processing';
+    // Thinking gathers inward with a slow circulating sheen; speech opens into larger swells.
+    const energy = !animated ? (thinking?7:0) : speaking ? 22 + Math.sin(time*3.3)*8 + Math.sin(time*6)*4 : thinking ? 12 + Math.sin(time*2.2)*4 : listening ? 3 + pulse*6 : 1.6;
+    const breath = !animated ? 0 : speaking ? Math.sin(time*3.3)*7 + Math.sin(time*6)*3 : thinking ? Math.sin(time*2.2)*3.5 : Math.sin(time*1.3)*1.2;
+    const motionTime = speaking ? time*1.35 : thinking ? time*.65 : time;
+    const radius = thinking ? 142 : 153;
+    const shape = contour(radius + breath,energy,motionTime);
     for (const selector of ['.orb-mask','.orb-surface','.orb-rim']) element.querySelector(selector).setAttribute('d',shape);
-    element.querySelector('.orb-shimmer').setAttribute('d',contour(149 + breath,energy*.9,motionTime+.2));
+    element.querySelector('.orb-shimmer').setAttribute('d',contour(radius-4 + breath,energy*.9,motionTime+.2));
     element.querySelector('.orb-aura').setAttribute('d',contour(160 + breath,energy*1.25,motionTime,-.25));
     element.querySelector('.orb-contour-inner').setAttribute('d',contour(163 + breath,energy*1.15,motionTime,-.4));
-    element.querySelector('.orb-contour-outer').setAttribute('d',contour(174 + breath,energy*.9,motionTime,-.9));
-    element.querySelector('.orb-flow').setAttribute('transform','rotate('+(animated ? speaking ? Math.sin(time*.8)*14 : Math.sin(time*.45)*7 : 0)+' 200 200)');
-    element.style.setProperty('--orb-energy',String(animated ? (speaking ? .9 : .4 + pulse*.5) : .15));
+    element.querySelector('.orb-contour-outer').setAttribute('d',contour(174 + breath,energy*.9,motionTime,thinking?-time*.9:-.9));
+    element.querySelector('.orb-flow').setAttribute('transform','rotate('+(animated ? thinking ? time*42 : speaking ? Math.sin(time*.8)*14 : Math.sin(time*.45)*7 : 0)+' 200 200)');
+    element.style.setProperty('--orb-energy',String(animated ? (speaking ? .9 : thinking ? .65 + Math.sin(time*2.2)*.2 : .4 + pulse*.5) : .15));
     pulse *= .96;
   }
   function animate(timestamp) {
@@ -69,6 +70,8 @@ export function createVoiceOrb() {
     update(nextElement,nextStatus,transcript = '') {
       const changed = element !== nextElement || status !== nextStatus;
       element = nextElement; status = nextStatus;
+      if(element){element.dataset.state=status;element.setAttribute('role','img');element.setAttribute('aria-label',status==='processing'?'답변을 준비하는 중':status==='speaking'?'답변하는 중':status==='listening'?'입력하는 중':'시음 대화');}
+      if(changed){start=0;previous=0;}
       if (transcript && transcript !== lastTranscript) pulse = 1;
       lastTranscript = transcript;
       if (changed || (!frame && active())) syncMotion();

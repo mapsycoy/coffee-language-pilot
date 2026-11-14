@@ -6,11 +6,13 @@ import { enterParticipant } from './participant-entry.js';
 import { FIRST_COFFEE_NAME, coffeeMenuMarkup } from './coffee-menu.js';
 import { conversationCsv } from './chat-export.js';
 import { createTestChat } from './test-chat.js';
+import { presentReply } from './reply-transition.js';
 const $=(s,r=document)=>r.querySelector(s);
 const e=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const admin=/^\/admin\/?$/.test(location.pathname),orb=createVoiceOrb();
 let room=null,rooms=[],loggedIn=false,generation=0,busy=false,ready=null,wheel=null,pollTimer,orbTimer,listKey='',pending=null;
 let showArchived=false,testChat=null;
+let replyPending=false,orbMode='woz';
 let viewStorage;try{viewStorage=sessionStorage;}catch{}
 const wheelState=loadWheelView(viewStorage);
 function notice(message){$('#notice').textContent=message;}
@@ -20,7 +22,7 @@ async function api(action,body){
   if(!r.ok){const error=new Error(data.error||'다시 시도해 주세요.');error.status=r.status;throw error;}return data;
 }
 function page(content,cls=''){$('#app').innerHTML=pageMarkup(content,cls,admin);$('#app').dataset.view='';}
-function setOrb(mode='woz'){orb.update($('.voice-orb'),document.hidden?'paused':mode,$('#message-input')?.value||'');}
+function setOrb(mode='woz'){orbMode=replyPending?'processing':mode;orb.update($('.voice-orb'),document.hidden?'paused':orbMode,$('#message-input')?.value||'');}
 function speak(){clearTimeout(orbTimer);setOrb('speaking');orbTimer=setTimeout(()=>setOrb(room?.ended?'paused':$('#message-input')?.value?'listening':'woz'),2200);}
 function messagesMarkup(messages,forAdmin=false){return messages.map(m=>{
   const own=forAdmin?m.author==='participant':m.side==='participant';
@@ -38,8 +40,9 @@ function renderMessages(next,forAdmin=false){
 function participantShell(){if(!$('#message-form'))page(participantMarkup(),'chat-page');setOrb();}
 function updateParticipant(next){
   room=next;renderMessages(next);
-  $('#message-input').disabled=next.ended;$('.send-button').disabled=next.ended||busy;
-  $('#chat-status').innerHTML=next.isTest?'<button class="test-restart" data-action="test-again">처음부터 테스트</button>':'';
+  $('#message-input').disabled=next.ended||replyPending;$('.send-button').disabled=next.ended||busy;
+  $('.participant-chat').setAttribute('aria-busy',String(replyPending));
+  $('#chat-status').innerHTML=(replyPending?'<span class="sr-only">답변을 준비하는 중</span>':'')+(next.isTest?`<button class="test-restart" data-action="test-again" ${busy?'disabled':''}>처음부터 테스트</button>`:'');
   $('#message-input').placeholder=next.stage==='branch'?'안내를 보고 떠오르는 생각을 이야기해 주세요.':'느낀 맛을 이야기해 주세요.';
   if(next.ended){
     const log=$('#messages');
@@ -48,7 +51,7 @@ function updateParticipant(next){
       log.insertAdjacentHTML('beforeend','<p id="chat-ended" class="chat-end-note" data-message="conversation-ended">대화가 종료되었습니다.</p>');
       if(nearEnd)log.scrollTop=log.scrollHeight;
     }
-    setOrb('paused');
+    if(orbMode!=='speaking')setOrb('paused');
   }
 }
 function updateJoinButton(){
@@ -81,7 +84,7 @@ async function refreshJoinCodes(){
   updateJoinButton();
 }
 function joinPage(){
-  room=null;
+  room=null;replyPending=false;
   page(`<div class="chat-heading">${backLinkMarkup()}</div><section class="join-panel"><h1>시음 대화</h1><form id="join-form"><label for="join-code">참여 코드</label><select id="join-code" name="code" aria-describedby="join-help" required disabled><option value="">참여 코드를 불러오는 중</option></select><p id="join-help" class="join-help" role="status"></p><button id="join-retry" class="text-button" type="button" data-action="retry-codes" hidden>다시 불러오기</button></form></section>`,'chat-page');
   void refreshJoinCodes();startPolling();
 }
@@ -104,17 +107,37 @@ function startPolling(){clearTimeout(pollTimer);if(room?.isTest)return;const tic
   if(ticket!==generation)return;
   if(!document.hidden&&!busy){try{
     if(++ticks%3===0){if(admin&&loggedIn)await refreshList();else if($('#join-form'))await refreshJoinCodes();}
-    if(room){const id=room.id,revision=room.revision;const data=await api((admin?'admin-room&id='+id:'room')+'&revision='+revision);if(ticket!==generation)return;if(data.room&&room?.id===id&&data.room.revision>=(room?.revision??0)){admin?updateAdmin(data.room):updateParticipant(data.room);}if($('#notice').textContent.startsWith('연결을 확인'))notice('');}
+    if(room){const id=room.id,revision=room.revision;const data=await api((admin?'admin-room&id='+id:'room')+'&revision='+revision);if(ticket!==generation)return;if(!busy&&data.room&&room?.id===id&&data.room.revision>=(room?.revision??0)){admin?updateAdmin(data.room):updateParticipant(data.room);}if(!busy&&$('#notice').textContent.startsWith('연결을 확인'))notice('');}
   }catch(error){if(ticket!==generation)return;if(!admin&&room&&error.status===404){++generation;pending=null;orb.update(null,'paused');joinPage();notice(error.message);return;}notice(error.status===401?'로그인이 만료되었습니다. 새로고침 후 다시 입장해 주세요.':'연결을 확인하고 있어요. 입력 내용은 유지됩니다.');}}
   if(ticket===generation)pollTimer=setTimeout(poll,1500);
 };pollTimer=setTimeout(poll,1500);}
 async function beginTest(){const data=await api('test-config');testChat=createTestChat(data.config);return {room:testChat.snapshot()};}
-async function command(type,extra={}){if(testChat&&room?.isTest){updateParticipant(testChat.send(extra.text,room.stage));return;}const signature=JSON.stringify({id:room.id,type,...extra});if(pending?.signature!==signature)pending={signature,requestId:crypto.randomUUID()};const data=await api(admin?'admin-command':'command',{id:room.id,type,requestId:pending.requestId,revision:room.revision,stage:room.stage,...extra});pending=null;admin?updateAdmin(data.room):updateParticipant(data.room);}
+async function loadCommand(type,extra={}){if(testChat&&room?.isTest)return testChat.send(extra.text,room.stage);const signature=JSON.stringify({id:room.id,type,...extra});if(pending?.signature!==signature)pending={signature,requestId:crypto.randomUUID()};const request=pending,data=await api(admin?'admin-command':'command',{id:room.id,type,requestId:request.requestId,revision:room.revision,stage:room.stage,...extra});if(pending===request)pending=null;return data.room;}
+async function command(type,extra={}){const next=await loadCommand(type,extra);admin?updateAdmin(next):updateParticipant(next);}
+async function sendParticipantMessage(text){
+  if(!text.trim())return;
+  const ticket=generation,id=room.id,input=$('#message-input'),known=new Set(room.messages.map(m=>m.id)),draftId='sending-'+crypto.randomUUID();
+  const isCurrent=()=>ticket===generation&&room?.id===id&&input.isConnected;
+  clearTimeout(orbTimer);replyPending=true;setOrb('processing');updateParticipant(room);
+  renderMessages({...room,messages:[...room.messages,{id:draftId,side:'participant',text:text.trim()}]});
+  input.value='';input.style.height='';
+  try{
+    await presentReply({load:()=>loadCommand('message',{text}),isCurrent,
+      onAccepted:next=>{
+        const accepted=next.messages.find(m=>m.side==='participant'&&!known.has(m.id)),draft=$(`[data-message="${draftId}"]`);
+        if(accepted&&draft)draft.dataset.message=accepted.id;else draft?.remove();
+        renderMessages({...room,messages:next.messages.filter(m=>m.side==='participant'||known.has(m.id))});
+      },
+      onReply:next=>{replyPending=false;updateParticipant(next);}
+    });
+  }catch(error){if(isCurrent()){$(`[data-message="${draftId}"]`)?.remove();input.value=text;setOrb('listening');}throw error;}
+  finally{if(isCurrent()){replyPending=false;if(orbMode==='processing')setOrb(input.value?'listening':'woz');}}
+}
 function download(name,content,type){const url=URL.createObjectURL(new Blob([content],{type})),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),5000);}
 async function exportData(csv){const data=await api('admin-export&id='+room.id),name='시음-'+room.participant.replace(/[^\p{L}\p{N}_-]/gu,'_');if(!csv){download(name+'.json',JSON.stringify(data,null,2),'application/json');return;}
   download(name+'.csv',conversationCsv(data),'text/csv;charset=utf-8');
 }
-async function route(){const ticket=++generation;clearTimeout(pollTimer);clearTimeout(orbTimer);orb.update(null,'paused');wheel?.destroy();room=null;pending=null;testChat=null;
+async function route(){const ticket=++generation;busy=false;replyPending=false;clearTimeout(pollTimer);clearTimeout(orbTimer);orb.update(null,'paused');wheel?.destroy();room=null;pending=null;testChat=null;
   if(admin){try{await refreshList();if(ticket!==generation)return;loggedIn=true;dashboard();startPolling();}catch{if(ticket===generation)loginPage();}return;}
   if(location.hash==='#chat'){
     await enterParticipant({load:()=>api('room'),isCurrent:()=>ticket===generation,
@@ -130,15 +153,15 @@ async function route(){const ticket=++generation;clearTimeout(pollTimer);clearTi
   }else home();
 }
 document.addEventListener('submit',async event=>{
-  event.preventDefault();if(busy)return;const form=event.target,values=Object.fromEntries(new FormData(form));busy=true;
+  event.preventDefault();if(busy)return;const ticket=generation,form=event.target,values=Object.fromEntries(new FormData(form));busy=true;
   const submit=$('button[type="submit"]',form);if(submit)submit.disabled=true;
   try{notice('');
     if(form.id==='login-form'){await api('admin-login',values);loggedIn=true;form.reset();await refreshList();dashboard();startPolling();}
     if(form.id==='join-form'){if(form.dataset.joinCode!==values.code){form.dataset.joinCode=values.code;form.dataset.requestId=crypto.randomUUID();}updateJoinButton();$('#join-help').textContent='대화를 시작하고 있습니다.';const data=values.code==='TEST'?await beginTest():await api('join',{...values,requestId:form.dataset.requestId});if(form.isConnected){participantShell();updateParticipant(data.room);startPolling();}}
     if(form.id==='settings-form'){await api('admin-settings',values);notice('공통 메뉴를 저장했습니다.');}
-    if(form.id==='message-form'){await command('message',{text:values.text});const input=$('#message-input');input.value='';input.style.height='';if(!admin&&room.messages.at(-1)?.side==='participant')setOrb('woz');input.focus();}
-  }catch(error){notice(error.message);if(form.id==='join-form'&&form.isConnected){$('#join-code').value='';if(error.status===409)delete form.dataset.joinCode;await refreshJoinCodes();}if(!admin&&room&&error.status===404){++generation;pending=null;orb.update(null,'paused');joinPage();notice(error.message);}if(error.status===409&&room){try{const data=await api(admin?'admin-room&id='+room.id:'room');admin?updateAdmin(data.room):updateParticipant(data.room);}catch{}}}
-  finally{busy=false;if(submit?.isConnected)submit.disabled=false;updateJoinButton();if(room){admin?updateAdmin(room):updateParticipant(room);}}
+    if(form.id==='message-form')await sendParticipantMessage(values.text);
+  }catch(error){if(ticket!==generation)return;notice(error.message);if(form.id==='join-form'&&form.isConnected){$('#join-code').value='';if(error.status===409)delete form.dataset.joinCode;await refreshJoinCodes();}if(!admin&&room&&error.status===404){pending=null;orb.update(null,'paused');joinPage();notice(error.message);}if(error.status===409&&room){try{const data=await api(admin?'admin-room&id='+room.id:'room');if(ticket===generation){admin?updateAdmin(data.room):updateParticipant(data.room);}}catch{}}}
+  finally{if(ticket===generation){busy=false;if(submit?.isConnected)submit.disabled=false;updateJoinButton();if(room){admin?updateAdmin(room):updateParticipant(room);}if(form.id==='message-form'&&form.isConnected&&!room?.ended)$('#message-input').focus({preventScroll:true});}}
 });
 document.addEventListener('click',async event=>{
   if(busy&&event.target.closest('a'))event.preventDefault();const target=event.target.closest('[data-action],[data-room]');if(!target||busy)return;const action=target.dataset.action;
@@ -161,10 +184,10 @@ document.addEventListener('click',async event=>{
 document.addEventListener('input',event=>{if(event.target.id==='message-input'){event.target.style.height='auto';event.target.style.height=Math.min(event.target.scrollHeight,140)+'px';setOrb(event.target.value?'listening':'woz');}});
 document.addEventListener('change',event=>{if(event.target.id==='join-code'&&event.target.value&&!busy&&!event.target.selectedOptions[0]?.disabled)event.target.form.requestSubmit();});
 document.addEventListener('keydown',event=>{if(event.target.id==='message-input'&&event.key==='Enter'&&!event.shiftKey&&!event.isComposing){event.preventDefault();if(event.target.value.trim()&&!busy)event.target.form.requestSubmit();}});
-document.addEventListener('visibilitychange',()=>{setOrb(document.hidden?'paused':room?.ended?'paused':$('#message-input')?.value?'listening':'woz');if(!document.hidden&&$('#join-form'))void refreshJoinCodes();});
+document.addEventListener('visibilitychange',()=>{setOrb(orbMode);if(!document.hidden&&$('#join-form'))void refreshJoinCodes();});
 window.addEventListener('hashchange',()=>route().catch(error=>notice(error.message)));
 window.addEventListener('pagehide',()=>{++generation;orb.update(null,'paused');clearTimeout(pollTimer);});
-window.addEventListener('pageshow',event=>{if(event.persisted){if(room?.isTest){void route().catch(error=>notice(error.message));return;}if(room||(admin&&loggedIn)||$('#join-form'))startPolling();if($('#join-form'))void refreshJoinCodes();setOrb(room?.ended?'paused':'woz');}});
+window.addEventListener('pageshow',event=>{if(event.persisted){if(room?.isTest||replyPending){void route().catch(error=>notice(error.message));return;}if(room||(admin&&loggedIn)||$('#join-form'))startPolling();if($('#join-form'))void refreshJoinCodes();setOrb(room?.ended?'paused':'woz');}});
 // Server readiness must never hold up the first screen or redraw a mounted view.
 void api('status').then(data=>{ready=data.ready;for(const button of document.querySelectorAll('#login-form button[type="submit"]'))button.disabled=busy||!ready;updateJoinButton();}).catch(()=>{});
 await route().catch(error=>{page('<p class="loading">화면을 불러오지 못했습니다.</p>');notice(error.message);});
