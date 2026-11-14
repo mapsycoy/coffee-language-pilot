@@ -39,8 +39,8 @@ export function createChatHandler({env=process.env,store=createChatStore(env),sc
       };
       const body=req.method==='POST'?await read():{};
       if(action==='join-options'&&req.method==='GET') {
-        const rooms=(await store.list()).sort((a,b)=>Number(a.mode==='ended')-Number(b.mode==='ended')||b.createdAt.localeCompare(a.createdAt));
-        send(200,{codes:rooms.slice(0,200).map(s=>({code:s.code,ended:s.mode==='ended'}))});return;
+        const rooms=(await store.list()).sort((a,b)=>Number(a.mode==='ended')-Number(b.mode==='ended')||(a.participantCode||a.code).localeCompare(b.participantCode||b.code,undefined,{numeric:true}));
+        send(200,{codes:rooms.slice(0,200).map(s=>({code:s.participantCode||s.code,ended:s.mode==='ended'}))});return;
       }
       if(action==='admin-login'&&req.method==='POST') {
         if(!await store.rate('login:'+ip,12))throw new ChatError('잠시 후 다시 시도해 주세요.',429);
@@ -50,7 +50,7 @@ export function createChatHandler({env=process.env,store=createChatStore(env),sc
       if(action==='join'&&req.method==='POST') {
         if(!await store.rate('join:'+ip,30))throw new ChatError('잠시 후 다시 시도해 주세요.',429);
         const code=String(body.code||'').replace(/[ -]/g,'').toUpperCase();
-        if(!/^[A-Z2-7]{10}$/.test(code))throw new ChatError('참여 코드를 확인해 주세요.',404);
+        if(!/^P\d{2,}$/.test(code)&&!/^[A-Z2-7]{10}$/.test(code))throw new ChatError('참여 코드를 확인해 주세요.',404);
         const id=await store.byCode(code);if(!id)throw new ChatError('참여 코드를 확인해 주세요.',404);
         const actor={role:'participant',id,exp:Date.now()+86400000};
         const room=await store.get(id);if(!room||room.mode==='ended')throw new ChatError('종료된 대화입니다.',409);
@@ -70,7 +70,7 @@ export function createChatHandler({env=process.env,store=createChatStore(env),sc
       if(action==='admin-logout'&&req.method==='POST'){setCookie('admin','',0);send(200,{ok:true});return;}
       if(action==='admin-list'&&req.method==='GET') {
         const rooms=(await store.list()).sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
-        send(200,{rooms:rooms.slice(0,200).map(s=>({id:s.id,code:s.code,participant:s.participant,stage:s.stage,stageLabel:s.script.stages[s.stage],mode:s.mode,started:s.started,updatedAt:s.updatedAt,createdAt:s.createdAt}))});return;
+        send(200,{rooms:rooms.slice(0,200).map(s=>({id:s.id,code:s.participantCode||s.code,participant:s.participant,stage:s.stage,stageLabel:s.script.stages[s.stage],mode:s.mode,started:s.started,updatedAt:s.updatedAt,createdAt:s.createdAt}))});return;
       }
       if(action==='admin-create'&&req.method==='POST') {
         if(!await store.rate('create:'+actor.id,20))throw new ChatError('잠시 후 다시 시도해 주세요.',429);

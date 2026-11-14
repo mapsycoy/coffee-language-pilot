@@ -77,7 +77,7 @@ export function applyCommand(current,command,actor,at=new Date().toISOString()) 
   return s;
 }
 export function publicRoom(s,admin=false,operatorId=null) {
-  if(admin)return {id:s.id,code:s.code,participant:s.participant,menus:s.menus,revision:s.revision,started:s.started,
+  if(admin)return {id:s.id,code:s.participantCode||s.code,participant:s.participant,menus:s.menus,revision:s.revision,started:s.started,
     stage:s.stage,mode:s.mode,pendingReply:s.pendingReply,branch:s.branch,createdAt:s.createdAt,updatedAt:s.updatedAt,
     endedAt:s.endedAt,messages:s.messages,canControl:s.mode!=='manual'||s.owner===operatorId,
     stages:s.script.stages,branches:s.script.branches};
@@ -86,6 +86,6 @@ export function publicRoom(s,admin=false,operatorId=null) {
       side:m.author==='participant'?'participant':'barista',text:m.text,at:m.at,kind:m.kind,menu:m.menu}))};
 }
 export function exportRoom(s) {
-  return {schema:s.schema,id:s.id,participant:s.participant,menus:s.menus,scriptVersion:s.scriptVersion,
+  return {schema:s.schema,id:s.id,participantCode:s.participantCode,participant:s.participant,menus:s.menus,scriptVersion:s.scriptVersion,
     script:s.script,createdAt:s.createdAt,endedAt:s.endedAt,stage:s.stage,messages:s.messages,events:s.events};
 }

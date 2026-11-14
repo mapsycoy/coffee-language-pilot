@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile, mkdtemp, rm } from 'node:fs/promises';
+import { readFile, writeFile, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -80,6 +80,7 @@ test('HTTP authentication, private rooms, intervention, reconnection and export 
     const create={requestId:randomUUID(),participant:'P01',firstMenu:FIRST_COFFEE_NAME,postMenu:'메뉴 B'};
     assert.equal((await call('admin-create',create,'',{Origin:'https://attacker.test'})).status,403);
     const created=await(await call('admin-create',create,ac)).json();assert.ok(created.room.code);
+    assert.equal(created.room.code,'P01');
     assert.deepEqual(created.room.menus,[{name:FIRST_COFFEE_NAME,spectrum:CHAMPAGNE_SPECTRUM},{name:'메뉴 B'}]);
     assert.deepEqual(await(await call('join-options')).json(),{codes:[{code:created.room.code,ended:false}]});
     const repeat=await(await call('admin-create',create,ac)).json();assert.equal(repeat.room.id,created.room.id);
@@ -115,4 +116,18 @@ test('joining rechecks completion after lookup and never issues a session for a 
     const response=await fetch('http://127.0.0.1:'+server.address().port+'/?action=join',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:live.code})});
     assert.equal(response.status,409);assert.equal(response.headers.get('set-cookie'),null);assert.equal(writes,0);
   }finally{await new Promise(r=>server.close(r));}
+});
+
+test('participant numbers migrate legacy rooms in order, remain stable and are never reused after completion',async()=>{
+  const dir=await mkdtemp(join(tmpdir(),'coffee-chat-codes-'));
+  const old={...start(),createdAt:'2026-01-01T00:00:00.000Z'},later={...make(),code:'BCDEFGHJKL',createdAt:'2026-01-02T00:00:00.000Z'};
+  try{
+    await writeFile(join(dir,later.id+'.json'),JSON.stringify(later));await writeFile(join(dir,old.id+'.json'),JSON.stringify(old));
+    const store=createChatStore({CHAT_LOCAL_DIR:dir}),rooms=await store.list();
+    assert.equal(rooms.find(s=>s.id===old.id).participantCode,'P01');assert.equal(rooms.find(s=>s.id===later.id).participantCode,'P02');
+    assert.equal(await store.byCode('P01'),old.id);assert.deepEqual((await store.get(old.id)).messages,old.messages);
+    const ended=act(await store.get(old.id),'end');assert.ok(await store.compareAndSet(old.id,old.revision,ended));
+    const next={...make(),code:'CDEFGHJKLM',createdAt:'2026-01-03T00:00:00.000Z'};assert.ok(await store.create(next));assert.equal(next.participantCode,'P03');
+    const reopened=createChatStore({CHAT_LOCAL_DIR:dir});assert.equal((await reopened.get(old.id)).participantCode,'P01');assert.equal((await reopened.get(old.id)).mode,'ended');assert.equal(await reopened.byCode('P03'),next.id);
+  }finally{await rm(dir,{recursive:true,force:true});}
 });
