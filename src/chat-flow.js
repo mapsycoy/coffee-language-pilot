@@ -8,7 +8,7 @@ export class ChatError extends Error {
 }
 const fail=(condition,message,status=400)=>{if(condition)throw new ChatError(message,status);};
 export function createRoom({id,code,participant,menus,script,at,isTest=false}) {
-  return {schema:12,id,code,participant,isTest,menus:structuredClone(menus),scriptVersion:script.version,script:structuredClone(script),dialogueSupport:structuredClone(DIALOGUE_SUPPORT),
+  return {schema:13,id,code,participant,isTest,menus:structuredClone(menus),scriptVersion:script.version,script:structuredClone(script),dialogueSupport:structuredClone(DIALOGUE_SUPPORT),
     branchRules:structuredClone(BRANCH_RULES),branchDecision:null,skippedStages:[],
     revision:0,started:false,stage:'pre',mode:'bot',
     createdAt:at,updatedAt:at,endedAt:null,messages:[],events:[],requests:[]};
@@ -36,16 +36,20 @@ function maybeElicit(s,phase,source,at,history,{questionAlreadySent=false}={}){
   if(progress.round>=policy.maxPrompts)return false;
   const {context}=expressionDetail(source.text,s.branchRules,support.prediction);
   if(context.intent==='skip')return false;
-  if(context.intent==='uncertain'){
+  if(context.intent==='uncertain'&&policy.mode!=='direct'){
     if(progress.helpOffered)return false;
     progress.helpOffered=true;s.stage=`${phase}_help`;
     s.elicitationHelp={phase,sourceMessageId:source.id,choices:helpChoices(policy,phase)};
     if(!questionAlreadySent)append(s,'script',policy.helpQuestion,at,{scriptKey:'helpChoice',sourceMessageId:source.id,responseContext:{...context,type:'help-choice',phase},supportVersion:support.version});
     return true;
   }
+  if(context.intent==='uncertain'&&policy.mode==='direct'){
+    const prompt=observationPrompt({source,phase,round:progress.round+1,context,support,history,lastFocus:progress.lastFocus,includeInformation:s.branchDecision?.group==='poor'});
+    queueElicitation(s,phase,source,prompt,at);return true;
+  }
   const existing=phase==='pre'?predictionPrompt(source.text,s.branchRules,support,history):tastingPrompt(source.text,phase,s.branchDecision,s.branchRules,support,history);
   if(!existing)return false;
-  const prompt=(phase==='pre'&&progress.round===0)||context.intent==='clarify'?existing:observationPrompt({source,phase,round:progress.round+1,context,support,history,lastFocus:progress.lastFocus});
+  const prompt=(phase==='pre'&&progress.round===0)||context.intent==='clarify'?existing:observationPrompt({source,phase,round:progress.round+1,context,support,history,lastFocus:progress.lastFocus,includeInformation:s.branchDecision?.group==='poor'});
   queueElicitation(s,phase,source,prompt,at);return true;
 }
 function guide(s,source,at){
@@ -55,7 +59,7 @@ function guide(s,source,at){
   let ending,observation,needsHelp=false;
   if(hasElicitation(s)){
     const support=s.dialogueSupport,{context}=expressionDetail(source.text,s.branchRules,support.prediction);
-    needsHelp=context.intent==='uncertain';
+    needsHelp=context.intent==='uncertain'&&support.elicitation.mode!=='direct';
     if(needsHelp)ending=support.elicitation.helpQuestion;
     else if(context.intent!=='clarify'&&tastingPrompt(source.text,'branch',decision,s.branchRules,support,history)){
       observation=observationPrompt({source,phase:'branch',round:1,context,support,history,acknowledge:false});ending=observation.text;

@@ -70,56 +70,49 @@ test('repeated vagueness changes the observation once, then reaches cooling with
   assert.equal(s.elicitationProgress.branch.round,2);
 });
 
-test('uncertain first tastes remain Poor or Super and offer help exactly once without a second question bubble',()=>{
+test('uncertainty stays in free-text conversation with two bounded observations and no help menu',()=>{
   for(const [text,group] of [['모르겠어요','poor'],['고소한지 모르겠어요','poor'],['아몬드인지 모르겠어요','super']]){
-    const s=first(text),m=s.messages.at(-1);assert.equal(s.stage,'branch_help');assert.equal(s.branchDecision.group,group);
-    assert.equal((m.text.match(/어떤 도움이 필요하세요/g)||[]).length,1);
-    assert.equal(s.messages.filter(m=>m.scriptKey==='helpChoice').length,0);
-    assert.deepEqual(publicRoom(s).help.choices.map(c=>c.id),['describe','observe','skip']);
+    let s=first(text);const decision=structuredClone(s.branchDecision);
+    assert.equal(s.stage,'branch');assert.equal(s.branchDecision.group,group);assert.equal(publicRoom(s).help,undefined);
+    assert.doesNotMatch(s.messages.at(-1).text,/어떤 도움이 필요|어디에 가까운|중 어디/);
+    for(let n=0;n<3&&s.stage!=='cooling';n++)s=send(s,'여전히 모르겠어요');
+    assert.equal(s.stage,'cooling');assert.deepEqual(s.branchDecision,decision);
+    assert.ok(s.elicitationProgress.branch.round<=2);assert.equal(s.messages.some(m=>m.kind==='help-choice'),false);
   }
 });
 
-test('word-finding and sensory uncertainty lead to different tasks without injecting a flavor answer',()=>{
-  const s=first('모르겠어요'),decision=structuredClone(s.branchDecision);
-  const describing=help(s,'describe'),observing=help(s,'observe');
-  assert.equal(describing.stage,'branch_detail');assert.equal(observing.stage,'branch_detail');
-  assert.match(describing.messages.at(-1).text,/닮은 음식이나 음료/);
-  assert.match(observing.messages.at(-1).text,/한 모금 더 마신 뒤.*입안에 남는 느낌/s);
-  assert.notEqual(describing.messages.at(-1).text,observing.messages.at(-1).text);
-  for(const next of [describing,observing]){
-    assert.doesNotMatch(next.messages.at(-1).text,/꿀|바닐라|아몬드|레몬|정답/);
-    const finished=send(next,'여전히 모르겠어요');assert.equal(finished.stage,'cooling');assert.deepEqual(finished.branchDecision,decision);
-    assert.equal(finished.elicitationProgress.branch.helpOffered,true);
+test('Poor information teaches a sensory distinction, cites its definition and does not explain the dictionary',()=>{
+  const examples=[['달콤해요','sweet','설탕물'],['써요','bitter','떫음'],['시큼해요','sour','레몬즙'],['고소해요','nutty','나무'],['구수해요','roasted','탄 향'],['과일 같아요','fruity','건포도'],['향긋해요','floral','생화'],['알싸해요','spicy','계피'],['부드러워요','texture','두께감'],['떫어요','dry','오그라'],['모르겠어요','generic','여운']];
+  for(const [text,topic,evidence] of examples){
+    const s=first(text),m=s.messages.at(-1);assert.equal(s.branchDecision.group,'poor');
+    assert.equal(m.responseContext.informationTopic,topic);assert.ok(m.text.includes(evidence),text);
+    assert.doesNotMatch(m.text,/WCR 감각 사전|공통된 용어|어떤 도움이 필요|중 어디|선택해/);
+    assert.equal(m.sources[0].id,'wcr-2017');assert.match(m.sources[0].detail,/p{1,2}\./);
+    assert.equal((m.text.match(/\?/g)||[]).length<=1,true,text);
   }
 });
 
-test('help after an observation uses the remaining prompt and never changes a recorded Super decision',()=>{
-  let s=first('아몬드 같아요');const decision=structuredClone(s.branchDecision);
-  s=send(s,'써요');assert.equal(s.stage,'branch_detail');
-  s=send(s,'잘 모르겠어요');assert.equal(s.stage,'branch_help');
-  s=help(s,'observe');assert.equal(s.stage,'branch_observe');assert.equal(s.elicitationProgress.branch.round,2);
-  s=send(s,'잘 모르겠어요');assert.equal(s.stage,'cooling');assert.deepEqual(s.branchDecision,decision);
+test('repeated uncertainty changes the sensory information instead of repeating a definition',()=>{
+  let s=first('모르겠어요');const source=s.branchDecision.sourceMessageId;
+  assert.equal(s.messages.at(-1).responseContext.informationTopic,'generic');
+  s=send(s,'모르겠어요');assert.equal(s.stage,'branch_observe');assert.equal(s.messages.at(-1).responseContext.informationTopic,'aroma');
+  assert.doesNotMatch(s.messages.at(-1).text,/여운이라고/);assert.match(s.messages.at(-1).text,/향을 한 번 더 맡아/);
+  s=send(s,'모르겠어요');assert.equal(s.stage,'cooling');assert.equal(s.branchDecision.sourceMessageId,source);
+  let bitter=first('써요');bitter=send(bitter,'써요');assert.doesNotMatch(bitter.messages.at(-1).text,/쓴맛은 혀로/);
 });
 
-test('prediction help never instructs a participant to taste or smell a coffee they have not received',()=>{
-  for(const choice of ['describe','observe']){
-    let s=send(start(),'모르겠어요');assert.equal(s.stage,'pre_help');
-    assert.match(publicRoom(s).help.choices[1].label,/어떤 맛일지/);
-    s=help(s,choice);assert.equal(s.stage,'pre_detail');
-    assert.doesNotMatch(s.messages.at(-1).text,/한 모금|마셔|삼킨|향을.*맡|잔에/);
-    s=send(s,'모르겠어요');assert.equal(s.stage,'first');
-  }
-  let s=send(start(),'달콤할 것 같아요');s=send(s,'달콤할 것 같아요');assert.equal(s.stage,'pre_observe');
-  assert.doesNotMatch(s.messages.at(-1).text,/한 모금|마셔|삼킨/);
-  assert.equal(send(s,'달콤할 것 같아요').stage,'first');
+test('prediction uncertainty gets an open question without tasting instructions or sensory teaching',()=>{
+  let s=send(start(),'모르겠어요');assert.equal(s.stage,'pre_detail');assert.equal(publicRoom(s).help,undefined);
+  assert.doesNotMatch(s.messages.at(-1).text,/한 모금|마셔|삼킨|향을.*맡|잔에|여운|WCR/);
+  s=send(s,'모르겠어요');assert.equal(s.stage,'pre_observe');assert.equal(send(s,'모르겠어요').stage,'first');
+  assert.equal(send(send(start(),'모르겠어요'),'넘어갈게요').stage,'first');
 });
 
-test('skip help respects each phase and never bypasses cooling confirmation',()=>{
-  assert.equal(help(send(start(),'모르겠어요'),'skip').stage,'first');
-  const s=help(first('모르겠어요'),'skip');assert.equal(s.stage,'cooling');
+test('skips and unchanged cooled taste remain available as text; cooling still requires readiness',()=>{
+  let s=send(first('모르겠어요'),'넘어갈게요');assert.equal(s.stage,'cooling');
   assert.equal(s.messages.some(m=>m.scriptKey==='cooled'),false);
-  const cold=send(cool(s),'잘 모르겠어요');assert.equal(cold.stage,'cooled_help');
-  assert.equal(help(cold,'skip').stage,'post');
+  s=send(cool(s),'모르겠어요');assert.equal(s.stage,'cooled_detail');assert.equal(publicRoom(s).help,undefined);
+  assert.equal(send(s,'넘어갈게요').stage,'post');
 });
 
 test('concrete short answers and unchanged cooled taste are accepted without demanding length',()=>{
@@ -148,49 +141,51 @@ test('clarification keeps the sourced explanation; unsupported questions cannot 
   }
 });
 
-test('help choices are validated, retry-safe and restored; free text cannot answer a hidden prompt',()=>{
+test('direct observations survive restoration, reject stale answers and do not accept help commands',()=>{
   const s=first('모르겠어요'),restored=JSON.parse(JSON.stringify(s));assert.equal(upgradeRoom(restored),restored);
-  assert.throws(()=>send(s,'아몬드'),/도움을 선택/);
-  assert.throws(()=>help(s,'invented'),/화면에 있는 도움/);
-  assert.throws(()=>help(start(),'observe'),/도움을 선택하는 단계/);
-  const command={type:'help',choice:'describe',stage:s.stage,requestId:randomUUID()},next=applyCommand(restored,command,actor);
+  assert.throws(()=>help(s,'observe'),/도움을 선택하는 단계/);
+  const command={type:'message',text:'모르겠어요',stage:s.stage,requestId:randomUUID()},next=applyCommand(restored,command,actor);
   assert.equal(applyCommand(next,command,actor),next);
-  assert.throws(()=>applyCommand(next,{...command,requestId:randomUUID()},actor),/도움을 선택하는 단계/);
-  assert.throws(()=>applyCommand(s,command,{role:'admin'}),/개입은 지원하지/);
+  assert.throws(()=>applyCommand(next,{...command,requestId:randomUUID()},actor),/다음 질문/);
 });
 
-test('exports separate spontaneous speech, help selection and guided answers without changing participant text',()=>{
-  let s=first('모르겠어요');const source=s.branchDecision.sourceMessageId;s=help(s,'describe');s=send(s,'땅콩 같아요');
+test('old choice-policy rooms can complete their already-started protocol',async()=>{
+  let s=start();s.schema=12;s.dialogueSupport.elicitation=JSON.parse(await readFile(new URL('./fixtures/choice-policy.json',import.meta.url),'utf8'));
+  s=send(send(s,'아몬드'),'모르겠어요');assert.equal(s.stage,'branch_help');
+  assert.deepEqual(publicRoom(s).help.choices.map(c=>c.id),['describe','observe','skip']);
+  s=help(s,'observe');assert.equal(send(s,'모르겠어요').stage,'cooling');
+});
+
+test('exports separate spontaneous and guided speech with actual source and information topic',()=>{
+  let s=first('모르겠어요');const source=s.branchDecision.sourceMessageId;s=send(s,'땅콩 같아요');
   const record=exportRoom(s),answer=record.messages.findLast(m=>m.author==='participant');
-  assert.equal(answer.text,'땅콩 같아요');assert.equal(answer.elicitationRound,1);assert.equal(answer.elicitationMethod,'describe');
-  assert.ok(record.messages.some(m=>m.id===answer.elicitationPromptId));
-  assert.equal(record.branchRules.version,BRANCH_RULES.version);assert.equal(s.branchDecision.sourceMessageId,source);
-  assert.ok(record.messages.some(m=>m.kind==='help-choice'&&m.helpChoice==='describe'));
-  assert.equal(record.dialogueSupport.elicitation.maxPrompts,2);
-  const csv=conversationCsv(record);for(const label of ['도움 선택','유도 차수','관찰 초점','선택한 도움','describe'])assert.ok(csv.includes(label));
-  const rows=csv.replace(/^\uFEFF/,'').split(/\r\n(?=(?:[^"]*"[^"]*")*[^"]*$)/u),columns=row=>(row.match(/\",\"/g)||[]).length;assert.ok(rows.every(row=>columns(row)===columns(rows[0])));
+  assert.equal(answer.text,'땅콩 같아요');assert.equal(answer.elicitationRound,1);assert.equal(answer.elicitationMethod,'observe');
+  assert.ok(record.messages.some(m=>m.id===answer.elicitationPromptId));assert.equal(s.branchDecision.sourceMessageId,source);
+  assert.equal(record.messages.some(m=>m.kind==='help-choice'),false);
+  assert.equal(record.messages.find(m=>m.scriptKey==='branch').responseContext.informationTopic,'generic');
+  const csv=conversationCsv(record);for(const label of ['유도 차수','관찰 초점','observe'])assert.ok(csv.includes(label));
+  const rows=csv.replace(/^\uFEFF/,'').split(/\r\n(?=(?:[^"]*"[^"]*")*[^"]*$)/u),columns=row=>(row.match(/","/g)||[]).length;assert.ok(rows.every(row=>columns(row)===columns(rows[0])));
   assert.ok(publicRoom(s).messages.every(m=>!m.elicitationRound&&!m.branchDecision));
 });
 
-test('TEST help selection stays in memory and has the same cooling gate',()=>{
-  const chat=createTestChat(config);let r=chat.send('모르겠어요','pre');assert.equal(r.stage,'pre_help');
-  r=chat.chooseHelp('skip',r.stage);r=chat.send('모르겠어요',r.stage);assert.equal(r.stage,'branch_help');
-  r=chat.chooseHelp('observe',r.stage);r=chat.send('모르겠어요',r.stage);assert.equal(r.stage,'cooling');
+test('TEST uses the same direct dialogue without persistence or help controls',()=>{
+  const chat=createTestChat(config);let r=chat.send('아몬드 같아요','pre');r=chat.send('모르겠어요',r.stage);
+  assert.equal(r.stage,'branch');assert.equal(r.help,undefined);
+  r=chat.send('모르겠어요',r.stage);r=chat.send('모르겠어요',r.stage);assert.equal(r.stage,'cooling');
   assert.equal(createTestChat(config).snapshot().stage,'pre');
 });
 
-test('HTTP help selection survives reconnect and is never included in the classification source',async()=>{
-  const dir=await mkdtemp(join(tmpdir(),'coffee-elicitation-'));
+test('HTTP direct prompting persists across reload and retains the original binary decision',async()=>{
+  const dir=await mkdtemp(join(tmpdir(),'coffee-direct-'));
   const env={CHAT_LOCAL_DIR:dir,CHAT_ADMIN_PASSWORD:'testpw',CHAT_SESSION_SECRET:'test-secret-012345678901234567890123456789'};
   const store=createChatStore(env),server=http.createServer(createChatHandler({env,store,script}));await new Promise(r=>server.listen(0,'127.0.0.1',r));
   const call=(action,body,cookie='')=>fetch(`http://127.0.0.1:${server.address().port}/?action=${action}`,{method:body?'POST':'GET',headers:{'Content-Type':'application/json',cookie},body:body?JSON.stringify(body):undefined});
   try{
     const joined=await call('join',{code:'P01'}),cookie=joined.headers.get('set-cookie').split(';')[0];let s=(await joined.json()).room;
     for(const text of ['아몬드 같아요','모르겠어요'])s=(await(await call('command',{type:'message',text,stage:s.stage,requestId:randomUUID()},cookie)).json()).room;
-    assert.equal(s.stage,'branch_help');const before=structuredClone((await store.get(s.id)).branchDecision);
-    const restored=(await(await call('room',null,cookie)).json()).room;assert.deepEqual(restored.help,s.help);
-    const response=await call('command',{type:'help',choice:'observe',stage:restored.stage,requestId:randomUUID()},cookie);assert.equal(response.status,200);s=(await response.json()).room;
-    s=(await(await call('command',{type:'message',text:'땅콩 같아요',stage:s.stage,requestId:randomUUID()},cookie)).json()).room;assert.equal(s.stage,'cooling');
-    assert.deepEqual((await store.get(s.id)).branchDecision,before);
+    assert.equal(s.stage,'branch');assert.equal(s.help,undefined);const before=structuredClone((await store.get(s.id)).branchDecision);
+    const restored=(await(await call('room',null,cookie)).json()).room;assert.equal(restored.stage,s.stage);assert.equal(restored.help,undefined);
+    for(const text of ['모르겠어요','모르겠어요'])s=(await(await call('command',{type:'message',text,stage:s.stage,requestId:randomUUID()},cookie)).json()).room;
+    assert.equal(s.stage,'cooling');assert.deepEqual((await store.get(s.id)).branchDecision,before);
   }finally{await new Promise(r=>server.close(r));await rm(dir,{recursive:true,force:true});}
 });

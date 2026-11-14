@@ -2,9 +2,9 @@
 // RP3 classification stays in branch-rules.js; these rules only shape the conversation around it.
 import { ELABORATION_PROMPTS, selectElaborationQuestion } from './elaboration-prompts.js';
 import { ACKNOWLEDGMENT_POLICY, contextualAcknowledgment } from './acknowledgments.js';
-import { ELICITATION_POLICY } from './elicitation.js';
+import { ELICITATION_POLICY, sensoryInformation } from './elicitation.js';
 export const DIALOGUE_SUPPORT = {
-  version:'rp3-dialogue-2026-11-14-v8',
+  version:'rp3-dialogue-2026-11-14-v9',
   elaboration:ELABORATION_PROMPTS,
   acknowledgmentPolicy:ACKNOWLEDGMENT_POLICY,
   elicitation:ELICITATION_POLICY,
@@ -145,6 +145,10 @@ export function supportedBranch(text,decision,rules,support=DIALOGUE_SUPPORT,his
   const ack=support.acknowledgments;
   if(ack)intro=context.intent==='uncertain'?ack.uncertain:context.negative.length?ack.negative:!content?ack.unmatched:decision.categories.length>1?ack.mixed:ack[decision.group];
   intro=contextualAcknowledgment(text,context,content?decision.group:'unmatched',support,history)??intro;
+  if(decision.group==='poor'&&support.elicitation?.mode==='direct'){
+    const info=sensoryInformation(text,support,[],context.negative.length?null:decision.category);
+    return {text:[intro,info.text,ending??info.question].filter(Boolean).join('\n\n'),sources:[info.source],responseContext:{...context,type:'source-information',informationTopic:info.topic}};
+  }
   if(!content){
     const general=support.elicitation?.generalPoor;
     return {text:[intro,general,ending??rules.common].filter(Boolean).join('\n\n'),sources:general?[support.sources.lexicon]:[],responseContext:{...context,type:general?'source-information':'common-question'}};
@@ -156,7 +160,12 @@ export function supportedBranch(text,decision,rules,support=DIALOGUE_SUPPORT,his
 }
 
 export function followUpBridge(text,initialText,decision,rules,support=DIALOGUE_SUPPORT,history=[],nextGuide){
-  const context=replyContext(text,rules),earlier=replyContext(initialText,rules),content=support.categories[decision?.category];
+  const context=replyContext(text,rules),earlier=replyContext(initialText,rules);
+  let content=support.categories[decision?.category];
+  if(decision?.group==='poor'&&support.elicitation?.mode==='direct'){
+    const info=sensoryInformation(text,support,history,earlier.negative.length?null:decision.category);
+    content={poor:info.text,poorSection:info.detail};
+  }
   let acknowledgment,comparison=false,sources=[];
   const picked=context.positive.map(term=>quote(term)).join(' · ');
   if(context.intent==='skip')acknowledgment='좋아요. 여기서는 더 좁히지 않고 다음 시음으로 넘어갈게요.';
@@ -238,7 +247,11 @@ export function tastingPrompt(text,stage,decision,rules,support=DIALOGUE_SUPPORT
   else if(context.intent==='agree')intro=ack?.branchPrompt||'그 느낌을 조금 더 들려주세요.';
   else if(context.intent==='reject')intro=ack?.rejected||'안내한 표현과 다르게 느끼셨군요. 직접 느낀 인상을 들려주세요.';
   else if(context.intent==='clarify'){
-    const content=support.categories[decision?.category];
+    let content=support.categories[decision?.category];
+    if(decision?.group==='poor'&&support.elicitation?.mode==='direct'){
+      const info=sensoryInformation(text,support,history);
+      content={poor:info.text,poorSection:info.detail};
+    }
     if(stage==='branch'&&content){
       intro=`쉽게 말하면, ${decision.group==='super'?content.plain:content.poor}`;
       sources=decision.group==='super'?content.superSources.map(id=>support.sources[id]):[{...support.sources.lexicon,detail:content.poorSection}];
