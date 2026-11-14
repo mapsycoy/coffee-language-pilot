@@ -1,9 +1,10 @@
 import { flavorCues, referenceFocus } from './elaboration-prompts.js';
+import { normalizeFlavorText } from './flavor-language.js';
 
 // Frozen with each room, like the RP3 guide. Serving temperature is not brew
 // temperature. These studies did not measure the participant's cup or blend.
 export const COOLING_EXPLANATION={
-  version:'cooling-explanation-2026-11-14-v1',
+  version:'cooling-explanation-2026-11-14-v2',
   additionalTasteCues:[{id:'bitter',pattern:'쓰긴|써졌|써진|\\bbitter(?:ness)?\\b'}],
   sources:{
     sensory:{id:'chapko-seo-2019-temperature',label:'온도별 커피 감각 연구',url:'https://pubmed.ncbi.nlm.nih.gov/31108788/',title:'Chapko & Seo (2019), Characterizing product temperature-dependent sensory perception of brewed coffee beverages: Descriptive sensory analysis',
@@ -13,6 +14,25 @@ export const COOLING_EXPLANATION={
     range:{id:'ristenpart-2022-temperature',label:'온도 범위와 소비자 평가 연구',url:'https://pmc.ncbi.nlm.nih.gov/articles/PMC9712614/',title:'Ristenpart, Cotter & Guinard (2022), Impact of beverage temperature on consumer preferences for black coffee',
       detail:'56–71 °C, consumer adequacy (JAR) ratings of flavor intensity, acidity and mouthfeel changed little. Does not establish no sensory effect at other temperatures or in this participant.'}
   },
+  brief:{
+    reference:'식은 커피에서는 {reference} 같은 느낌이 드는군요.',
+    referenceTaste:'{taste}과 {reference} 같은 느낌이 함께 있군요.',
+    taste:'{taste}도 온도에 따라 다르게 느껴질 수 있어요.',
+    more:'{taste}이 더 도드라지는군요.',
+    less:'{taste}이 한결 옅게 느껴지시는군요.',
+    referenceMore:'{taste}이 더 도드라지고, {reference} 같은 느낌도 있군요.',
+    referenceLess:'{taste}이 옅어지고, {reference} 같은 느낌도 있군요.',
+    texture:'식으면 입안에 남는 질감도 다르게 느껴질 수 있어요.',
+    generic:'같은 커피도 식으면 향과 맛의 인상이 달라질 수 있어요.',
+    uncertain:'바로 구분되지 않아도 괜찮아요.',
+    unchanged:'식어도 맛의 차이가 크지 않을 때가 있어요.',
+    observation:'식으면서 향과 맛의 균형이 다르게 느껴질 수 있어요.',
+    mechanism:'식으면서 향이 올라오는 정도가 달라져, 맛의 인상도 달라질 수 있거든요.',
+    unchangedMechanism:'향이 올라오는 정도가 달라져도 전체적인 인상은 비슷할 수 있어요.',
+    plain:'같은 커피도 식으면 다르게 느껴질 수 있다는 뜻이에요.',
+    plainMechanism:'온도가 달라지면 코로 올라오는 향의 양도 달라질 수 있거든요.'
+  },
+  // Legacy room snapshots keep their original, longer presentation below.
   // Participant wording identifies a comparison axis, never a scientifically
   // confirmed increase/decrease or a new Poor/Super assignment.
   focus:{
@@ -37,6 +57,31 @@ export const COOLING_EXPLANATION={
 const cooledStages=new Set(['cooled','cooled_detail','cooled_observe']);
 const unchanged=/^(?:맛(?:은|이)?\s*)?(?:(?:아까|이전|식기\s*전)(?:와|과|랑)?\s*)?(?:그대로(?:예요|에요|야)?|똑같(?:아요|네요|아|은\s*것\s*같아요)|같아요|변화(?:가|는)?\s*없(?:어요|네요)|차이(?:가|는)?\s*없(?:어요|네요)|달라진\s*(?:게|것이)\s*없어요)[.!\s]*$/u;
 
+// Read direction only near a positive taste cue in the current reply. It is a
+// reflection of the participant's report, not a predicted temperature effect.
+function tasteDirection(text,basic,cues,support){
+  if(!basic)return null;
+  const input=normalizeFlavorText(text,support.elaboration);
+  const before=input.slice(Math.max(0,basic.index-12),basic.index).split(/[,.!?\n]/u).at(-1);
+  const after=input.slice(basic.end,cues.find(c=>c.index>=basic.end)?.index??input.length).split(/[,.!?\n]/u)[0];
+  const less=/(?:덜|less)\s*$/iu.test(before)||/^(?:맛|은|는|이|가|도|\s)*(?:(?:더|많이|좀)\s*)?(?:줄|약해|옅|덜|약하)/u.test(after);
+  const more=/(?:더|훨씬|more)\s*$/iu.test(before)||/^(?:맛|은|는|이|가|도|\s)*(?:(?:더|많이|좀)\s*)?(?:강해|강하|진해|진하|늘|세졌|또렷|뚜렷)/u.test(after);
+  return less?'less':more?'more':null;
+}
+
+function briefExplanation({policy,focus,reference,basic,direction,rephrase,superGroup}){
+  const wording=policy.brief;
+  let first;
+  if(rephrase)first=wording.plain;
+  else if(focus==='referenceTaste')first=wording[direction==='more'?'referenceMore':direction==='less'?'referenceLess':'referenceTaste'];
+  else if(['bitter','sour','sweet'].includes(focus))first=wording[direction||'taste'];
+  else first=wording[focus];
+  const second=superGroup?(rephrase?wording.plainMechanism:focus==='unchanged'?wording.unchangedMechanism:wording.mechanism):
+    !rephrase&&(reference||direction)?wording.observation:null;
+  const taste={bitter:'쓴맛',sour:'신맛',sweet:'단맛'}[basic?.topic.id]||'맛';
+  return [first,second].filter(Boolean).join(' ').replaceAll('{reference}',`‘${reference?.label||''}’`).replaceAll('{taste}',taste);
+}
+
 export function explainCooling({source,decision,support,history=[],context}){
   const policy=support.coolingExplanation;
   if(!policy||context.intent==='skip')return null;
@@ -51,10 +96,13 @@ export function explainCooling({source,decision,support,history=[],context}){
   const superGroup=decision?.group==='super';
   const observation=rephrase?policy.plainObservation:noChange?policy.unchangedObservation:policy.observation;
   const mechanism=superGroup?(rephrase?policy.plainMechanism:policy.mechanism):null;
-  return {text:[rephrase?null:opening,observation,mechanism,policy.limit].filter(Boolean).join('\n\n'),
+  const direction=policy.brief?tasteDirection(source.text,basic,cues,support):null;
+  const text=policy.brief?briefExplanation({policy,focus,reference,basic,direction,rephrase,superGroup}):[rephrase?null:opening,observation,mechanism,policy.limit].filter(Boolean).join('\n\n');
+  return {text,
     sources:[noChange&&!rephrase?policy.sources.range:policy.sources.sensory,...(mechanism?[policy.sources.release]:[])],
     responseContext:{type:'cooling-explanation',phase:'cooled',initialGroup:decision?.group||null,temperatureFocus:focus,
       temperatureMechanism:superGroup,temperatureRephrased:rephrase,temperaturePolicyVersion:policy.version,
+      ...(policy.brief?{reportedTasteDirection:direction,temperaturePresentation:'brief'}:{}),
       ...reference?.metadata,promptSourceMessageId:reference?(reference.origin==='prior'?reference.sourceId:source.id):null,
       informationTopic:'serving-temperature',causalAttribution:'not-established',intent:context.intent}};
 }
