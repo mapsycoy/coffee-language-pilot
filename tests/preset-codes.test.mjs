@@ -26,7 +26,7 @@ test('preset codes create no empty records, start on selection exactly once, and
     const menus={firstMenu:FIRST_COFFEE_NAME,postMenu:'사후 메뉴 검증'};
     assert.equal((await call('admin-settings',menus)).status,401);
     const results=await Promise.all(Array.from({length:4},()=>call('join',{code:'P10'})));
-    assert.ok(results.every(r=>r.status===200));
+    assert.ok(results.every(r=>r.status===200),JSON.stringify(await Promise.all(results.filter(r=>r.status!==200).map(async r=>({status:r.status,body:await r.clone().text()})))));
     const joined=await Promise.all(results.map(r=>r.json())),s=joined[0].room;
     assert.ok(joined.every(r=>r.room.id===s.id&&r.room.messages.length===3));
     assert.equal((await store.list()).length,1);assert.equal(s.participant,'P10');

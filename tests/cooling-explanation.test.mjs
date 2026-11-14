@@ -90,7 +90,7 @@ test('clarification rephrases cooling information, not the earlier roasting expl
 
 test('sources and policy are snapshotted and exported; schema 17 rooms retain their earlier script',()=>{
   const s=send(ready(),'베리 향이 나고 끝맛이 깔끔해요'),m=explanation(s),record=exportRoom(s);
-  assert.equal(record.dialogueSupport.coolingExplanation.version,'cooling-explanation-2026-11-14-v2');
+  assert.equal(record.dialogueSupport.coolingExplanation.version,'cooling-explanation-2026-11-14-v3');
   assert.equal(m.sourceMessageId,s.messages.findLast(x=>x.author==='participant').id);
   assert.equal(m.responseContext.causalAttribution,'not-established');
   const csv=conversationCsv(record);assert.match(csv,/Chapko/);assert.match(csv,/cooling-explanation/);
@@ -114,8 +114,8 @@ test('brief wording follows reported increases and decreases without transferrin
     ['식으니 더 쓰네요','more','쓴맛이 더 도드라'],['식으니 덜 써요','less','쓴맛이 한결 옅게'],
     ['쓴맛이 더 강해요','more','쓴맛이 더 도드라'],['쓴맛이 줄었어요','less','쓴맛이 한결 옅게'],
     ['단맛은 줄고 쓴맛이 더 강해요','less','단맛이 한결 옅게'],
-    ['더 쓰고 베리 향도 나요','more','쓴맛이 더 도드라지고'],['덜 쓰고 베리 향도 나요','less','쓴맛이 옅어지고'],
-    ['쓴맛은 있고 베리 향이 더 강해요',null,'쓴맛과 ‘베리’'],['더 쓰지는 않아요',null,'같은 커피도 식으면']
+    ['더 쓰고 베리 향도 나요','more','쓴맛이 더 도드라지고'],['덜 쓰고 베리 향도 나요','less','쓴맛이 한결 옅게'],
+    ['쓴맛은 있고 베리 향이 더 강해요',null,'‘베리’ 같은 느낌이 더 도드라'],['더 쓰지는 않아요',null,'더 강해진 느낌은 아니군요']
   ]){
     const m=explanation(send(ready(),text));assertBrief(m);
     assert.equal(m.responseContext.reportedTasteDirection,direction,text);assert.ok(m.text.includes(phrase),text);
@@ -124,7 +124,16 @@ test('brief wording follows reported increases and decreases without transferrin
 
 test('existing schema 18 snapshots retain their saved presentation',()=>{
   const old=start();old.schema=18;delete old.dialogueSupport.coolingExplanation.brief;
+  delete old.dialogueSupport.coolingExplanation.language;
   old.dialogueSupport.coolingExplanation.version='cooling-explanation-2026-11-14-v1';
   const m=explanation(send(ready(waiting('고소해요',old)),'식으니 끝맛이 달아요'));
   assert.match(m.text,/커피 연구에서도/);assert.match(m.text,/단정할 수 없어요/);
+});
+
+test('existing schema 19 snapshots retain their short v2 explanation',()=>{
+  const old=start();old.schema=19;delete old.dialogueSupport.coolingExplanation.language;
+  old.dialogueSupport.coolingExplanation.version='cooling-explanation-2026-11-14-v2';
+  const m=explanation(send(ready(waiting('고소해요',old)),'더 쓰고 베리 향도 나요'));
+  assert.equal(m.text,'쓴맛이 더 도드라지고, ‘베리’ 같은 느낌도 있군요. 식으면서 향과 맛의 균형이 다르게 느껴질 수 있어요.');
+  assert.equal(m.responseContext.temperatureMentions,undefined);
 });

@@ -1,12 +1,16 @@
 import { flavorCues, referenceFocus } from './elaboration-prompts.js';
 import { normalizeFlavorText } from './flavor-language.js';
+import { COOLING_LANGUAGE, expandedCooling } from './cooling-language.js';
 
 // Frozen with each room, like the RP3 guide. Serving temperature is not brew
 // temperature. These studies did not measure the participant's cup or blend.
 export const COOLING_EXPLANATION={
-  version:'cooling-explanation-2026-11-14-v2',
+  version:'cooling-explanation-2026-11-14-v3',
+  language:COOLING_LANGUAGE,
   additionalTasteCues:[{id:'bitter',pattern:'쓰긴|써졌|써진|\\bbitter(?:ness)?\\b'}],
   sources:{
+    bitter:{id:'green-andrew-2017-temperature',label:'온도와 쓴맛 지각 연구',url:'https://pubmed.ncbi.nlm.nih.gov/28119357/',title:'Green & Andrew (2017), Stimulus-Dependent Effects of Temperature on Bitter Taste in Humans',detail:'Controlled tastant solutions including caffeine; temperature effects depend on the stimulus. Does not measure this blend or prove the direction of its bitterness change.'},
+    storage:{id:'sun-2019-aroma-binding',label:'추출 커피의 향 성분 변화 연구',url:'https://pubmed.ncbi.nlm.nih.gov/31174781/',title:'Sun et al. (2019), Aroma binding and stability in brewed coffee: A case study of 2-furfurylthiol',detail:'Storage and model-matrix experiments distinguish volatile loss, reversible binding and irreversible loss. Used only for explicitly reported time-related aroma loss; no diagnosis of oxidation in this cup.'},
     sensory:{id:'chapko-seo-2019-temperature',label:'온도별 커피 감각 연구',url:'https://pubmed.ncbi.nlm.nih.gov/31108788/',title:'Chapko & Seo (2019), Characterizing product temperature-dependent sensory perception of brewed coffee beverages: Descriptive sensory analysis',
       detail:'Abstract: 6 trained panelists, 3 coffees, serving temperatures 70/55/40/25 °C. Sensory intensities differed across temperatures; not measurements of this blend or a universal direction for every attribute.'},
     release:{id:'steen-2017-temperature',label:'온도와 향 성분 방출 연구',url:'https://pubmed.ncbi.nlm.nih.gov/27765259/',title:'Steen et al. (2017), Influence of serving temperature on flavour perception and release of Bourbon Caturra coffee',
@@ -85,6 +89,7 @@ function briefExplanation({policy,focus,reference,basic,direction,rephrase,super
 export function explainCooling({source,decision,support,history=[],context}){
   const policy=support.coolingExplanation;
   if(!policy||context.intent==='skip')return null;
+  if(policy.language)return expandedCooling({source,decision,support,history,context});
   const rephrase=context.intent==='clarify',noChange=unchanged.test(source.text.trim());
   const prior=history.filter(m=>m.author==='participant'&&cooledStages.has(m.stage));
   const reference=context.intent==='uncertain'||noChange?null:referenceFocus(source.text,support.elaboration,prior,'cooled');

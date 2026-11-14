@@ -4,6 +4,7 @@ import { DIALOGUE_SUPPORT, supportedBranch, followUpBridge, reflectStage, predic
 import { helpChoices, observationPrompt } from './elicitation.js';
 import { coffeeGuidanceFor } from './coffee-guidance.js';
 import { explainCooling } from './cooling-explanation.js';
+import { coolingMentions } from './cooling-language.js';
 
 export class ChatError extends Error {
   constructor(message,status=400) { super(message); this.status=status; }
@@ -12,7 +13,7 @@ const fail=(condition,message,status=400)=>{if(condition)throw new ChatError(mes
 export function createRoom({id,code,participant,menus,script,at,isTest=false}) {
   const dialogueSupport=structuredClone(DIALOGUE_SUPPORT),coffeeGuidance=coffeeGuidanceFor(menus[0]);
   if(coffeeGuidance)dialogueSupport.coffeeGuidance=coffeeGuidance;
-  return {schema:19,id,code,participant,isTest,menus:structuredClone(menus),scriptVersion:script.version,script:structuredClone(script),dialogueSupport,
+  return {schema:20,id,code,participant,isTest,menus:structuredClone(menus),scriptVersion:script.version,script:structuredClone(script),dialogueSupport,
     branchRules:structuredClone(BRANCH_RULES),branchDecision:null,skippedStages:[],
     revision:0,started:false,stage:'pre',mode:'bot',
     createdAt:at,updatedAt:at,endedAt:null,messages:[],events:[],requests:[]};
@@ -42,6 +43,17 @@ function maybeElicit(s,phase,source,at,history,{questionAlreadySent=false}={}){
   const {context}=expressionDetail(source.text,s.branchRules,support.prediction);
   const includeInformation=s.branchDecision?.group==='poor'&&!(phase==='cooled'&&support.coolingExplanation);
   if(context.intent==='skip')return false;
+  if(phase==='cooled'&&support.coolingExplanation?.language&&!['uncertain','clarify'].includes(context.intent)){
+    const reported=coolingMentions(source.text,support.coolingExplanation.language);
+    const conflict=reported.some(c=>c.state==='more'&&reported.some(o=>o.channel===c.channel&&o.label===c.label&&o.state==='less'));
+    if(conflict){
+      queueElicitation(s,phase,source,{text:'한 모금 더 마시고, 지금 가장 뚜렷한 느낌을 이야기해 주세요.',responseContext:{type:'sensory-observation',phase,elicitationMethod:'observe',observationFocus:'conflicting-change',promptOrigin:'current',promptTargets:[]}},at);
+      return true;
+    }
+    const specific=reported.some(c=>!['negated','past','uncertain','conflict'].includes(c.state)&&
+      (c.rank===2&&c.channel!=='taste'||c.rank>=1&&c.channel==='aroma'&&['more','less','appeared','gone','unchanged','lingering'].includes(c.state)));
+    if(specific)return false;
+  }
   if(phase==='cooled'&&support.coolingExplanation&&context.intent==='clarify'){
     // advance() has just rephrased the temperature explanation. Continue with
     // observation, rather than re-explaining the original first-taste branch.

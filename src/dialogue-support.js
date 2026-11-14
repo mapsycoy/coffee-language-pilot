@@ -8,7 +8,7 @@ import { BRANCH_RULES } from './branch-rules.js';
 import { normalizeFlavorText } from './flavor-language.js';
 import { COOLING_EXPLANATION } from './cooling-explanation.js';
 export const DIALOGUE_SUPPORT = {
-  version:'rp3-dialogue-2026-11-14-v15',
+  version:'rp3-dialogue-2026-11-14-v16',
   coolingExplanation:COOLING_EXPLANATION,
   wheelGuidance:WHEEL_GUIDANCE,
   elaboration:ELABORATION_PROMPTS,
