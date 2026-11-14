@@ -1,12 +1,13 @@
 const randomUUID=()=>globalThis.crypto.randomUUID();
 import { BRANCH_RULES, classifyFlavor, branchResponse } from './branch-rules.js';
+import { DIALOGUE_SUPPORT, supportedBranch, followUpBridge, reflectStage } from './dialogue-support.js';
 
 export class ChatError extends Error {
   constructor(message,status=400) { super(message); this.status=status; }
 }
 const fail=(condition,message,status=400)=>{if(condition)throw new ChatError(message,status);};
 export function createRoom({id,code,participant,menus,script,at,isTest=false}) {
-  return {schema:4,id,code,participant,isTest,menus:structuredClone(menus),scriptVersion:script.version,script:structuredClone(script),
+  return {schema:5,id,code,participant,isTest,menus:structuredClone(menus),scriptVersion:script.version,script:structuredClone(script),dialogueSupport:structuredClone(DIALOGUE_SUPPORT),
     branchRules:structuredClone(BRANCH_RULES),branchDecision:null,skippedStages:[],
     revision:0,started:false,stage:'pre',mode:'bot',
     createdAt:at,updatedAt:at,endedAt:null,messages:[],events:[],requests:[]};
@@ -21,14 +22,29 @@ function finish(s,at){s.stage='complete';s.mode='ended';s.endedAt=at;bot(s,'comp
 function guide(s,source,at){
   const decision={...classifyFlavor(source.text,s.branchRules),sourceMessageId:source.id};
   s.branchDecision=decision;
-  append(s,'script',branchResponse(decision,s.branchRules),at,{scriptKey:'branch',branchDecision:decision});
+  const reply=s.dialogueSupport?supportedBranch(source.text,decision,s.branchRules,s.dialogueSupport):{text:branchResponse(decision,s.branchRules)};
+  append(s,'script',reply.text,at,{scriptKey:'branch',branchDecision:decision,sources:reply.sources,responseContext:reply.responseContext,supportVersion:s.dialogueSupport?.version});
 }
 function advance(s,at,source) {
-  if(s.stage==='pre') {s.stage='first';bot(s,'firstGuide',at);bot(s,'first',at);}
+  if(s.stage==='pre') {
+    s.stage='first';
+    if(s.dialogueSupport)append(s,'script',`${reflectStage(source.text,'prediction')}\n\n${s.script.firstGuide}`,at,{scriptKey:'firstGuide',sourceMessageId:source.id});
+    else bot(s,'firstGuide',at);
+    bot(s,'first',at);
+  }
   else if(s.stage==='first') {s.stage='branch';guide(s,source,at);}
-  else if(s.stage==='branch') {s.stage='cooled';bot(s,'cooledGuide',at);bot(s,'cooled',at);}
+  else if(s.stage==='branch') {
+    s.stage='cooled';
+    if(s.dialogueSupport){
+      const initial=s.messages.find(m=>m.id===s.branchDecision?.sourceMessageId)?.text||'';
+      const reply=followUpBridge(source.text,initial,s.branchDecision,s.branchRules,s.dialogueSupport);
+      append(s,'script',reply.text,at,{scriptKey:'cooledGuide',sourceMessageId:source.id,sources:reply.sources,responseContext:reply.responseContext,supportVersion:s.dialogueSupport.version});
+    }else bot(s,'cooledGuide',at);
+    bot(s,'cooled',at);
+  }
   else if(s.stage==='cooled') {
-    bot(s,'explanation',at);
+    if(s.dialogueSupport)append(s,'script',`${reflectStage(source.text)}\n\n${s.script.explanation}`,at,{scriptKey:'explanation',sourceMessageId:source.id});
+    else bot(s,'explanation',at);
     if(s.menus[1]?.name?.trim()){s.stage='post';bot(s,'post',at);menu(s,1,at);}
     else{s.skippedStages.push({stage:'post',reason:'menu-not-configured',at});finish(s,at);}
   }
@@ -100,9 +116,9 @@ export function publicRoom(s,admin=false) {
     endedAt:s.endedAt,messages:s.messages,stages:s.script.stages};
   return {id:s.id,participant:s.participant,isTest:!!s.isTest,revision:s.revision,stage:s.stage,ended:s.mode==='ended',
     messages:s.messages.map(m=>({id:m.id,sequence:m.sequence,
-      side:m.author==='participant'?'participant':'barista',text:m.text,at:m.at,kind:m.kind,menu:m.menu}))};
+      side:m.author==='participant'?'participant':'barista',text:m.text,at:m.at,kind:m.kind,menu:m.menu,sources:m.sources}))};
 }
 export function exportRoom(s) {
   return {schema:s.schema,id:s.id,participantCode:s.participantCode,participant:s.participant,isTest:!!s.isTest,archivedAt:s.archivedAt||null,menus:s.menus,scriptVersion:s.scriptVersion,
-    script:s.script,branchRules:s.branchRules,skippedStages:s.skippedStages||[],createdAt:s.createdAt,endedAt:s.endedAt,stage:s.stage,messages:s.messages,events:s.events};
+    script:s.script,branchRules:s.branchRules,dialogueSupport:s.dialogueSupport,skippedStages:s.skippedStages||[],createdAt:s.createdAt,endedAt:s.endedAt,stage:s.stage,messages:s.messages,events:s.events};
 }

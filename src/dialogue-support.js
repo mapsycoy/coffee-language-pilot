@@ -1,0 +1,128 @@
+// Prepared, source-checked text only. No model, semantic inference, or runtime source requests.
+// RP3 classification stays in branch-rules.js; these rules only shape the conversation around it.
+export const DIALOGUE_SUPPORT = {
+  version:'rp3-dialogue-2026-11-14-v1',
+  sources:{
+    lexicon:{id:'wcr-2017',label:'WCR 감각 사전',url:'https://worldcoffeeresearch.org/resources/sensory-lexicon',title:'World Coffee Research Sensory Lexicon 2.0 (2017)'},
+    roasting:{id:'zakidou-2021',label:'향미·로스팅 연구',url:'https://www.mdpi.com/1420-3049/26/15/4609',title:'Zakidou et al. (2021), Single Origin Coffee Aroma',detail:'§2.1–2.2, Table 1. Aroma compounds and pathways; not a chemical analysis of the pilot coffee.'},
+    fermentation:{id:'vale-2023',label:'커피 발효 연구',url:'https://www.mdpi.com/2304-8158/12/1/37',title:'Vale et al. (2023), Understanding the Effects of Self-Induced Anaerobic Fermentation on Coffee Beans Quality',detail:'§3.3–3.4. One fermentation experiment; not a universal processing-to-flavor rule.'}
+  },
+  categories:{
+    floral:{
+      poor:'WCR 감각 사전에서 Floral은 생화를 떠올리게 하는 가볍고 달콤한 향으로 설명해요.',
+      question:'자스민차, 로즈티, 캐모마일, 홍차 중 어디에 가까운가요?',
+      super:'꽃을 넣지 않아도 꽃향이 날 수 있는 것은 커피에도 꽃향을 떠올리게 하는 향 성분이 있기 때문이에요. 리날로올 같은 성분이 한 예이며, 발효 과정에서 효소가 결합된 향 성분을 풀어내는 과정도 관여할 수 있어요.',
+      plain:'커피 속 향 성분 중에는 꽃에서 맡는 향과 닮은 것이 있어요. 발효 과정도 그 향 성분이 드러나는 데 영향을 줄 수 있어요.',
+      poorSection:'Floral, pp. 48–49',superSources:['roasting','fermentation']
+    },
+    fruity:{
+      poor:'WCR 감각 사전은 Fruity 안에서 베리류, 말린 과일, 감귤류 등의 향을 구분해요. 신맛과 과일을 떠올리게 하는 향은 따로 살펴볼 수 있어요.',
+      question:'베리류, 말린 과일, 귤·레몬류 중 어디에 가까운가요?',
+      super:'과일을 넣지 않아도 과일 향이 나는 데에는 에스터류 같은 향 성분이 기여할 수 있어요. 발효 중에는 미생물의 활동으로 생긴 알코올과 산이 반응해 에스터가 만들어질 수 있고, 발효 조건에 따라 그 구성이 달라져요.',
+      plain:'발효 과정에서 미생물이 만든 물질들이 서로 반응하면 과일 향을 떠올리게 하는 성분이 생길 수 있어요.',
+      poorSection:'Taste Basics / Fruity, pp. 14–22',superSources:['fermentation']
+    },
+    roasted:{
+      poor:'WCR 감각 사전은 곡물 향, 볶은 향, 연기 같은 향을 구분해요. 볶은 향이 반드시 쓰거나 탄 느낌을 뜻하는 것은 아니에요.',
+      question:'보리차처럼 구수한가요, 장작불처럼 그을렸나요?',
+      super:'구수한 향과 그을린 향이 달라지는 것은 로스팅 중 생기는 향 성분의 조합이 달라지기 때문이에요. 피라진류는 볶은 향에, 클로로겐산 등 원두 성분의 열분해로 생길 수 있는 구아이아콜은 연기 같은 향에 기여해요.',
+      plain:'열을 가하면 원두 속 물질이 반응하거나 분해돼 새로운 향이 생겨요. 어떤 향 성분이 얼마나 생기는지에 따라 구수하거나 그을린 느낌이 달라져요.',
+      poorSection:'Roasted / Cereal, pp. 36–39',superSources:['roasting']
+    },
+    spices:{
+      poor:'WCR 감각 사전은 계피·정향 같은 달큰한 향신료 향과, 후추의 톡 쏘고 나무를 떠올리게 하는 향을 구분해요.',
+      question:'수정과처럼 달큰한가요, 후추처럼 톡 쏘나요?',
+      super:'향신료 같은 인상에는 로스팅 중 생기는 페놀류 등의 향 성분이 관여할 수 있어요. 원두 속 성분이 열에 의해 분해되면서 이런 물질이 만들어지며, 그중 4-비닐구아이아콜은 정향을 떠올리게 하는 향을 지녀요.',
+      plain:'원두가 열을 받으면 향신료 향과 닮은 성분이 생길 수 있어요. 실제 향신료를 넣었다는 뜻은 아니에요.',
+      poorSection:'Spices, pp. 40–41',superSources:['roasting']
+    },
+    nutty_cocoa:{
+      poor:'WCR 감각 사전에서 Nutty/Cocoa와 관련된 견과 향은 고소함에 나무·기름 같은 느낌이 겹칠 수 있고, 카카오 향은 달거나 쌉쌀한 인상을 포함해요.',
+      question:'볶은 땅콩, 구운 아몬드, 헤이즐넛, 초콜릿 중 어디에 가까운가요?',
+      super:'견과나 카카오를 넣지 않아도 비슷한 향이 날 수 있는 것은 로스팅 중 당과 아미노산이 반응하는 마이야르 반응 등이 향 성분을 만들기 때문이에요. 이 과정과 연결된 피라진류는 견과·카카오·볶은 향에 기여할 수 있어요.',
+      plain:'원두 속 당과 아미노산이 열을 받으며 반응하면 견과나 카카오를 떠올리게 하는 향 성분이 생길 수 있어요.',
+      poorSection:'Nutty / Cocoa, pp. 42–44',superSources:['roasting']
+    },
+    sweet:{
+      poor:'WCR 감각 사전은 혀로 느끼는 단맛과 꿀·캐러멜·바닐라를 떠올리게 하는 달콤한 향을 구분해요.',
+      question:'꿀, 캐러멜, 바닐라 중 어디에 가까운가요?',
+      super:'설탕을 넣지 않아도 달콤한 향이 날 수 있는 것은 로스팅 중 설탕 성분 등이 반응하며 새로운 향 성분을 만들기 때문이에요. 마이야르 반응과 캐러멜화 등으로 생기는 성분에는 캐러멜 같은 향을 내는 것이 있어요. 향에서 느끼는 달콤함은 혀의 단맛과 구분해 볼 수 있어요.',
+      plain:'로스팅 중 원두 속 당 등이 변하면서 캐러멜을 떠올리게 하는 향이 생길 수 있어요. 달콤한 향이 난다고 혀에서도 반드시 단 것은 아니에요.',
+      poorSection:'Taste Basics / Sweet, pp. 14, 45–47',superSources:['roasting','lexicon']
+    }
+  }
+};
+
+const normalize=text=>String(text??'').normalize('NFC').trim();
+const quote=text=>`‘${Array.from(normalize(text).replace(/\s+/gu,' ')).slice(0,90).join('')}${Array.from(normalize(text).replace(/\s+/gu,' ')).length>90?'…':''}’`;
+const asQuote=text=>{const last=normalize(text).replace(/[\s.!?。！？]+$/u,'').at(-1)?.codePointAt(0);return quote(text)+(last>=0xac00&&last<=0xd7a3&&(last-0xac00)%28?'이라고':'라고');};
+const displayTerm=term=>({고소:'고소한 느낌',구수:'구수한 느낌',향긋:'향긋한 느낌',상큼:'상큼한 느낌',새콤:'새콤한 느낌',달아:'단맛',달달:'단맛',달콤:'달콤한 느낌',알싸:'알싸한 느낌',견과:'견과류',초코:'초콜릿'}[term]||term);
+
+// Literal, bounded response cues. They never alter the PDF's keyword/group decision.
+export function replyContext(text,rules){
+  const input=normalize(text),candidates=[];
+  for(const category of rules.categories)for(const keyword of new Set([...category.poor,...category.super])){
+    let from=0,index;
+    while((index=input.indexOf(keyword,from))>=0){candidates.push({keyword,index,end:index+keyword.length});from=index+keyword.length;}
+  }
+  candidates.sort((a,b)=>a.index-b.index||b.keyword.length-a.keyword.length);
+  const terms=candidates.filter((m,i)=>!candidates.slice(0,i).some(other=>other.index<=m.index&&other.end>=m.end));
+  const positive=[],negative=[];
+  for(const [i,term] of terms.entries()){
+    const following=input.slice(term.end,terms[i+1]?.index??input.length).split(/[.!?。！？,;\n]/u)[0];
+    const before=input.slice(Math.max(0,term.index-8),term.index);
+    const excluded=/^(?:[은는이가을를도랑의]|\s|맛|향|느낌|처럼|같은|쪽|하고|한|하지|이)?(?:\s|맛|향|느낌|은|는|이|가|을|를|도|처럼|같은|쪽|하|지|진|거의)*?(?:아니|아닌|안\s*(?:나|느껴|느끼)|없|않|못\s*느끼|보다는|보단|보다(?![가-힣]))/u.test(following)||/안\s*$/u.test(before);
+    (excluded?negative:positive).push(displayTerm(term.keyword));
+  }
+  const unique=list=>[...new Set(list)].slice(0,4);
+  let intent='unrecognized';
+  if(/넘어가|넘어갈|건너뛰|다음으로|다음\s*시음|그만|그냥\s*(?:둘|두|남길|남겨)/u.test(input))intent='skip';
+  else if(/무슨\s*(?:말|뜻)|이해.*(?:안|못)|쉽게|설명.*다시/u.test(input))intent='clarify';
+  else if(/모르|어렵|헷갈|애매|확신.*(?:없|안|서지)|잘\s*안\s*(?:나|느껴|떠올)/u.test(input))intent='uncertain';
+  else if(/왜|뭐예|뭔가요|무엇|어떻게|인가요/u.test(input)||/[?？]/u.test(input))intent='question';
+  else if(positive.length&&(/아니|보다|오히려|정정|다시\s*생각/u.test(input)||negative.length))intent='correction';
+  else if(negative.length||/아니|안\s*맞|다른\s*것|다르|그렇(?:지|진)\s*않/u.test(input))intent='reject';
+  else if(positive.length)intent='described';
+  else if(/^(?:네|네네|예|응|맞아|맞아요|맞는\s*것\s*같아요|그런\s*것\s*같아요|그렇네요|알겠어요|좋아요)[.!\s]*$/u.test(input))intent='agree';
+  return {intent,positive:unique(positive),negative:unique(negative)};
+}
+
+export function supportedBranch(text,decision,rules,support=DIALOGUE_SUPPORT){
+  const context=replyContext(text,rules),content=support.categories[decision.category];
+  const intro=context.intent==='uncertain'?`${asQuote(text)} 말씀하셨네요. 아직 뚜렷하게 정하기 어려워도 괜찮아요.`
+    :context.negative.length?`${quote(text)}라는 말씀이군요. 언급하신 표현을 구분하는 참고 정보로 안내할게요.`
+    :`${asQuote(text)} 표현하셨네요.`;
+  if(!content)return {text:`${intro}\n\n${rules.common}`,sources:[],responseContext:{...context,type:'common-question'}};
+  const mixed=decision.categories.length>1?` 여러 계열을 함께 언급하셔서 먼저 나온 ${rules.categories.find(c=>c.id===decision.category).label}부터 살펴볼게요.`:'';
+  const question=decision.group==='poor'?`${content.question} 가까운 게 없어도 괜찮아요.`:'이 설명과 닮은 점이나 다른 점이 있나요? 아직 모르겠다면 그대로 말씀해 주세요.';
+  const sources=decision.group==='poor'?[{...support.sources.lexicon,detail:content.poorSection}]:content.superSources.map(id=>support.sources[id]);
+  return {text:`${intro}${mixed}\n\n${content[decision.group]}\n\n${question}`,sources,responseContext:{...context,type:decision.group==='poor'?'source-information':'why-principle'}};
+}
+
+export function followUpBridge(text,initialText,decision,rules,support=DIALOGUE_SUPPORT){
+  const context=replyContext(text,rules),earlier=replyContext(initialText,rules),content=support.categories[decision?.category];
+  let acknowledgment,comparison=false,sources=[];
+  const picked=context.positive.map(term=>quote(term)).join(' · ');
+  if(context.intent==='skip')acknowledgment='좋아요. 여기서는 더 좁히지 않고 다음 시음으로 넘어갈게요.';
+  else if(context.intent==='uncertain')acknowledgment='아직 구체적인 이름을 정하기 어려우시군요. 지금은 이름을 붙이지 않고 느낀 인상을 그대로 두어도 괜찮아요.';
+  else if(context.intent==='clarify'&&content){
+    acknowledgment=`설명이 어렵게 느껴지셨군요. 쉽게 말하면, ${decision.group==='super'?content.plain:content.poor.replace('WCR 감각 사전에서 ','').replace('WCR 감각 사전은 ','')}`;
+    sources=decision.group==='super'?content.superSources.map(id=>support.sources[id]):[{...support.sources.lexicon,detail:content.poorSection}];
+  }
+  else if(context.intent==='question'||context.intent==='clarify')acknowledgment='더 궁금한 점이 있으시군요. 그 질문에 바로 답할 수 있는 설명은 아직 준비되어 있지 않아, 질문을 남겨둘게요.';
+  else if(context.intent==='correction'&&picked){acknowledgment=`이번에는 ${picked} 쪽으로 표현을 바꿔 주셨네요.`;comparison=true;}
+  else if(context.intent==='reject')acknowledgment='안내한 표현과는 다르게 느끼셨군요. 그 설명에 맞추어 이름을 정하지 않아도 괜찮아요.';
+  else if(context.intent==='described'&&picked){acknowledgment=`${picked} 쪽으로 느낌을 표현해 주셨네요.`;comparison=true;}
+  else if(context.intent==='agree'){
+    const previous=earlier.positive.map(term=>quote(term)).join(' · ');
+    acknowledgment=previous?`네, 앞서 말씀하신 ${previous} 느낌을 두고 비교해 볼게요.`:'네, 지금 떠오른 인상을 두고 비교해 볼게요.';
+    comparison=true;
+  }
+  else acknowledgment=`${asQuote(text)} 답변해 주셨네요. 그 표현을 그대로 남겨둘게요.`;
+  const next=comparison?'조금 식힌 뒤 다시 마시면서, 방금 표현한 느낌이 유지되는지 살펴보세요.':'이제 커피를 조금 식힌 후 다시 드셔 보세요. 새로운 느낌이 생기는지 살펴볼게요.';
+  return {text:`${acknowledgment}\n\n${next}`,sources,responseContext:{...context,type:'follow-up',initialGroup:decision?.group||null}};
+}
+
+export function reflectStage(text,kind){
+  return kind==='prediction'?`${asQuote(text)} 예상하셨군요.`:`이번에는 ${asQuote(text)} 말씀해 주셨네요.`;
+}

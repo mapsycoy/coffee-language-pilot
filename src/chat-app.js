@@ -1,7 +1,7 @@
 import { createFlavorWheel } from './flavor-wheel.js';
 import { createVoiceOrb } from './voice-orb.js';
 import { loadWheelView, saveWheelView } from './wheel-view.js';
-import { pageMarkup, homeMarkup, wheelFrameMarkup, participantMarkup, backLinkMarkup } from './screen-markup.js';
+import { pageMarkup, homeMarkup, wheelFrameMarkup, participantMarkup, backLinkMarkup, sourceLinksMarkup } from './screen-markup.js';
 import { enterParticipant } from './participant-entry.js';
 import { FIRST_COFFEE_NAME, coffeeMenuMarkup } from './coffee-menu.js';
 import { conversationCsv } from './chat-export.js';
@@ -27,8 +27,8 @@ function speak(message){clearTimeout(orbTimer);setOrb('speaking');orbTimer=setTi
 function messagesMarkup(messages,forAdmin=false){return messages.map(m=>{
   const own=forAdmin?m.author==='participant':m.side==='participant';
   const label=forAdmin?(m.scriptKey==='branch'?'자동 분기':{script:'기본 대본',admin:'관리자',participant:'참여자'}[m.author]):own?'나':'바리스타';
-  const decision=m.branchDecision,details=forAdmin&&decision?`<p class="branch-details">${e(decision.group==='super'?'원리 안내':'구체화 안내')} · ${e(decision.category||'공통 질문')}${decision.matches.length?' · '+e(decision.matches.map(m=>m.keyword).join(', ')):''}</p>`:'';
-  return `<article class="message ${own?'from-participant':'from-barista'} ${m.kind==='menu'?'menu-message':''} ${(openingPending||replyPending)&&!forAdmin&&!own?'message-arriving':''}" data-message="${e(m.id)}"><span class="message-author">${label}${forAdmin?` · ${e(new Date(m.at).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',second:'2-digit'}))}`:''}</span>${m.kind==='menu'?coffeeMenuMarkup(m.menu,e):`<p class="bubble">${e(m.text)}</p>`}${details}</article>`;
+  const decision=m.branchDecision,details=forAdmin&&decision?`<p class="branch-details">${e(decision.group==='super'?'왜·원리 안내':decision.category?'출처 기반 정보':'공통 질문')} · ${e(decision.category||'계열 미감지')}${decision.matches.length?' · '+e(decision.matches.map(m=>m.keyword).join(', ')):''}</p>`:'';
+  return `<article class="message ${own?'from-participant':'from-barista'} ${m.kind==='menu'?'menu-message':''} ${(openingPending||replyPending)&&!forAdmin&&!own?'message-arriving':''}" data-message="${e(m.id)}"><span class="message-author">${label}${forAdmin?` · ${e(new Date(m.at).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',second:'2-digit'}))}`:''}</span>${m.kind==='menu'?coffeeMenuMarkup(m.menu,e):`<p class="bubble">${e(m.text)}</p>`}${sourceLinksMarkup(m.sources,e)}${details}</article>`;
 }).join('');}
 const messageScrollFrames=new WeakMap();
 function scrollMessagesToEnd(log,animate=true){
@@ -66,7 +66,7 @@ function updateParticipant(next){
   $('#message-input').disabled=next.ended||replyPending||openingPending;$('.send-button').disabled=next.ended||busy||replyPending||openingPending;
   $('.participant-chat').setAttribute('aria-busy',String(replyPending||openingPending));
   $('#chat-status').innerHTML=openingPending?'<span class="sr-only">대화를 시작하는 중</span>':replyPending?'<span class="sr-only">답변을 준비하는 중</span>':'';
-  $('#message-input').placeholder=next.stage==='branch'?'안내를 보고 떠오르는 생각을 이야기해 주세요.':'느낀 맛을 이야기해 주세요.';
+  $('#message-input').placeholder=next.stage==='branch'?'떠오르는 느낌을 말해 주세요.':'느낀 맛을 이야기해 주세요.';
   if(next.ended){
     const log=$('#messages');
     if(!$('#chat-ended',log)){

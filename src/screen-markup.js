@@ -1,5 +1,12 @@
 import { voiceOrbMarkup } from './voice-orb.js';
 
+export function sourceLinksMarkup(sources,escapeHTML){
+  const links=(Array.isArray(sources)?sources:[]).filter(source=>{
+    try{return new URL(source.url).protocol==='https:';}catch{return false;}
+  }).map(source=>`<a href="${escapeHTML(source.url)}" target="_blank" rel="noopener noreferrer" title="${escapeHTML(source.title||source.label)}">${escapeHTML(source.label)}</a>`);
+  return links.length?`<p class="message-sources" aria-label="설명 근거">근거 · ${links.join(' · ')}</p>`:'';
+}
+
 export function pageMarkup(content,cls='',admin=false){const header=cls.split(/\s+/).includes('chat-page')?'':`<header class="site-header"><a class="brand" href="/">${admin?'진행자 화면':'커피 언어 실험'}</a><nav>${admin?'<button data-action="logout">로그아웃</button>':'<a href="/admin">관리자</a>'}</nav></header>`;return `${header}<main id="main" class="${cls}" tabindex="-1">${content}</main><p id="notice" class="notice" role="status"></p>`;}
 export function homeMarkup(){return '<section class="home-panel"><h1>한 잔의 감각을,<br><span>나만의 언어로.</span></h1><div class="home-actions"><a class="primary-button" href="#chat">시음 대화 시작하기</a><a class="secondary-button" href="#wheel">향미휠 살펴보기</a></div></section>';}
 export function backLinkMarkup(){return '<a class="back-link" href="/" aria-label="처음으로"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5m7-7-7 7 7 7"/></svg></a>';}
