@@ -42,13 +42,23 @@ function scrollMessagesToEnd(log,animate=true){
   }));
 }
 function renderMessages(next,forAdmin=false){
-  const log=$('#messages');if(!log)return;const hadMessages=!!log.children.length,nearEnd=log.scrollHeight-log.scrollTop-log.clientHeight<110;
+  const log=$('#messages');if(!log)return;const hadMessages=!!$('[data-message]',log),nearEnd=log.scrollHeight-log.scrollTop-log.clientHeight<110;
   const ids=new Set(Array.from(log.children).map(n=>n.dataset.message)),fresh=next.messages.filter(m=>!ids.has(m.id));
   if(fresh.length){
-    log.insertAdjacentHTML('beforeend',messagesMarkup(fresh,forAdmin));
+    const typing=$('#chat-typing',log);
+    // Replace the placeholder after inserting content, so the scroll height never briefly collapses.
+    if(typing){typing.insertAdjacentHTML('beforebegin',messagesMarkup(fresh,forAdmin));if(fresh.some(m=>m.side==='barista'))typing.remove();}
+    else log.insertAdjacentHTML('beforeend',messagesMarkup(fresh,forAdmin));
     if(nearEnd||fresh.some(m=>forAdmin?m.author==='admin':m.side==='participant'))scrollMessagesToEnd(log,hadMessages&&!forAdmin);
   }
   if(!forAdmin&&(hadMessages||openingPending)&&fresh.some(m=>m.side==='barista'))speak(fresh.findLast(m=>m.side==='barista'));
+}
+function showTyping(){
+  const log=$('#messages');if(!log||$('#chat-typing',log))return;
+  const nearEnd=log.scrollHeight-log.scrollTop-log.clientHeight<110;
+  log.insertAdjacentHTML('beforeend','<div id="chat-typing" class="message from-barista typing-message" role="status" aria-label="바리스타가 입력 중입니다."><span class="message-author" aria-hidden="true">바리스타</span><div class="bubble" aria-hidden="true"><span class="typing-dots"><span></span><span></span><span></span></span></div></div>');
+  clearTimeout(orbTimer);setOrb('processing');
+  if(nearEnd)scrollMessagesToEnd(log);
 }
 function participantShell(){if(!$('#message-form'))page(participantMarkup(),'chat-page');setOrb();}
 function updateParticipant(next){
@@ -75,7 +85,7 @@ async function openParticipant(next){
   $('#messages').replaceChildren();
   updateParticipant({...next,messages:[]});setOrb('processing');
   const isCurrent=()=>ticket===generation&&room?.id===next.id&&!!$('#message-form');
-  const completed=await presentOpening({room:next,isCurrent,onMessage:message=>updateParticipant({...room,messages:[...room.messages,message]})});
+  const completed=await presentOpening({room:next,isCurrent,onWaiting:showTyping,onMessage:message=>updateParticipant({...room,messages:[...room.messages,message]})});
   if(!completed)return;
   openingPending=false;updateParticipant(next);startPolling();
 }
@@ -147,7 +157,7 @@ async function sendParticipantMessage(text){
   renderMessages({...room,messages:[...room.messages,{id:draftId,side:'participant',text:text.trim()}]});
   input.value='';input.style.height='';
   try{
-    await presentReply({load:()=>loadCommand('message',{text}),knownIds:known,isCurrent,
+    await presentReply({load:()=>loadCommand('message',{text}),knownIds:known,isCurrent,onWaiting:showTyping,
       onAccepted:next=>{
         const accepted=next.messages.find(m=>m.side==='participant'&&!known.has(m.id)),draft=$(`[data-message="${draftId}"]`);
         if(accepted&&draft)draft.dataset.message=accepted.id;else draft?.remove();
@@ -157,7 +167,7 @@ async function sendParticipantMessage(text){
       onComplete:next=>{replyPending=false;updateParticipant(next);}
     });
   }catch(error){if(isCurrent()){$(`[data-message="${draftId}"]`)?.remove();input.value=text;setOrb('listening');}throw error;}
-  finally{if(isCurrent()){replyPending=false;if(orbMode==='processing')setOrb(input.value?'listening':'woz');}}
+  finally{if(isCurrent()){$('#chat-typing')?.remove();replyPending=false;if(orbMode==='processing')setOrb(input.value?'listening':'woz');}}
 }
 function download(name,content,type){const url=URL.createObjectURL(new Blob([content],{type})),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),5000);}
 async function exportData(csv){const data=await api('admin-export&id='+room.id),name='시음-'+room.participant.replace(/[^\p{L}\p{N}_-]/gu,'_');if(!csv){download(name+'.json',JSON.stringify(data,null,2),'application/json');return;}

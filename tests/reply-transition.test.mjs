@@ -91,3 +91,21 @@ test('leaving an opening stops its remaining messages from appearing in another 
   pauses[0].resolve();await Promise.resolve();assert.deepEqual(seen,['greeting']);
   current=false;pauses[1].resolve();assert.equal(await task,false);assert.deepEqual(seen,['greeting']);assert.equal(pauses.length,2);
 });
+
+test('typing begins before loading and precedes each bubble without changing the saved messages',async()=>{
+  const next=openingRoom(),original=structuredClone(next),seen=[];
+  await presentReply({load:async()=>{seen.push('load');return next;},isCurrent:()=>true,wait:async()=>{},
+    onWaiting:()=>seen.push('typing'),onAccepted:()=>seen.push('accepted'),onMessage:m=>seen.push(m.id),onComplete:()=>seen.push('complete')});
+  assert.deepEqual(seen,['typing','load','accepted','greeting','typing','menu','typing','question','complete']);
+  seen.length=0;
+  await presentOpening({room:next,isCurrent:()=>true,wait:async()=>{},onWaiting:()=>seen.push('typing'),onMessage:m=>seen.push(m.id)});
+  assert.deepEqual(seen,['typing','greeting','typing','menu','typing','question']);
+  assert.deepEqual(next,original);
+});
+
+test('an obsolete sequence cannot start typing or issue a request in the new view',async()=>{
+  const seen=[],options={isCurrent:()=>false,onWaiting:()=>seen.push('typing'),onMessage:()=>seen.push('message'),wait:async()=>{seen.push('wait');}};
+  assert.equal(await presentReply({...options,load:async()=>{seen.push('load');return singleReply();}}),false);
+  assert.equal(await presentOpening({...options,room:openingRoom()}),false);
+  assert.deepEqual(seen,[]);
+});

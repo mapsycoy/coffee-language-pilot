@@ -14,9 +14,10 @@ export function needsOpening(room){
 }
 
 // Reveal the existing greeting, menu, and question without altering their saved records.
-export async function presentOpening({room,onMessage,isCurrent,wait=ms=>new Promise(resolve=>setTimeout(resolve,ms))}){
+export async function presentOpening({room,onMessage,onWaiting=()=>{},isCurrent,wait=ms=>new Promise(resolve=>setTimeout(resolve,ms))}){
   for(const [index,message] of room.messages.entries()){
     if(!isCurrent())return false;
+    onWaiting();
     await wait(index===0?REPLY_DELAY_MS:readingDelayMs(room.messages[index-1]));
     if(!isCurrent())return false;
     onMessage(message);
@@ -25,7 +26,9 @@ export async function presentOpening({room,onMessage,isCurrent,wait=ms=>new Prom
 }
 
 // Presentation only: request latency counts toward the pause, and saved data is unchanged.
-export async function presentReply({load,knownIds=new Set(),onAccepted,onMessage,onComplete,isCurrent,wait=ms=>new Promise(resolve=>setTimeout(resolve,ms))}){
+export async function presentReply({load,knownIds=new Set(),onAccepted,onMessage,onComplete,onWaiting=()=>{},isCurrent,wait=ms=>new Promise(resolve=>setTimeout(resolve,ms))}){
+  if(!isCurrent())return false;
+  onWaiting();
   const pause=wait(REPLY_DELAY_MS);
   const next=await load();
   if(!isCurrent())return false;
@@ -34,7 +37,8 @@ export async function presentReply({load,knownIds=new Set(),onAccepted,onMessage
   if(!isCurrent())return false;
   const replies=next.messages.filter(message=>message.side==='barista'&&!knownIds.has(message.id));
   for(const [index,message] of replies.entries()){
-    if(index>0)await wait(readingDelayMs(replies[index-1]));
+    if(!isCurrent())return false;
+    if(index>0){onWaiting();await wait(readingDelayMs(replies[index-1]));}
     if(!isCurrent())return false;
     onMessage(message);
   }

@@ -3,13 +3,13 @@ export function loadWheelView(storage) {
   let saved;try{saved=JSON.parse(storage?.getItem('coffee-wheel-view-v1')||'null');}catch{}
   return {
     wheelRotation:Number.isFinite(saved?.wheelRotation)?((saved.wheelRotation%360)+360)%360:-95,
-    wheelOnboarded:saved?.wheelOnboarded===true,
+    wheelOnboarded:false,
     wheelLanguage:saved?.wheelLanguage==='ko'?'ko':'en',
     wheelSelection:Array.isArray(saved?.wheelSelection)?saved.wheelSelection.filter(id=>typeof id==='string'&&/^flavor-[a-z-]+$/.test(id)).slice(0,1).map(id=>id==='flavor-under-roasted'?'flavor-under-ripe':id):[]
   };
 }
 export function saveWheelView(storage,state) {
-  try{storage?.setItem('coffee-wheel-view-v1',JSON.stringify({wheelRotation:state.wheelRotation,wheelOnboarded:state.wheelOnboarded,wheelSelection:state.wheelSelection,wheelLanguage:state.wheelLanguage}));}catch{}
+  try{storage?.setItem('coffee-wheel-view-v1',JSON.stringify({wheelRotation:state.wheelRotation,wheelSelection:state.wheelSelection,wheelLanguage:state.wheelLanguage}));}catch{}
 }
 export function paintWheelView(root,state,dataset) {
   const language=state.wheelLanguage==='ko'?'ko':'en';

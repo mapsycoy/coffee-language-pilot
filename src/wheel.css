@@ -39,10 +39,10 @@
 .wheel-onboarding { position:absolute; width:280px; max-width:78%; left:50%; top:50%; transform:translate(-50%,-50%); pointer-events:none; }
 .wheel-onboarding::before { content:""; position:absolute; inset:-40px; background:radial-gradient(ellipse,#100e0de0 15%,#100e0d99 45%,transparent 72%); }
 .wheel-demo { position:relative; width:100%; display:block; overflow:visible; }
-.wheel-demo-turn,.wheel-demo-motion { transform-origin:24px 116px; transform:rotate(-16deg); animation:wheel-demo-drag 2.4s ease-in-out 2; }
+.wheel-demo-turn,.wheel-demo-motion { transform-origin:24px 116px; transform:rotate(-16deg); animation:wheel-demo-drag 2.4s ease-in-out infinite; }
 .wheel-demo-trail { fill:none; stroke:var(--accent); stroke-width:1.5; stroke-linecap:round; stroke-linejoin:round; opacity:.7; }
-.wheel-demo-contact { fill:none; stroke:var(--accent); stroke-width:1.5; animation:wheel-demo-contact 2.4s ease-in-out 2; opacity:0; }
-.wheel-demo-press { animation:wheel-demo-press 2.4s ease-in-out 2; opacity:.8; }
+.wheel-demo-contact { fill:none; stroke:var(--accent); stroke-width:1.5; animation:wheel-demo-contact 2.4s ease-in-out infinite; opacity:0; }
+.wheel-demo-press { animation:wheel-demo-press 2.4s ease-in-out infinite; opacity:.8; }
 .wheel-demo-touch { display:none; }
 @keyframes wheel-demo-drag { 0%,15% { transform:rotate(-16deg); } 70%,85% { transform:rotate(16deg); } 100% { transform:rotate(-16deg); } }
 @keyframes wheel-demo-contact { 0%,85%,100% { opacity:0; } 15%,65% { opacity:.8; } }
@@ -111,6 +111,6 @@
  .wheel-explore .wheel-demo{transform:rotate(-90deg)}
 }
 /* Counter the wheel's -90deg layout and the animated drag rotation. */
-.wheel-explore .wheel-demo-mouse-shape{transform-origin:18px 27px;transform:rotate(106deg);animation:wheel-mouse-upright 2.4s ease-in-out 2}
+.wheel-explore .wheel-demo-mouse-shape{transform-origin:18px 27px;transform:rotate(106deg);animation:wheel-mouse-upright 2.4s ease-in-out infinite}
 @keyframes wheel-mouse-upright{0%,15%,100%{transform:rotate(106deg)}70%,85%{transform:rotate(74deg)}}
 @media(prefers-reduced-motion:reduce){.wheel-explore .wheel-demo-mouse-shape{animation:none}}

@@ -5,10 +5,12 @@ import { Script } from 'node:vm';
 import { loadWheelView, saveWheelView } from '../src/wheel-view.js';
 import { renderDocument } from '../server/render-document.js';
 
-test('wheel position, selection and dismissed onboarding survive a reload in the same tab',()=>{
+test('wheel position, selection and language survive reload, but gesture guidance returns',()=>{
   const values=new Map(),storage={getItem:key=>values.get(key),setItem:(key,value)=>values.set(key,value)};
   saveWheelView(storage,{wheelRotation:778,wheelSelection:['flavor-grape'],wheelOnboarded:true,wheelLanguage:'ko',privateTranscript:'never persist'});
-  assert.deepEqual(loadWheelView(storage),{wheelRotation:58,wheelSelection:['flavor-grape'],wheelOnboarded:true,wheelLanguage:'ko'});
+  assert.deepEqual(loadWheelView(storage),{wheelRotation:58,wheelSelection:['flavor-grape'],wheelOnboarded:false,wheelLanguage:'ko'});
+  assert.ok(![...values.values()][0].includes('wheelOnboarded'));
+  assert.equal(loadWheelView({getItem:()=>'{"wheelOnboarded":true}'}).wheelOnboarded,false);
   assert.ok(![...values.values()][0].includes('privateTranscript'));
 });
 

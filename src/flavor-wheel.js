@@ -38,6 +38,8 @@ export function createFlavorWheel(dataset,{escapeHTML:e,onChange}) {
   }
   function mount(element,s) {
     cleanup();root=element;state=s;
+    // Show the gesture on each visit; dismiss it only for this mounted view.
+    state.wheelOnboarded=false;
     const viewport=root.querySelector('.wheel-viewport'),svg=root.querySelector('.flavor-wheel'), abort=new AbortController(), opts={signal:abort.signal};
     function dismissOnboarding() {state.wheelOnboarded=true;root.querySelector('.wheel-onboarding').hidden=true;onChange?.();}
     const focusAngle=()=>Number(getComputedStyle(viewport).getPropertyValue('--wheel-focus-angle')) || 0;
