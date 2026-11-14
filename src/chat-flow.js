@@ -1,13 +1,13 @@
 const randomUUID=()=>globalThis.crypto.randomUUID();
 import { BRANCH_RULES, classifyFlavor, branchResponse } from './branch-rules.js';
-import { DIALOGUE_SUPPORT, supportedBranch, followUpBridge, reflectStage } from './dialogue-support.js';
+import { DIALOGUE_SUPPORT, supportedBranch, followUpBridge, reflectStage, predictionPrompt, predictionBridge } from './dialogue-support.js';
 
 export class ChatError extends Error {
   constructor(message,status=400) { super(message); this.status=status; }
 }
 const fail=(condition,message,status=400)=>{if(condition)throw new ChatError(message,status);};
 export function createRoom({id,code,participant,menus,script,at,isTest=false}) {
-  return {schema:5,id,code,participant,isTest,menus:structuredClone(menus),scriptVersion:script.version,script:structuredClone(script),dialogueSupport:structuredClone(DIALOGUE_SUPPORT),
+  return {schema:6,id,code,participant,isTest,menus:structuredClone(menus),scriptVersion:script.version,script:structuredClone(script),dialogueSupport:structuredClone(DIALOGUE_SUPPORT),
     branchRules:structuredClone(BRANCH_RULES),branchDecision:null,skippedStages:[],
     revision:0,started:false,stage:'pre',mode:'bot',
     createdAt:at,updatedAt:at,endedAt:null,messages:[],events:[],requests:[]};
@@ -26,9 +26,15 @@ function guide(s,source,at){
   append(s,'script',reply.text,at,{scriptKey:'branch',branchDecision:decision,sources:reply.sources,responseContext:reply.responseContext,supportVersion:s.dialogueSupport?.version});
 }
 function advance(s,at,source) {
-  if(s.stage==='pre') {
+  if(s.stage==='pre'||s.stage==='pre_detail') {
+    const prompt=s.stage==='pre'&&s.dialogueSupport?.prediction?predictionPrompt(source.text,s.branchRules,s.dialogueSupport):null;
+    if(prompt){
+      s.stage='pre_detail';
+      append(s,'script',prompt.text,at,{scriptKey:'preDetail',sourceMessageId:source.id,responseContext:prompt.responseContext,supportVersion:s.dialogueSupport.version});
+      return;
+    }
     s.stage='first';
-    if(s.dialogueSupport)append(s,'script',`${reflectStage(source.text,'prediction')}\n\n${s.script.firstGuide}`,at,{scriptKey:'firstGuide',sourceMessageId:source.id});
+    if(s.dialogueSupport)append(s,'script',`${s.dialogueSupport.prediction?predictionBridge(source.text,s.branchRules):reflectStage(source.text,'prediction')}\n\n${s.script.firstGuide}`,at,{scriptKey:'firstGuide',sourceMessageId:source.id});
     else bot(s,'firstGuide',at);
     bot(s,'first',at);
   }

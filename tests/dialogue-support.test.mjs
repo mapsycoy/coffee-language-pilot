@@ -14,7 +14,7 @@ function start(){
   const room=createRoom({id:randomUUID(),participant:'P01',code:'P01',menus:[{name:'메뉴 A'},{name:'메뉴 B'}],script,at:new Date().toISOString()});
   return applyCommand(room,{type:'start',requestId:randomUUID()},actor);
 }
-const first=text=>send(send(start(),'고소할 것 같아요'),text);
+const first=text=>send(send(start(),'헤이즐넛 향이 날 것 같아요'),text);
 
 test('PDF classification is unchanged for mixed, nested, negative and absent keywords',()=>{
   for(const [text,group,category] of [

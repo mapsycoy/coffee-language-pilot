@@ -17,7 +17,7 @@ const start=()=>act(make(),'start',participant);
 
 test('automatic branch gives one guide, accepts one follow-up and finishes without an operator',()=>{
   let s=start();assert.equal(s.messages.length,3);
-  s=act(s,'message',participant,{text:'산미가 있을 것 같아요'});assert.equal(s.stage,'first');
+  s=act(s,'message',participant,{text:'레몬 같은 산미가 있을 것 같아요'});assert.equal(s.stage,'first');
   s=act(s,'message',participant,{text:'고소해요'});assert.equal(s.stage,'branch');assert.equal(s.mode,'bot');
   assert.equal(s.branchDecision.group,'poor');assert.equal(s.branchDecision.category,'nutty_cocoa');
   assert.match(s.messages.at(-1).text,/볶은 땅콩/);
@@ -31,7 +31,7 @@ test('automatic branch gives one guide, accepts one follow-up and finishes witho
 });
 test('an absent post menu skips only the post test and preserves why it was omitted',()=>{
   let s=make();s.menus[1]=null;s=act(s,'start',participant);
-  for(const text of ['상큼할 것 같아요','헤이즐넛 같아요','고소한 향이 더 분명해요','조금 더 달아요'])s=act(s,'message',participant,{text});
+  for(const text of ['레몬 같을 것 같아요','헤이즐넛 같아요','고소한 향이 더 분명해요','조금 더 달아요'])s=act(s,'message',participant,{text});
   assert.equal(s.mode,'ended');assert.equal(s.branchDecision.group,'super');
   assert.equal(s.messages.filter(m=>m.kind==='menu').length,1);
   assert.equal(s.messages.some(m=>m.scriptKey==='post'),false);
@@ -50,7 +50,7 @@ test('administrator intervention is rejected; reading and ending remain availabl
   assert.throws(()=>act(s,'end',participant),/접근할 수/);
 });
 test('participant projection hides classification while export preserves the decision and rule snapshot',()=>{
-  let s=act(start(),'message',participant,{text:'달 것 같아요'});
+  let s=act(start(),'message',participant,{text:'꿀처럼 달 것 같아요'});
   s=act(s,'message',participant,{text:'고소하고 블루베리 향이 나요.'});
   const p=publicRoom(s);assert.equal(p.code,undefined);assert.equal(p.events,undefined);assert.equal(p.branchDecision,undefined);
   assert.equal(p.messages.at(-1).branchDecision,undefined);assert.equal(p.messages.at(-1).side,'barista');
@@ -59,7 +59,7 @@ test('participant projection hides classification while export preserves the dec
   assert.equal(record.branchRules.version,decision.version);assert.equal(record.code,undefined);assert.equal(record.requests,undefined);
 });
 test('legacy waiting rooms gain their automatic guide once; old messages and ended records stay intact',()=>{
-  let s=act(start(),'message',participant,{text:'상큼할 것 같아요'});
+  let s=act(start(),'message',participant,{text:'레몬처럼 상큼할 것 같아요'});
   s={...s,schema:3,stage:'branch',mode:'waiting',pendingReply:true};
   s.messages.push({id:randomUUID(),author:'participant',stage:'first',text:'고소해요',at:s.updatedAt,sequence:s.messages.length+1});
   const original=structuredClone(s.messages),next=upgradeRoom(s);
@@ -102,9 +102,11 @@ test('HTTP authentication, automatic branches, reconnection and export work end 
     assert.deepEqual(s.messages[1].menu,created.room.menus[0]);
     assert.equal((await call('admin-command',{id:s.id,type:'takeover',requestId:randomUUID(),revision:s.revision},pc)).status,401);
     const send={type:'message',requestId:randomUUID(),stage:s.stage,text:'상큼해요'};
-    s=(await(await call('command',send,pc)).json()).room;assert.equal(s.stage,'first');
+    s=(await(await call('command',send,pc)).json()).room;assert.equal(s.stage,'pre_detail');
     assert.equal((await(await call('command',send,pc)).json()).room.messages.length,s.messages.length);
     assert.equal((await(await call('room',null,pc)).json()).room.id,s.id);
+    s=(await(await call('command',{type:'message',requestId:randomUUID(),stage:s.stage,text:'레몬을 떠올렸어요'},pc)).json()).room;
+    assert.equal(s.stage,'first');
     const a=(await(await call('admin-room&id='+s.id,null,ac)).json()).room;
     for(const type of ['takeover','resume','message']){
       const rejected=await call('admin-command',{id:a.id,type,requestId:randomUUID(),revision:a.revision,text:'직접 답변'},ac);assert.equal(rejected.status,403);

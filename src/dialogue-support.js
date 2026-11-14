@@ -1,7 +1,16 @@
 // Prepared, source-checked text only. No model, semantic inference, or runtime source requests.
 // RP3 classification stays in branch-rules.js; these rules only shape the conversation around it.
 export const DIALOGUE_SUPPORT = {
-  version:'rp3-dialogue-2026-11-14-v1',
+  version:'rp3-dialogue-2026-11-14-v2',
+  prediction:{
+    // This is a bounded prompting rule, not the PDF's Poor/Super classification.
+    references:['초콜릿','초코','요거트','요구르트','우유','두유','사탕','잼','크림','버터','식빵','토스트','쿠키','비스킷','누룽지','옥수수','밤','호두','망고','귤','살구','자두','바나나','수박'],
+    aspects:[['단맛','달콤','달달','달아','달 것','달거','달 거'],['산미','신맛','상큼','새콤','시큼'],['쓴맛','쌉쌀','쌉싸','씁쓸','써요','쓸 것'],['고소','견과','구수'],['향긋','꽃'],['과일','베리','시트러스'],['향신료','알싸'],['탄 맛','탄맛','스모키','불향'],['부드러','묵직','가벼','가볍','매끈','거칠','텁텁']],
+    detailCues:['은은','진하','진할','진한','연하','연할','연한','강하','강할','강한','약하','약할','약한','끝맛','뒷맛','처음에는','처음엔','뒤에','나중','오래','여운','잔향'],
+    questions:{sweet:'어떤 단맛을 떠올리셨나요?',fruity:'어떤 과일 같은 느낌을 떠올리셨나요?',nutty_cocoa:'어떤 고소함을 떠올리셨나요?',floral:'어떤 꽃향을 떠올리셨나요?',roasted:'어떤 구운 향을 떠올리셨나요?',spices:'어떤 향신료 느낌을 떠올리셨나요?'},
+    genericQuestion:'어떤 향이나 맛을 떠올리셨나요?',
+    invitation:'전에 먹거나 마셨던 것에 빗대어 조금 더 이야기해 주세요. 떠오르지 않으면 넘어가도 괜찮아요.'
+  },
   sources:{
     lexicon:{id:'wcr-2017',label:'WCR 감각 사전',url:'https://worldcoffeeresearch.org/resources/sensory-lexicon',title:'World Coffee Research Sensory Lexicon 2.0 (2017)'},
     roasting:{id:'zakidou-2021',label:'향미·로스팅 연구',url:'https://www.mdpi.com/1420-3049/26/15/4609',title:'Zakidou et al. (2021), Single Origin Coffee Aroma',detail:'§2.1–2.2, Table 1. Aroma compounds and pathways; not a chemical analysis of the pilot coffee.'},
@@ -125,4 +134,33 @@ export function followUpBridge(text,initialText,decision,rules,support=DIALOGUE_
 
 export function reflectStage(text,kind){
   return kind==='prediction'?`${asQuote(text)} 예상하셨군요.`:`이번에는 ${asQuote(text)} 말씀해 주셨네요.`;
+}
+
+function predictionContext(text,rules){
+  const context=replyContext(text,rules);
+  if(context.intent!=='skip'&&/안\s*(?:떠올|떠오|생각나)|떠오르지\s*않|생각(?:이|은)?\s*안\s*나|어려워|어려운/u.test(normalize(text)))context.intent='uncertain';
+  return context;
+}
+
+export function predictionPrompt(text,rules,support=DIALOGUE_SUPPORT){
+  const policy=support?.prediction;
+  if(!policy)return null; // A room created before this rule keeps its original protocol.
+  const context=predictionContext(text,{categories:[...rules.categories,{poor:[],super:policy.references}]}),input=normalize(text);
+  if(['skip','uncertain'].includes(context.intent))return null;
+  const specific=new Set([...rules.categories.flatMap(c=>c.super),...policy.references].map(displayTerm));
+  if(context.positive.some(term=>specific.has(term)))return null;
+  const aspects=policy.aspects.filter(words=>words.some(word=>input.includes(word)));
+  if(aspects.length>=2||(aspects.length&&policy.detailCues.some(word=>input.includes(word))))return null;
+  const category=rules.categories.find(c=>c.poor.some(word=>context.positive.includes(displayTerm(word))));
+  const question=policy.questions[category?.id]||policy.genericQuestion;
+  return {text:`${reflectStage(text,'prediction')}\n\n${question} ${policy.invitation}`,
+    responseContext:{...context,type:'prediction-elaboration',reason:'broad-or-unspecified-prediction'}};
+}
+
+export function predictionBridge(text,rules){
+  const context=predictionContext(text,rules);
+  if(context.intent==='skip')return '예상은 여기까지 하고, 직접 마셔볼게요.';
+  if(context.intent==='uncertain'||context.intent==='clarify')return '아직 구체적으로 떠오르지 않아도 괜찮아요. 직접 마시면서 느껴볼게요.';
+  if(context.intent==='agree')return '좋아요. 지금 떠올린 예상을 두고 직접 마셔볼게요.';
+  return reflectStage(text,'prediction');
 }
