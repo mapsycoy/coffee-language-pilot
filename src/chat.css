@@ -21,6 +21,7 @@
 .chat-stream .chat-orb-area{position:absolute;z-index:2;inset:0 0 auto;height:var(--orb-space);background:none;pointer-events:none}
 .chat-stream .messages{position:absolute;inset:0;padding:calc(var(--orb-space) + 64px) 4px 28px;scrollbar-width:none;-ms-overflow-style:none;--chat-top-fade:linear-gradient(to bottom,transparent 0,transparent calc(var(--orb-space) * .65),rgba(0,0,0,.01) calc(var(--orb-space) * .85),rgba(0,0,0,.03) var(--orb-space),rgba(0,0,0,.18) calc(var(--orb-space) + 20px),rgba(0,0,0,.55) calc(var(--orb-space) + 42px),#000 calc(var(--orb-space) + 64px));-webkit-mask-image:var(--chat-top-fade);mask-image:var(--chat-top-fade)}
 .chat-stream .messages::-webkit-scrollbar,.participant-chat textarea::-webkit-scrollbar{display:none;width:0;height:0}
+.chat-stream .messages{overflow-anchor:none}
 .participant-chat textarea{scrollbar-width:none}
 html:has(.participant-chat){scrollbar-width:none}
 html:has(.participant-chat)::-webkit-scrollbar{display:none}

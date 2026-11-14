@@ -30,11 +30,24 @@ function messagesMarkup(messages,forAdmin=false){return messages.map(m=>{
   const decision=m.branchDecision,details=forAdmin&&decision?`<p class="branch-details">${e(decision.group==='super'?'원리 안내':'구체화 안내')} · ${e(decision.category||'공통 질문')}${decision.matches.length?' · '+e(decision.matches.map(m=>m.keyword).join(', ')):''}</p>`:'';
   return `<article class="message ${own?'from-participant':'from-barista'} ${m.kind==='menu'?'menu-message':''} ${(openingPending||replyPending)&&!forAdmin&&!own?'message-arriving':''}" data-message="${e(m.id)}"><span class="message-author">${label}${forAdmin?` · ${e(new Date(m.at).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',second:'2-digit'}))}`:''}</span>${m.kind==='menu'?coffeeMenuMarkup(m.menu,e):`<p class="bubble">${e(m.text)}</p>`}${details}</article>`;
 }).join('');}
+const messageScrollFrames=new WeakMap();
+function scrollMessagesToEnd(log,animate=true){
+  cancelAnimationFrame(messageScrollFrames.get(log));
+  messageScrollFrames.delete(log);
+  if(!animate||matchMedia('(prefers-reduced-motion: reduce)').matches){log.scrollTop=log.scrollHeight;return;}
+  // Read the final height once per frame, including a same-turn completion note.
+  messageScrollFrames.set(log,requestAnimationFrame(()=>{
+    messageScrollFrames.delete(log);
+    if(log.isConnected)log.scrollTo({top:log.scrollHeight,behavior:'smooth'});
+  }));
+}
 function renderMessages(next,forAdmin=false){
   const log=$('#messages');if(!log)return;const hadMessages=!!log.children.length,nearEnd=log.scrollHeight-log.scrollTop-log.clientHeight<110;
   const ids=new Set(Array.from(log.children).map(n=>n.dataset.message)),fresh=next.messages.filter(m=>!ids.has(m.id));
-  if(fresh.length)log.insertAdjacentHTML('beforeend',messagesMarkup(fresh,forAdmin));
-  if(nearEnd||fresh.some(m=>forAdmin?m.author==='admin':m.side==='participant'))log.scrollTop=log.scrollHeight;
+  if(fresh.length){
+    log.insertAdjacentHTML('beforeend',messagesMarkup(fresh,forAdmin));
+    if(nearEnd||fresh.some(m=>forAdmin?m.author==='admin':m.side==='participant'))scrollMessagesToEnd(log,hadMessages&&!forAdmin);
+  }
   if(!forAdmin&&(hadMessages||openingPending)&&fresh.some(m=>m.side==='barista'))speak(fresh.findLast(m=>m.side==='barista'));
 }
 function participantShell(){if(!$('#message-form'))page(participantMarkup(),'chat-page');setOrb();}
@@ -49,7 +62,7 @@ function updateParticipant(next){
     if(!$('#chat-ended',log)){
       const nearEnd=log.scrollHeight-log.scrollTop-log.clientHeight<110;
       log.insertAdjacentHTML('beforeend','<p id="chat-ended" class="chat-end-note" data-message="conversation-ended">대화가 종료되었습니다.</p>');
-      if(nearEnd)log.scrollTop=log.scrollHeight;
+      if(nearEnd)scrollMessagesToEnd(log);
     }
     if(orbMode!=='speaking')setOrb('paused');
   }
