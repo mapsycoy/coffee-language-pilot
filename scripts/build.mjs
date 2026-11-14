@@ -27,6 +27,7 @@ await Promise.all(['public'].map(entry =>
 ));
 await mkdir(resolve(output,'src'));
 await mkdir(resolve(output,'data'));
+await cp(resolve(root,'src/classifier-result.js'),resolve(output,'src/classifier-result.js'));
 await Promise.all(['chat-app.js','chat-export.js','test-chat.js','chat-flow.js','branch-rules.js','dialogue-support.js','elaboration-prompts.js','acknowledgments.js','elicitation.js','wheel-guidance.js','cooling-explanation.js','cooling-language.js','cooling-vocabulary.js','chat.css','coffee-menu.js','coffee-guidance.js','coffee-note-guidance.js','flavor-language.js','voice-orb.js','reply-transition.js','flavor-wheel.js','flavor-model.js','wheel-reference.js','wheel-onboarding.js','wheel-view.js','screen-markup.js','participant-entry.js','wheel.css','model.js'].map(entry=>cp(resolve(root,'src',entry),resolve(output,'src',entry))));
 // The browser needs the vocabulary, not the private source sheet's metadata.
 const publicDataset = { ...dataset };

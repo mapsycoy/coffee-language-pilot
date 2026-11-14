@@ -3,6 +3,8 @@ import { readFile } from 'node:fs/promises';
 import { createChatStore } from './chat-store.js';
 import { ChatError, createRoom, applyCommand, publicRoom, exportRoom, upgradeRoom, archiveRoom } from './chat-model.js';
 import { coffeeMenu, FIRST_COFFEE_NAME, POST_COFFEE_NAME } from '../src/coffee-menu.js';
+import {createGeminiClassifier,classifierFallback} from './gemini-classifier.js';
+import {needsClassification} from '../src/classifier-result.js';
 
 const presetCodes=Array.from({length:10},(_,i)=>'P'+String(i+1).padStart(2,'0'));
 const randomCode=()=>{const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ234567';return Array.from(randomBytes(10),b=>alphabet[b%alphabet.length]).join('');};
@@ -16,7 +18,7 @@ function verify(token,key,role) {
   if(!p||extra.length||!same(s,createHmac('sha256',key).update(p).digest('base64url')))throw new ChatError('다시 입장해 주세요.',401);
   const d=JSON.parse(Buffer.from(p,'base64url'));if(d.role!==role||d.exp<Date.now()||!uuid(d.id))throw new ChatError('다시 입장해 주세요.',401);return d;
 }
-export function createChatHandler({env=process.env,store=createChatStore(env),script}={}) {
+export function createChatHandler({env=process.env,store=createChatStore(env),script,classifier=createGeminiClassifier({env})}={}) {
   const secret=env.CHAT_SESSION_SECRET||env.FW_SESSION_SECRET,password=env.CHAT_ADMIN_PASSWORD||env.FW_ADMIN_KEY;
   const settings=async()=>{
     const saved=await store.getSettings();if(saved)return saved;
@@ -59,7 +61,17 @@ export function createChatHandler({env=process.env,store=createChatStore(env),sc
         send(200,{codes:[...slots,{code:'TEST',ended:false,isTest:true}]});return;
       }
       if(action==='test-config'&&req.method==='GET'){
-        const config=await settings();send(200,{config:{menus:menusFor(config.firstMenu,config.postMenu),script}});return;
+        const config=await settings();
+        const classification=classifier.enabled?{token:sign({role:'test-classifier',id:randomUUID(),exp:Date.now()+4*3600000},secret)}:null;
+        send(200,{config:{menus:menusFor(config.firstMenu,config.postMenu),script},classification});return;
+      }
+      if(action==='test-classify'&&req.method==='POST'){
+        const capability=verify(typeof body.token==='string'?body.token:'',secret,'test-classifier');
+        const text=typeof body.text==='string'?body.text.trim():'';
+        if(!text||text.length>2000)throw new ChatError('메시지를 1~2,000자로 입력해 주세요.');
+        const allowed=await store.rate('test-classifier-ip:'+ip,20)&&await store.rate('test-classifier:'+capability.id,20)&&await store.rate('classifier-global',100);
+        const classification=allowed?await classifier.classify(text):classifierFallback(text,'rate-limit');
+        send(200,{classification});return;
       }
       if(action==='admin-login'&&req.method==='POST') {
         if(!await store.rate('login:'+ip,12))throw new ChatError('잠시 후 다시 시도해 주세요.',429);
@@ -129,8 +141,19 @@ export function createChatHandler({env=process.env,store=createChatStore(env),sc
       if(!uuid(body.requestId)||(!isAdmin&&!['message','cooling','help'].includes(body.type))||body.type==='start')throw new ChatError('잘못된 동작입니다.');
       if(isAdmin&&body.type!=='end')throw new ChatError('관리자 대화 개입은 지원하지 않습니다.',403);
       if(!await store.rate('command:'+actor.id,90))throw new ChatError('잠시 후 다시 보내 주세요.',429);
+      let classification,classified=false;
       for(let i=0;i<8;i++) {
-        const current=await currentRoom(id),next=applyCommand(current,body,actor);
+        const current=await currentRoom(id);
+        if(!current)throw new ChatError('대화방을 찾을 수 없습니다.',404);
+        const validated=applyCommand(current,body,actor);
+        if(validated===current){send(200,{room:publicRoom(current,isAdmin,actor.id)});return;}
+        if(!classified&&needsClassification(current,body)){
+          classified=true;
+          const text=body.text.trim();
+          const allowed=!classifier.enabled||await store.rate('classifier:'+actor.id,30)&&await store.rate('classifier-global',100);
+          classification=allowed?await classifier.classify(text):classifierFallback(text,'rate-limit');
+        }
+        const next=classification?applyCommand(current,body,actor,undefined,{classification}):validated;
         if(next===current||await store.compareAndSet(id,current.revision,next)) {send(200,{room:publicRoom(next,isAdmin,actor.id)});return;}
       }
       throw new ChatError('대화가 갱신되었습니다. 다시 시도해 주세요.',409);

@@ -1,11 +1,12 @@
 const randomUUID=()=>globalThis.crypto.randomUUID();
-import { BRANCH_RULES, classifyFlavor, branchResponse } from './branch-rules.js';
+import { BRANCH_RULES, branchResponse } from './branch-rules.js';
 import { DIALOGUE_SUPPORT, supportedBranch, followUpBridge, reflectStage, predictionPrompt, predictionBridge, tastingPrompt, tastingReflection, expressionDetail } from './dialogue-support.js';
 import { helpChoices, observationPrompt } from './elicitation.js';
 import { coffeeGuidanceFor } from './coffee-guidance.js';
 import { explainCooling } from './cooling-explanation.js';
 import { coolingMentions } from './cooling-language.js';
 import { tastingEvidence, wheelFocus } from './wheel-guidance.js';
+import {classificationFor,needsClassification} from './classifier-result.js';
 
 export class ChatError extends Error {
   constructor(message,status=400) { super(message); this.status=status; }
@@ -79,7 +80,7 @@ function maybeElicit(s,phase,source,at,history,{questionAlreadySent=false}={}){
   queueElicitation(s,phase,source,prompt,at);return true;
 }
 function guide(s,source,at){
-  const decision={...classifyFlavor(source.text,s.branchRules),sourceMessageId:source.id};
+  const decision={...classificationFor(source.text,source.classification,s.branchRules),sourceMessageId:source.id};
   s.branchDecision=decision;
   const history=s.messages.filter(m=>m.id!==source.id).toReversed();
   let ending,observation,needsHelp=false;
@@ -111,9 +112,9 @@ function completeFamilyGuide(s,source,at,history){
   if(!policy||!s.branchDecision)return false;
   const {context}=expressionDetail(source.text,s.branchRules,support.prediction);
   if(['skip','clarify'].includes(context.intent))return false;
-  const observed=classifyFlavor(source.text,s.branchRules);
+  const observed=classificationFor(source.text,source.classification,s.branchRules);
   const focus=wheelFocus(source.text,support,[]);
-  const category=context.negative.length?focus.category:observed.category;
+  const category=observed.classifier?.status==='applied'?observed.category:context.negative.length?focus.category:observed.category;
   if(!category||!observed.categories.includes(category))return false;
   const given=s.messages.filter(m=>m.author==='script'&&m.responseContext?.protocolVerbatim&&m.responseContext.guidanceCategory&&
     /^branch(?:_detail|_observe)?$/.test(m.stage));
@@ -208,7 +209,7 @@ export function upgradeRoom(current,at=new Date().toISOString()) {
   s.revision++;s.updatedAt=at;return s;
 }
 
-export function applyCommand(current,command,actor,at=new Date().toISOString()) {
+export function applyCommand(current,command,actor,at=new Date().toISOString(),{classification}={}) {
   const {type}=command;
   fail(!!current.archivedAt,'초기화된 대화입니다. 참여 코드를 다시 선택해 주세요.',404);
   fail(actor.role==='admin'&&type!=='end','관리자 대화 개입은 지원하지 않습니다.',403);
@@ -234,6 +235,8 @@ export function applyCommand(current,command,actor,at=new Date().toISOString()) 
       fail(command.stage!==s.stage,'다음 질문이 도착했습니다. 내용을 확인한 뒤 보내 주세요.',409);
       const progress=s.elicitationProgress?.[elicitationPhase(s.stage)];
       const source=append(s,'participant',text,at,progress?.round?{elicitationRound:progress.round,elicitationMethod:progress.lastMethod,elicitationPromptId:progress.promptId}:{});
+      // The separate trusted argument is never taken from a participant command.
+      if(needsClassification(s,command)&&classification?.sourceText===text)source.classification=structuredClone(classification);
       advance(s,at,source);
       if(s.branchDecision?.sourceMessageId===source.id)decision=s.branchDecision;
     }else if(type==='help'){
