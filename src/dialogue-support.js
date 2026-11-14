@@ -5,7 +5,7 @@ import { ACKNOWLEDGMENT_POLICY, contextualAcknowledgment } from './acknowledgmen
 import { ELICITATION_POLICY, sensoryInformation, observationPrompt } from './elicitation.js';
 import { WHEEL_GUIDANCE, wheelInformation } from './wheel-guidance.js';
 export const DIALOGUE_SUPPORT = {
-  version:'rp3-dialogue-2026-11-14-v10',
+  version:'rp3-dialogue-2026-11-14-v11',
   wheelGuidance:WHEEL_GUIDANCE,
   elaboration:ELABORATION_PROMPTS,
   acknowledgmentPolicy:ACKNOWLEDGMENT_POLICY,
@@ -149,13 +149,15 @@ export function supportedBranch(text,decision,rules,support=DIALOGUE_SUPPORT,his
   intro=contextualAcknowledgment(text,context,content?decision.group:'unmatched',support,history)??intro;
   if(support.wheelGuidance){
     const info=wheelInformation(text,support,[],decision.category);
-    const mechanism=decision.group==='super'&&content?content.super:null;
-    const sources=[...info.sources,...(mechanism?content.superSources.map(id=>support.sources[id]):[])];
+    const mechanism=decision.group==='super'&&content?(info.mechanism||content.super):null;
+    const mechanismSources=info.mechanismSourceKeys||content?.superSources||[];
+    const sources=[...info.sources,...(mechanism?mechanismSources.map(id=>support.sources[id]):[])];
     const question=context.negative.length&&!context.positive.length?support.wheelGuidance.common:
-      mechanism?support.wheelGuidance.families[decision.category].superQuestion:info.question;
-    return {text:[intro,info.text,mechanism,ending??`${question}\n\n${support.wheelGuidance.invitation}`].filter(Boolean).join('\n\n'),
+      mechanism?(info.superQuestion||support.wheelGuidance.families[decision.category].superQuestion):info.question;
+    const invitation=support.coffeeGuidance?.invitation||support.wheelGuidance.invitation;
+    return {text:[intro,info.lead,info.text,mechanism,ending??`${question}\n\n${invitation}`].filter(Boolean).join('\n\n'),
       sources:[...new Map(sources.map(source=>[source.id,source])).values()],
-      responseContext:{...context,type:mechanism?'why-principle':'source-information',informationTopic:info.topic,guidanceCategory:info.category}};
+      responseContext:{...info.metadata,...context,type:mechanism?'why-principle':'source-information',informationTopic:info.topic,guidanceCategory:info.category}};
   }
   if(decision.group==='poor'&&support.elicitation?.mode==='direct'){
     const info=sensoryInformation(text,support,[],context.negative.length?null:decision.category);
@@ -178,6 +180,7 @@ export function followUpBridge(text,initialText,decision,rules,support=DIALOGUE_
   if(support.wheelGuidance){
     wheelInfo=wheelInformation(text,support,history);
     if(decision?.group==='poor')content={poor:wheelInfo.text,poorSection:wheelInfo.sources.at(-1).detail};
+    else if(support.coffeeGuidance&&content)content={...content,plain:wheelInfo.plain,superSources:wheelInfo.mechanismSourceKeys};
   }else if(decision?.group==='poor'&&support.elicitation?.mode==='direct'){
     const info=sensoryInformation(text,support,history,earlier.negative.length?null:decision.category);
     content={poor:info.text,poorSection:info.detail};
@@ -217,7 +220,7 @@ export function followUpBridge(text,initialText,decision,rules,support=DIALOGUE_
     ?comparison?'조금 식힌 커피도 드셔 보세요. 같은 느낌이 남아 있는지 살펴볼게요.':'커피를 조금 식힌 후 다시 드셔 보세요.'
     :comparison?'조금 식힌 뒤 다시 마시면서, 방금 표현한 느낌이 유지되는지 살펴보세요.':'이제 커피를 조금 식힌 후 다시 드셔 보세요. 새로운 느낌이 생기는지 살펴볼게요.');
   return {text:`${acknowledgment}\n\n${next}`,sources,responseContext:{...context,type:'follow-up',initialGroup:decision?.group||null,
-    ...(newWheelInformation?{informationTopic:wheelInfo.topic,guidanceCategory:wheelInfo.category}:{})}};
+    ...(newWheelInformation?{...wheelInfo.metadata,informationTopic:wheelInfo.topic,guidanceCategory:wheelInfo.category}:{})}};
 }
 
 export function reflectStage(text,kind){
@@ -269,10 +272,10 @@ export function tastingPrompt(text,stage,decision,rules,support=DIALOGUE_SUPPORT
     const prompt=observationPrompt({source:{text},phase:stage,round:1,context,support,history,includeInformation:decision?.group==='poor'});
     if(context.intent==='clarify'){
       const content=support.categories[decision?.category],info=wheelInformation(text,support,history);
-      const explanation=decision?.group==='super'&&content?content.plain:info.text;
+      const explanation=decision?.group==='super'&&content?(info.plain||content.plain):info.text;
       const observation=observationPrompt({source:{text},phase:stage,round:1,context,support,history,acknowledge:false});
       return {...observation,text:`쉽게 말하면, ${explanation}\n\n${observation.text}`,
-        sources:decision?.group==='super'&&content?content.superSources.map(id=>support.sources[id]):info.sources,
+        sources:decision?.group==='super'&&content?[...(support.coffeeGuidance?[support.coffeeGuidance.source]:[]),...(info.mechanismSourceKeys||content.superSources).map(id=>support.sources[id])]:info.sources,
         responseContext:{...observation.responseContext,...context,type:'tasting-elaboration',initialGroup:decision?.group||null}};
     }
     return prompt;

@@ -2,13 +2,16 @@ const randomUUID=()=>globalThis.crypto.randomUUID();
 import { BRANCH_RULES, classifyFlavor, branchResponse } from './branch-rules.js';
 import { DIALOGUE_SUPPORT, supportedBranch, followUpBridge, reflectStage, predictionPrompt, predictionBridge, tastingPrompt, tastingReflection, expressionDetail } from './dialogue-support.js';
 import { helpChoices, observationPrompt } from './elicitation.js';
+import { coffeeGuidanceFor } from './coffee-guidance.js';
 
 export class ChatError extends Error {
   constructor(message,status=400) { super(message); this.status=status; }
 }
 const fail=(condition,message,status=400)=>{if(condition)throw new ChatError(message,status);};
 export function createRoom({id,code,participant,menus,script,at,isTest=false}) {
-  return {schema:14,id,code,participant,isTest,menus:structuredClone(menus),scriptVersion:script.version,script:structuredClone(script),dialogueSupport:structuredClone(DIALOGUE_SUPPORT),
+  const dialogueSupport=structuredClone(DIALOGUE_SUPPORT),coffeeGuidance=coffeeGuidanceFor(menus[0]);
+  if(coffeeGuidance)dialogueSupport.coffeeGuidance=coffeeGuidance;
+  return {schema:15,id,code,participant,isTest,menus:structuredClone(menus),scriptVersion:script.version,script:structuredClone(script),dialogueSupport,
     branchRules:structuredClone(BRANCH_RULES),branchDecision:null,skippedStages:[],
     revision:0,started:false,stage:'pre',mode:'bot',
     createdAt:at,updatedAt:at,endedAt:null,messages:[],events:[],requests:[]};
@@ -28,6 +31,7 @@ function queueElicitation(s,phase,source,prompt,at){
   s.stage=`${phase}_${progress.round===1?'detail':'observe'}`;
   prompt.responseContext={...prompt.responseContext,elicitationRound:progress.round};
   if(prompt.responseContext.promptOrigin==='current')prompt.responseContext.promptSourceMessageId=source.id;
+  if(prompt.responseContext.coffeePromptOrigin==='current')prompt.responseContext.coffeePromptSourceMessageId=source.id;
   const message=append(s,'script',prompt.text,at,{scriptKey:`${phase}${progress.round===1?'Detail':'Observe'}`,sourceMessageId:source.id,sources:prompt.sources,responseContext:prompt.responseContext,supportVersion:s.dialogueSupport.version});
   progress.lastFocus=prompt.responseContext.observationFocus;progress.lastMethod=prompt.responseContext.elicitationMethod||'question';progress.promptId=message.id;
 }
@@ -70,6 +74,7 @@ function guide(s,source,at){
     reply.responseContext={...observation.responseContext,...reply.responseContext};
     if(reply.responseContext.promptOrigin==='current')reply.responseContext.promptSourceMessageId=source.id;
   }
+  if(reply.responseContext?.coffeePromptOrigin==='current')reply.responseContext.coffeePromptSourceMessageId=source.id;
   const message=append(s,'script',reply.text,at,{scriptKey:'branch',branchDecision:decision,sources:reply.sources,responseContext:reply.responseContext,supportVersion:s.dialogueSupport?.version});
   if(observation){const progress=progressFor(s,'branch');progress.round=1;progress.lastFocus=observation.responseContext.observationFocus;progress.lastMethod='observe';progress.promptId=message.id;}
   if(needsHelp)maybeElicit(s,'branch',source,at,history,{questionAlreadySent:true});

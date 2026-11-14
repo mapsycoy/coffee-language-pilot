@@ -20,7 +20,7 @@ test('memory-only TEST follows the same branch and end flow; another run starts 
   assert.equal(room.stage,'pre_detail');
   room=one.send('레몬처럼요',room.stage);
   room=one.send('고소하고 블루베리 향이 나요',room.stage);
-  assert.equal(room.stage,'branch');assert.match(room.messages.at(-1).text,/견과 향/);
+  assert.equal(room.stage,'branch');assert.match(room.messages.at(-1).text,/견과·카카오/);
   room=one.send('볶은 아몬드 같아요',room.stage);
   assert.equal(room.stage,'cooling');room=one.chooseCooling(true,room.stage);
   room=one.send('식으니 달아요',room.stage);assert.equal(room.stage,'cooled_detail');

@@ -1,5 +1,5 @@
 {
-  "version": "scripted-tasting-rp3-2026-11-14-v10",
+  "version": "scripted-tasting-rp3-2026-11-14-v11",
   "greeting": "안녕하세요, {participant}님! 오늘의 커피를 소개해 드릴게요.",
   "pre": "이 커피는 어떤 맛일까요? 맛을 예상해서 표현해 보세요.",
   "firstGuide": "이제 커피를 드릴게요. 향을 먼저 맡은 후에 한번 드셔 보세요.",

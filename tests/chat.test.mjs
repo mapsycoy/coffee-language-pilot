@@ -20,7 +20,7 @@ test('automatic branch gives one guide, accepts one follow-up and finishes witho
   s=act(s,'message',participant,{text:'레몬 같은 산미가 있을 것 같아요'});assert.equal(s.stage,'first');
   s=act(s,'message',participant,{text:'고소해요'});assert.equal(s.stage,'branch');assert.equal(s.mode,'bot');
   assert.equal(s.branchDecision.group,'poor');assert.equal(s.branchDecision.category,'nutty_cocoa');
-  assert.match(s.messages.at(-1).text,/견과 향/);assert.match(s.messages.at(-1).text,/향을 다시 맡아보세요/);
+  assert.match(s.messages.at(-1).text,/견과·카카오/);assert.match(s.messages.at(-1).text,/향을 다시 맡아보세요/);
   s=act(s,'message',participant,{text:'아몬드 같아요'});assert.equal(s.stage,'cooling');
   assert.equal(s.messages.filter(m=>m.scriptKey==='branch').length,1);
   s=act(s,'message',participant,{text:'식으니 레몬 같아요'});assert.equal(s.stage,'post');
@@ -112,7 +112,7 @@ test('HTTP authentication, automatic branches, reconnection and export work end 
       const rejected=await call('admin-command',{id:a.id,type,requestId:randomUUID(),revision:a.revision,text:'직접 답변'},ac);assert.equal(rejected.status,403);
     }
     const response=await call('command',{type:'message',requestId:randomUUID(),stage:s.stage,text:'고소하고 블루베리 향이 나요.'},pc);assert.equal(response.status,200);
-    const restored=(await(await call('room',null,pc)).json()).room;assert.equal(restored.stage,'branch');assert.match(restored.messages.at(-1).text,/견과 향/);
+    const restored=(await(await call('room',null,pc)).json()).room;assert.equal(restored.stage,'branch');assert.match(restored.messages.at(-1).text,/견과·카카오/);
     const exported=await(await call('admin-export&id='+s.id,null,ac)).json();assert.equal(exported.messages.at(-1).branchDecision.group,'poor');assert.equal((await call('admin-export&id='+s.id,null,pc)).status,401);
     assert.deepEqual(exported.messages[1].menu,{name:FIRST_COFFEE_NAME,spectrum:CHAMPAGNE_SPECTRUM});
     assert.equal((await call('room&revision='+restored.revision,null,pc)).status,200);

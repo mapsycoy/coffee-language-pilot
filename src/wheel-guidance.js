@@ -1,5 +1,6 @@
 import { BRANCH_RULES } from './branch-rules.js';
 import { flavorCues } from './elaboration-prompts.js';
+import { coffeeInformation } from './coffee-guidance.js';
 
 // Snapshot this with each room. These are prepared descriptions, not a new
 // classifier, inferred tasting notes, or measurements of the served coffee.
@@ -58,20 +59,23 @@ const tastingStages=new Set(['first','branch','branch_detail','branch_observe','
 // from follow-up questions, without changing the PDF's literal classification.
 export function wheelFocus(text,support,history=[]){
   const policy={topics:support.wheelGuidance.keywords.map(c=>({id:c.id,label:c.label,pattern:c.words.map(escapePattern).join('|')}))};
-  const inspect=input=>({wheel:flavorCues(input,policy),other:flavorCues(input,support.elaboration)});
+  const coffeePolicy={topics:(support.coffeeGuidance?.notes||[]).map(({id,pattern})=>({id,pattern}))};
+  const inspect=input=>({wheel:flavorCues(input,policy),other:flavorCues(input,support.elaboration),coffee:flavorCues(String(input).toLowerCase(),coffeePolicy)});
   const current=inspect(text);
-  let cues=current.wheel.positive,origin='current',sourceId=null;
-  if(!current.wheel.matches.length&&!current.other.matches.length&&!/아니|안\s*맞|다르|다른|그렇(?:지|진)\s*않/u.test(text)){
+  let cues=current.wheel.positive,coffeeCues=current.coffee.positive,origin='current',sourceId=null;
+  if(!current.wheel.matches.length&&!current.other.matches.length&&!current.coffee.matches.length&&!/아니|안\s*맞|다르|다른|그렇(?:지|진)\s*않/u.test(text)){
     for(const message of history){
       if(message.author!=='participant'||!tastingStages.has(message.stage))continue;
       const previous=inspect(message.text);
-      if(!previous.wheel.matches.length&&!previous.other.matches.length)continue;
-      cues=previous.wheel.positive;origin='prior';sourceId=message.id;break;
+      if(!previous.wheel.matches.length&&!previous.other.matches.length&&!previous.coffee.matches.length)continue;
+      cues=previous.wheel.positive;coffeeCues=previous.coffee.positive;origin='prior';sourceId=message.id;break;
     }
   }
   const category=cues[0]?.topic.id||null;
+  const coffeeNote=coffeeCues[0]?.topic.id||null;
+  const coffeeMetadata=support.coffeeGuidance?{coffeePromptNote:coffeeNote,coffeePromptOrigin:coffeeNote?origin:'generic',coffeePromptSourceMessageId:coffeeNote?sourceId:null}:{};
   return {category,metadata:{promptTargets:category?[support.wheelGuidance.families[category].label]:[],promptTargetIds:category?[category]:[],
-    promptKeywords:cues.filter(c=>c.topic.id===category).map(c=>c.keyword),promptOrigin:category?origin:'generic',promptSourceMessageId:category?sourceId:null}};
+    promptKeywords:cues.filter(c=>c.topic.id===category).map(c=>c.keyword),promptOrigin:category?origin:'generic',promptSourceMessageId:category?sourceId:null,...coffeeMetadata}};
 }
 
 export function wheelInformation(text,support,history=[],category){
@@ -80,7 +84,8 @@ export function wheelInformation(text,support,history=[],category){
   const policy=support.wheelGuidance,family=policy.families[topic];
   const sources=[{...policy.source,detail:family?.path||'RP3 selected families: Floral, Fruity, Roasted, Spices, Nutty/Cocoa, Sweet'}];
   if(family)sources.push({...support.sources.lexicon,detail:family.section});
-  return {text:family?.text||policy.general,question:family?.questions[0]||policy.common,topic:topic||'generic',category:topic||null,sources,metadata:selected.metadata};
+  const wheel={text:family?.text||policy.general,question:family?.questions[0]||policy.common,topic:topic||'generic',category:topic||null,sources,metadata:selected.metadata};
+  return coffeeInformation({text,support,wheel,category:topic});
 }
 
 export function wheelObservation({source,phase,round,support,history=[],lastFocus,includeInformation=false,category}){
@@ -88,9 +93,9 @@ export function wheelObservation({source,phase,round,support,history=[],lastFocu
   const family=policy.families[info.category];
   const index=round>1||lastFocus===`${info.topic}-aroma`?1:0;
   const focus=`${info.topic}-${index?'experience':'aroma'}`;
-  const question=family?family.questions[index]:index?policy.generalObservation:policy.common;
+  const question=info.questions?info.questions[index]:family?family.questions[index]:index?policy.generalObservation:policy.common;
   const unseen=includeInformation&&!history.some(m=>m.author==='script'&&m.responseContext?.informationTopic===info.topic);
-  return {text:[unseen?info.text:null,question,policy.invitation].filter(Boolean).join('\n\n'),sources:unseen?info.sources:undefined,
+  return {text:[unseen?info.text:null,question,support.coffeeGuidance?.invitation||policy.invitation].filter(Boolean).join('\n\n'),sources:unseen?info.sources:undefined,
     responseContext:{type:'sensory-observation',phase,elicitationRound:round,elicitationMethod:'observe',observationFocus:focus,helpChoice:null,
       guidanceCategory:info.category,...(unseen?{informationTopic:info.topic}:{}),...info.metadata}};
 }
