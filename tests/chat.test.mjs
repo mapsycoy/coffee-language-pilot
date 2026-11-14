@@ -73,7 +73,7 @@ test('HTTP authentication, private rooms, intervention, reconnection and export 
   async function call(action,body,cookie='',extra={}){return fetch(base+'/api/chat?action='+action,{method:body?'POST':'GET',headers:{...(body?{'Content-Type':'application/json'}:{}),cookie,...extra},body:body?JSON.stringify(body):undefined});}
   try{
     assert.equal((await(await call('status')).json()).ready,true);
-    assert.deepEqual(await(await call('join-options')).json(),{codes:[]});
+    const options=(await(await call('join-options')).json()).codes;assert.equal(options.length,30);assert.deepEqual(options[0],{code:'P01',ended:false});assert.equal(options.at(-1).code,'P30');
     assert.equal((await call('admin-list')).status,401);assert.equal((await call('admin-login',{password:'bad'})).status,401);
     const login=await call('admin-login',{password:env.CHAT_ADMIN_PASSWORD});assert.equal(login.status,200);assert.match(login.headers.get('set-cookie'),/HttpOnly; SameSite=Strict/);
     const ac=login.headers.get('set-cookie').split(';')[0];
@@ -82,7 +82,7 @@ test('HTTP authentication, private rooms, intervention, reconnection and export 
     const created=await(await call('admin-create',create,ac)).json();assert.ok(created.room.code);
     assert.equal(created.room.code,'P01');
     assert.deepEqual(created.room.menus,[{name:FIRST_COFFEE_NAME,spectrum:CHAMPAGNE_SPECTRUM},{name:'메뉴 B'}]);
-    assert.deepEqual(await(await call('join-options')).json(),{codes:[{code:created.room.code,ended:false}]});
+    assert.deepEqual((await(await call('join-options')).json()).codes[0],{code:created.room.code,ended:false});
     const repeat=await(await call('admin-create',create,ac)).json();assert.equal(repeat.room.id,created.room.id);
     const joined=await call('join',{code:created.room.code}),pc=joined.headers.get('set-cookie').split(';')[0];let s=(await joined.json()).room;
     assert.equal(s.messages.length,3);assert.equal((await call('admin-list',null,pc)).status,401);
@@ -101,7 +101,7 @@ test('HTTP authentication, private rooms, intervention, reconnection and export 
     assert.equal((await call('room&revision='+restored.revision,null,pc)).status,200);
     const ended=await call('admin-command',{id:s.id,type:'end',requestId:randomUUID(),revision:restored.revision},ac);
     assert.equal(ended.status,200);
-    assert.deepEqual(await(await call('join-options')).json(),{codes:[{code:created.room.code,ended:true}]});
+    assert.deepEqual((await(await call('join-options')).json()).codes[0],{code:created.room.code,ended:true});
     const rejected=await call('join',{code:created.room.code});assert.equal(rejected.status,409);
     assert.equal(rejected.headers.get('set-cookie'),null);
   }finally{await new Promise(r=>server.close(r));await rm(dir,{recursive:true,force:true});}
