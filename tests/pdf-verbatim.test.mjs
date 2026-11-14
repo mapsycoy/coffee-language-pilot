@@ -77,7 +77,7 @@ test('TEST and persisted-room logic use identical PDF output; the protocol snaps
     const input=c[group][0],chat=createTestChat(config);let s=chat.send('아몬드 같아요','pre');s=chat.send(input,s.stage);
     assert.equal(s.messages.at(-1).text,first(input).messages.at(-1).text);
   }
-  const s=first('고소해요'),record=exportRoom(s);assert.equal(record.schema,22);
+  const s=first('고소해요'),record=exportRoom(s);assert.equal(record.schema,23);
   assert.equal(record.dialogueSupport.literalBranch.version,'rp3-pdf-verbatim-v1');
   assert.ok(publicRoom(s).messages.every(m=>!m.responseContext));
 });

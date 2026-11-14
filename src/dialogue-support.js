@@ -8,8 +8,9 @@ import { BRANCH_RULES, LEGACY_NOTE_BRANCH_RULES, branchResponse } from './branch
 import { normalizeFlavorText } from './flavor-language.js';
 import { COOLING_EXPLANATION } from './cooling-explanation.js';
 export const DIALOGUE_SUPPORT = {
-  version:'rp3-dialogue-2026-11-14-v18',
-  literalBranch:{version:'rp3-pdf-verbatim-v1',source:'RP3_AI 분기 개입.docx.pdf',pages:'1-2'},
+  version:'rp3-dialogue-2026-11-14-v19',
+  literalBranch:{version:'rp3-pdf-verbatim-v1',source:'RP3_AI 분기 개입.docx.pdf',pages:'1-2',
+    followUpFamily:{version:'rp3-family-completion-v1',maxFamilyGuides:2}},
   coolingExplanation:COOLING_EXPLANATION,
   wheelGuidance:WHEEL_GUIDANCE,
   elaboration:ELABORATION_PROMPTS,

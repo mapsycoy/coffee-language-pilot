@@ -19,17 +19,23 @@ export const FLAVOR_ALIASES = [
   ['향신료',['spicy','spice','spices','spiciness']], ['알싸',['pungent']], ['계피',['cinnamon']],
   ['수정과',['sujeonggwa']], ['정향',['clove']], ['후추',['pepper']], ['넛맥',['nutmeg']], ['감초',['licorice','liquorice']],
   ['고소',['nutty','넛티']], ['견과',['nut','nuts']], ['땅콩',['peanut','peanuts']], ['아몬드',['almond','almonds']], ['헤이즐넛',['hazelnut','hazelnuts','헤이즐 넛','헤이즐너트']],
-  ['달콤',['sweet','sweetness','스위트','달큰','달짝지근']], ['설탕',['sugar']], ['캐러멜',['caramel','caramelized','caramelised']], ['달고나',['dalgona']],
+  ['달콤',['sweet','sweetness','스위트','달큰','달짝지근'],[
+    // Bound complete inflections: do not consume 달고나, 달력, 달라고 or 달리다.
+    '(?<![가-힣])달(?:고|지만|지|진|다|다고|게|네|더라|더라고|면|면서|기는|긴|아도|아서|았어|았다|았고|았네|아졌어|아졌다|아졌고|아졌네|아진|아질|아야|겠습니다)(?:요)?(?![가-힣])',
+    '(?<![가-힣])단(?=\\s*(?:맛|향|느낌|인상))'
+  ]], ['설탕',['sugar']], ['캐러멜',['caramel','caramelized','caramelised']], ['달고나',['dalgona']],
   ['꿀',['honey']], ['흑설탕',['brown sugar','흑 설탕']], ['메이플',['maple','maple syrup','메이플 시럽']], ['바닐라',['vanilla']],
   ['발효',['fermented','fermentation']], ['술향',['alcoholic','alcohol']], ['촉촉',['moist','mouth watering','mouthwatering']]
-].map(([canonical,forms])=>({canonical,forms}));
+].map(([canonical,forms,patterns])=>({canonical,forms,...(patterns?{patterns}:{})}));
 
 const escape=text=>text.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 const cache=new WeakMap();
 function matcher(aliases){
   if(cache.has(aliases))return cache.get(aliases);
-  const entries=aliases.flatMap(({canonical,forms})=>forms.map(form=>({canonical,form}))).sort((a,b)=>b.form.length-a.form.length);
-  const expression=entries.map(({form},i)=>{
+  const forms=aliases.flatMap(({canonical,forms})=>forms.map(form=>({canonical,form}))).sort((a,b)=>b.form.length-a.form.length);
+  const entries=[...forms,...aliases.flatMap(({canonical,patterns=[]})=>patterns.map(pattern=>({canonical,pattern})))];
+  const expression=entries.map(({form,pattern},i)=>{
+    if(pattern)return `(?<a${i}>${pattern})`;
     const body=escape(form).replace(/ /g,'[\\s-]+');
     return `(?<a${i}>${/^[a-z]/i.test(form)?'(?<![a-z])':''}${body}${/[a-z]$/i.test(form)?'(?![a-z])':''})`;
   }).join('|');

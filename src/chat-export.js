@@ -6,7 +6,7 @@ export function conversationCsv(data){
   const stages=data.script.stages,branches=data.script.branches||{};
   const authors={script:'기본 대본',admin:'관리자',participant:'참여자',system:'시스템'};
   const items=[
-    ...data.messages.map(m=>({at:m.at,support:supportColumns(m),row:[data.participant,m.kind==='cooling-choice'?'준비 확인':m.kind==='help-choice'?'도움 선택':'메시지',m.at,stages[m.stage],m.scriptKey==='branch'?'자동 분기':authors[m.author],m.kind==='menu'?m.menu.name:m.text,branches[m.branch]||'','','',...branchColumns(m.branchDecision)]})),
+    ...data.messages.map(m=>({at:m.at,support:supportColumns(m),row:[data.participant,m.kind==='cooling-choice'?'준비 확인':m.kind==='help-choice'?'도움 선택':'메시지',m.at,stages[m.stage],m.scriptKey==='branch'?'자동 분기':m.scriptKey==='branchFamily'?'분기 보충 안내':authors[m.author],m.kind==='menu'?m.menu.name:m.text,branches[m.branch]||'','','',...branchColumns(m.branchDecision||m.guidanceDecision)]})),
     ...data.events.map(v=>({at:v.at,row:[data.participant,v.type,v.at,stages[v.toStage],authors[v.actor]||v.actor,'',branches[v.branch]||'',v.fromMode,v.toMode,...branchColumns(v.branchDecision)]})),
     ...(data.skippedStages||[]).map(v=>({at:v.at,row:[data.participant,'단계 건너뜀',v.at,stages[v.stage],'시스템',v.reason,'','','','','','','',v.reason,'']}))
   ];

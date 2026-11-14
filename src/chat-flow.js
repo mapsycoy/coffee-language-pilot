@@ -5,7 +5,7 @@ import { helpChoices, observationPrompt } from './elicitation.js';
 import { coffeeGuidanceFor } from './coffee-guidance.js';
 import { explainCooling } from './cooling-explanation.js';
 import { coolingMentions } from './cooling-language.js';
-import { tastingEvidence } from './wheel-guidance.js';
+import { tastingEvidence, wheelFocus } from './wheel-guidance.js';
 
 export class ChatError extends Error {
   constructor(message,status=400) { super(message); this.status=status; }
@@ -14,7 +14,7 @@ const fail=(condition,message,status=400)=>{if(condition)throw new ChatError(mes
 export function createRoom({id,code,participant,menus,script,at,isTest=false}) {
   const dialogueSupport=structuredClone(DIALOGUE_SUPPORT),coffeeGuidance=coffeeGuidanceFor(menus[0]);
   if(coffeeGuidance)dialogueSupport.coffeeGuidance=coffeeGuidance;
-  return {schema:22,id,code,participant,isTest,menus:structuredClone(menus),scriptVersion:script.version,script:structuredClone(script),dialogueSupport,
+  return {schema:23,id,code,participant,isTest,menus:structuredClone(menus),scriptVersion:script.version,script:structuredClone(script),dialogueSupport,
     branchRules:structuredClone(BRANCH_RULES),branchDecision:null,skippedStages:[],
     revision:0,started:false,stage:'pre',mode:'bot',
     createdAt:at,updatedAt:at,endedAt:null,messages:[],events:[],requests:[]};
@@ -103,9 +103,39 @@ function guide(s,source,at){
   if(s.dialogueSupport?.literalBranch){const progress=progressFor(s,'branch');progress.round=1;progress.lastFocus=`${decision.category||'generic'}-aroma`;progress.lastMethod='protocol';progress.promptId=message.id;}
   if(needsHelp)maybeElicit(s,'branch',source,at,history,{questionAlreadySent:true});
 }
+// A generic question is not a family explanation. Complete that missing guide
+// before testing whether the reply is detailed enough to move on. Preserve the
+// first unprompted Poor/Super score; prompted words are not a fresh test score.
+function completeFamilyGuide(s,source,at,history){
+  const support=s.dialogueSupport,policy=support?.literalBranch?.followUpFamily;
+  if(!policy||!s.branchDecision)return false;
+  const {context}=expressionDetail(source.text,s.branchRules,support.prediction);
+  if(['skip','clarify'].includes(context.intent))return false;
+  const observed=classifyFlavor(source.text,s.branchRules);
+  const focus=wheelFocus(source.text,support,[]);
+  const category=context.negative.length?focus.category:observed.category;
+  if(!category||!observed.categories.includes(category))return false;
+  const given=s.messages.filter(m=>m.author==='script'&&m.responseContext?.protocolVerbatim&&m.responseContext.guidanceCategory&&
+    /^branch(?:_detail|_observe)?$/.test(m.stage));
+  if(given.some(m=>m.responseContext.guidanceCategory===category)||given.length>=policy.maxFamilyGuides)return false;
+  if(given.length&&context.intent!=='uncertain'&&tastingEvidence(source.text,support).sufficient)return false;
+  const decision={...observed,category,group:s.branchDecision.group,sourceMessageId:source.id,
+    observedGroup:observed.group,initialSourceMessageId:s.branchDecision.sourceMessageId};
+  const reply=supportedBranch(source.text,decision,s.branchRules,support,history);
+  const progress=progressFor(s,'branch');progress.round++;
+  s.stage='branch_observe';
+  const message=append(s,'script',reply.text,at,{scriptKey:'branchFamily',sourceMessageId:source.id,
+    guidanceDecision:decision,sources:reply.sources,supportVersion:support.version,
+    responseContext:{...reply.responseContext,phase:'branch',elicitationRound:progress.round,
+      initialGroup:s.branchDecision.group,observedGroup:observed.group,completionPolicy:policy.version,
+      promptSourceMessageId:source.id}});
+  progress.lastFocus=`${category}-aroma`;progress.lastMethod='protocol';progress.promptId=message.id;
+  return true;
+}
 function advance(s,at,source,{skipElicitation=false}={}) {
   const history=s.messages.filter(m=>m.id!==source.id).toReversed();
   const phase=elicitationPhase(s.stage),elicitation=hasElicitation(s);
+  if(phase==='branch'&&!skipElicitation&&completeFamilyGuide(s,source,at,history))return;
   if(phase==='cooled'&&s.dialogueSupport?.coolingExplanation){
     const {context}=expressionDetail(source.text,s.branchRules,s.dialogueSupport.prediction);
     if(!history.some(m=>m.scriptKey==='coolingExplanation')||context.intent==='clarify'){
