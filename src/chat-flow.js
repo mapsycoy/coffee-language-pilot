@@ -11,7 +11,7 @@ const fail=(condition,message,status=400)=>{if(condition)throw new ChatError(mes
 export function createRoom({id,code,participant,menus,script,at,isTest=false}) {
   const dialogueSupport=structuredClone(DIALOGUE_SUPPORT),coffeeGuidance=coffeeGuidanceFor(menus[0]);
   if(coffeeGuidance)dialogueSupport.coffeeGuidance=coffeeGuidance;
-  return {schema:16,id,code,participant,isTest,menus:structuredClone(menus),scriptVersion:script.version,script:structuredClone(script),dialogueSupport,
+  return {schema:17,id,code,participant,isTest,menus:structuredClone(menus),scriptVersion:script.version,script:structuredClone(script),dialogueSupport,
     branchRules:structuredClone(BRANCH_RULES),branchDecision:null,skippedStages:[],
     revision:0,started:false,stage:'pre',mode:'bot',
     createdAt:at,updatedAt:at,endedAt:null,messages:[],events:[],requests:[]};
@@ -72,8 +72,8 @@ function guide(s,source,at){
   const reply=s.dialogueSupport?supportedBranch(source.text,decision,s.branchRules,s.dialogueSupport,history,ending):{text:branchResponse(decision,s.branchRules)};
   if(observation){
     reply.responseContext={...observation.responseContext,...reply.responseContext};
-    if(reply.responseContext.promptOrigin==='current')reply.responseContext.promptSourceMessageId=source.id;
   }
+  if(reply.responseContext?.promptOrigin==='current')reply.responseContext.promptSourceMessageId=source.id;
   if(reply.responseContext?.coffeePromptOrigin==='current')reply.responseContext.coffeePromptSourceMessageId=source.id;
   const message=append(s,'script',reply.text,at,{scriptKey:'branch',branchDecision:decision,sources:reply.sources,responseContext:reply.responseContext,supportVersion:s.dialogueSupport?.version});
   if(observation){const progress=progressFor(s,'branch');progress.round=1;progress.lastFocus=observation.responseContext.observationFocus;progress.lastMethod='observe';progress.promptId=message.id;}

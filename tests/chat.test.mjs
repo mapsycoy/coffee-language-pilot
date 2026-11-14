@@ -112,7 +112,7 @@ test('HTTP authentication, automatic branches, reconnection and export work end 
       const rejected=await call('admin-command',{id:a.id,type,requestId:randomUUID(),revision:a.revision,text:'직접 답변'},ac);assert.equal(rejected.status,403);
     }
     const response=await call('command',{type:'message',requestId:randomUUID(),stage:s.stage,text:'고소하고 블루베리 향이 나요.'},pc);assert.equal(response.status,200);
-    const restored=(await(await call('room',null,pc)).json()).room;assert.equal(restored.stage,'branch');assert.match(restored.messages.at(-1).text,/견과·카카오/);
+    const restored=(await(await call('room',null,pc)).json()).room;assert.equal(restored.stage,'branch');assert.match(restored.messages.at(-1).text,/‘블루베리’의 어떤 특징/);
     const exported=await(await call('admin-export&id='+s.id,null,ac)).json();assert.equal(exported.messages.at(-1).branchDecision.group,'poor');assert.equal((await call('admin-export&id='+s.id,null,pc)).status,401);
     assert.deepEqual(exported.messages[1].menu,{name:FIRST_COFFEE_NAME,spectrum:CHAMPAGNE_SPECTRUM});
     assert.equal((await call('room&revision='+restored.revision,null,pc)).status,200);

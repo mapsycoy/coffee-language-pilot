@@ -7,6 +7,7 @@ export function createLegacyRoom(options){
   const room=createCurrentRoom(options);room.schema=11;
   room.branchRules=structuredClone(PDF_BRANCH_RULES);
   delete room.dialogueSupport.elaboration.aliases;
+  delete room.dialogueSupport.elaboration.referenceFocus;
   delete room.dialogueSupport.elicitation;
   delete room.dialogueSupport.wheelGuidance;
   delete room.dialogueSupport.coffeeGuidance;

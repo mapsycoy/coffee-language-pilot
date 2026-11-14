@@ -1,5 +1,5 @@
 import { BRANCH_RULES } from './branch-rules.js';
-import { flavorCues } from './elaboration-prompts.js';
+import { flavorCues, referenceFocus, referenceQuestion } from './elaboration-prompts.js';
 import { coffeeInformation } from './coffee-guidance.js';
 
 // Snapshot this with each room. These are prepared descriptions, not a new
@@ -67,15 +67,17 @@ const tastingStages=new Set(['first','branch','branch_detail','branch_observe','
 // Only participant words can supply the focus. Negative mentions are excluded
 // from follow-up questions, without changing the PDF's literal classification.
 export function wheelFocus(text,support,history=[]){
+  const rejects=value=>/아니|안\s*맞|다르|다른|그렇(?:지|진)\s*않/u.test(value)||!!support.elaboration.referenceFocus&&/아닌|\b(?:not|without|no)\b/iu.test(value);
   const policy={aliases:support.wheelGuidance.aliases,topics:support.wheelGuidance.keywords.map(c=>({id:c.id,label:c.label,pattern:c.words.map(escapePattern).join('|')}))};
   const coffeePolicy={aliases:support.wheelGuidance.aliases,topics:(support.coffeeGuidance?.notes||[]).map(({id,pattern})=>({id,pattern}))};
   const inspect=input=>({wheel:flavorCues(input,policy),other:flavorCues(input,support.elaboration),coffee:flavorCues(String(input).toLowerCase(),coffeePolicy)});
   const current=inspect(text);
   let cues=current.wheel.positive,coffeeCues=current.coffee.positive,origin='current',sourceId=null;
-  if(!current.wheel.matches.length&&!current.other.matches.length&&!current.coffee.matches.length&&!/아니|안\s*맞|다르|다른|그렇(?:지|진)\s*않/u.test(text)){
+  if(!current.wheel.matches.length&&!current.other.matches.length&&!current.coffee.matches.length&&!rejects(text)){
     for(const message of history){
       if(message.author!=='participant'||!tastingStages.has(message.stage))continue;
       const previous=inspect(message.text);
+      if(support.elaboration.referenceFocus&&rejects(message.text)&&!previous.wheel.positive.length&&!previous.other.positive.length&&!previous.coffee.positive.length)break;
       if(!previous.wheel.matches.length&&!previous.other.matches.length&&!previous.coffee.matches.length)continue;
       cues=previous.wheel.positive;coffeeCues=previous.coffee.positive;origin='prior';sourceId=message.id;break;
     }
@@ -89,13 +91,24 @@ export function wheelFocus(text,support,history=[]){
 
 export function wheelInformation(text,support,history=[],category){
   const selected=wheelFocus(text,support,history);
-  const topic=category===undefined?selected.category:category;
+  const reference=referenceFocus(text,support.elaboration,history);
+  // Response focus and the original RP3 score are deliberately independent.
+  const topic=reference?reference.category:category===undefined?selected.category:category;
   const policy=support.wheelGuidance,family=policy.families[topic];
   const sources=[{...policy.source,detail:family?.path||'RP3 selected families: Floral, Fruity, Roasted, Spices, Nutty/Cocoa, Sweet'}];
   if(family?.section)sources.push({...support.sources.lexicon,detail:family.section});
   if(topic==='juicy'&&support.sources.character)sources.splice(0,sources.length,support.sources.character);
-  const wheel={text:family?.text||policy.general,question:family?.questions[0]||policy.common,topic:topic||'generic',category:topic||null,sources,metadata:selected.metadata};
-  return coffeeInformation({text,support,wheel,category:topic});
+  const metadata={...selected.metadata};
+  if(reference&&support.coffeeGuidance){
+    const notes={aliases:policy.aliases,topics:support.coffeeGuidance.notes.map(({id,pattern})=>({id,pattern}))};
+    const note=flavorCues(reference.label,notes).positive[0]?.topic.id||null;
+    Object.assign(metadata,{coffeePromptNote:note,coffeePromptOrigin:note?reference.origin:'generic',coffeePromptSourceMessageId:note?reference.sourceId:null});
+  }
+  const wheel={text:family?.text||policy.general,question:family?.questions[0]||policy.common,topic:topic||'generic',category:topic||null,sources,metadata};
+  const info=coffeeInformation({text:reference?.label||text,support,wheel,category:topic});
+  if(!reference)return info;
+  const question=referenceQuestion(reference,'branch',support.elaboration);
+  return {...info,reference,question,superQuestion:question,metadata:{...info.metadata,...reference.metadata}};
 }
 
 export function wheelObservation({source,phase,round,support,history=[],lastFocus,includeInformation=false,category}){
@@ -103,7 +116,7 @@ export function wheelObservation({source,phase,round,support,history=[],lastFocu
   const family=policy.families[info.category];
   const index=round>1||lastFocus===`${info.topic}-aroma`?1:0;
   const focus=`${info.topic}-${index?'experience':'aroma'}`;
-  const question=info.questions?info.questions[index]:family?family.questions[index]:index?policy.generalObservation:policy.common;
+  const question=referenceQuestion(info.reference,phase,support.elaboration,index+1)||(info.questions?info.questions[index]:family?family.questions[index]:index?policy.generalObservation:policy.common);
   const unseen=includeInformation&&!history.some(m=>m.author==='script'&&m.responseContext?.informationTopic===info.topic);
   return {text:[unseen?info.text:null,question,support.coffeeGuidance?.invitation||policy.invitation].filter(Boolean).join('\n\n'),sources:unseen?info.sources:undefined,
     responseContext:{type:'sensory-observation',phase,elicitationRound:round,elicitationMethod:'observe',observationFocus:focus,helpChoice:null,

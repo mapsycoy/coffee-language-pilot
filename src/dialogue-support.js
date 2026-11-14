@@ -7,7 +7,7 @@ import { WHEEL_GUIDANCE, wheelInformation } from './wheel-guidance.js';
 import { BRANCH_RULES } from './branch-rules.js';
 import { normalizeFlavorText } from './flavor-language.js';
 export const DIALOGUE_SUPPORT = {
-  version:'rp3-dialogue-2026-11-14-v12',
+  version:'rp3-dialogue-2026-11-14-v13',
   wheelGuidance:WHEEL_GUIDANCE,
   elaboration:ELABORATION_PROMPTS,
   acknowledgmentPolicy:ACKNOWLEDGMENT_POLICY,
@@ -159,8 +159,9 @@ export function supportedBranch(text,decision,rules,support=DIALOGUE_SUPPORT,his
   intro=contextualAcknowledgment(text,context,content?decision.group:'unmatched',support,history)??intro;
   if(support.wheelGuidance){
     const info=wheelInformation(text,support,[],decision.category);
-    const mechanism=decision.group==='super'&&content?(info.mechanism||content.super):null;
-    const mechanismSources=info.mechanismSourceKeys||content?.superSources||[];
+    const focusedContent=info.reference?support.categories[info.category]:content;
+    const mechanism=decision.group==='super'&&focusedContent?(info.mechanism||focusedContent.super):null;
+    const mechanismSources=info.mechanismSourceKeys||focusedContent?.superSources||[];
     const sources=[...info.sources,...(mechanism?mechanismSources.map(id=>support.sources[id]):[])];
     const question=context.negative.length&&!context.positive.length?support.wheelGuidance.common:
       mechanism?(info.superQuestion||support.wheelGuidance.families[decision.category].superQuestion):info.question;

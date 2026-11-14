@@ -45,7 +45,7 @@ test('all six guides anchor in the wheel, and only Super adds sourced mechanisms
       assert.match(m.text,/향미휠/);
       assert.equal(m.sources.some(s=>['zakidou-2021','vale-2023'].includes(s.id)),group==='super');
       if(group==='poor')assert.doesNotMatch(m.text,/리날로올|에스터|피라진|마이야르|열분해|4-비닐/);
-      else {assert.ok(m.text.includes(s.dialogueSupport.wheelGuidance.families[s.branchDecision.category].superQuestion));assert.doesNotMatch(m.text,/하나 떠올릴 수 있나요|어떤 과일.*떠오르나요/);}
+      else {assert.ok(m.text.includes(`‘${specific}’의 어떤 특징`));assert.equal(m.responseContext.promptReference,specific);assert.doesNotMatch(m.text,/하나 떠올릴 수 있나요|어떤 과일.*떠오르나요/);}
     }
   }
   for(const text of ['맛있어요','써요','ㅋㅋㅋ','123','🙂']){

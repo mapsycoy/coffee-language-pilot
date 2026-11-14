@@ -1,9 +1,9 @@
-import { flavorCues } from './elaboration-prompts.js';
+import { flavorCues, referenceFocus } from './elaboration-prompts.js';
 
 // Prepared wording only. This policy is copied into each new room alongside
 // its script; it never changes RP3 classification, questions, or source content.
 export const ACKNOWLEDGMENT_POLICY={
-  version:'contextual-acknowledgments-2026-11-14-v1',
+  version:'contextual-acknowledgments-2026-11-14-v2',
   intent:{
     uncertain:['정확한 이름을 고르지 않아도 돼요.','아직 애매한 채로 두어도 괜찮아요.','서둘러 정할 필요는 없어요.','떠오르는 만큼만 이야기해 주세요.'],
     correction:['처음 표현과 달라져도 괜찮아요.','지금 더 가까운 느낌을 기준으로 볼게요.','새롭게 느낀 쪽으로 이어가 볼게요.'],
@@ -15,6 +15,7 @@ export const ACKNOWLEDGMENT_POLICY={
     unchanged:['달라진 점이 없어도 괜찮아요.','비슷하게 느껴진 것도 하나의 경험이에요.','꼭 차이를 찾아야 하는 건 아니에요.']
   },
   focus:{
+    reference:['떠올린 대상의 특징을 조금 더 짚어볼게요.','닮았다고 느낀 부분을 더 살펴볼게요.','그 인상을 조금 더 구체적으로 이어가 볼게요.'],
     sweet:['단맛의 느낌부터 짚어볼게요.','단맛도 여러 느낌으로 나눠볼 수 있어요.','단맛을 조금 더 구분해 볼게요.'],
     bitter:['쓴맛이 느껴지는 때를 짚어볼게요.','쓴맛이 나타나는 순간에 초점을 맞춰볼게요.','쓴맛을 조금 더 나눠서 살펴볼게요.'],
     sour:['산미의 느낌부터 살펴볼게요.','신맛도 여러 느낌으로 구분해 볼 수 있어요.','산미와 닮은 경험을 떠올려볼게요.'],
@@ -70,6 +71,7 @@ export function contextualAcknowledgment(text,context,phase,support,history=[]){
   if(['skip','uncertain','correction','reject'].includes(intent)||(intent==='question'&&phase==='follow'))pool=policy.intent[intent];
   else if(phase==='reflection'&&unchanged.test(input))pool=policy.intent.unchanged;
   else if(intent==='agree')pool=policy.intent[promptPhases.has(phase)?'agreePrompt':'agree'];
+  else if(promptPhases.has(phase)&&referenceFocus(input,support.elaboration,history,phase==='prediction'?'pre':phase==='cooledPrompt'?'cooled':'branch'))pool=policy.focus.reference;
   else if(promptPhases.has(phase)&&topics.length)pool=policy.focus[topics.length>1?'mixed':topics[0]];
   else pool=policy.phase[phase];
   return pool?.length?leastRecent(pool,history):null;

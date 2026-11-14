@@ -1,4 +1,4 @@
-import { selectElaborationQuestion } from './elaboration-prompts.js';
+import { selectElaborationQuestion, referenceFocus, referenceQuestion } from './elaboration-prompts.js';
 import { contextualAcknowledgment } from './acknowledgments.js';
 import { wheelObservation } from './wheel-guidance.js';
 
@@ -43,11 +43,14 @@ export function observationPrompt({source,phase,round,context,support,history=[]
     return {...prompt,text:[acknowledgment,prompt.text].filter(Boolean).join('\n\n'),responseContext:{...context,...prompt.responseContext}};
   }
   const policy=support.elicitation;
+  const reference=phase==='pre'?referenceFocus(source.text,support.elaboration,history,phase):null;
   const selected=phase==='pre'||choice==='observe'?null:selectElaborationQuestion(source.text,phase,support.elaboration,history);
   const target=selected?.metadata.promptTargetIds?.[0];
   const label=support.elaboration?.topics.find(topic=>topic.id===target)?.label;
   let instruction,focus,method='observe';
-  if(choice==='describe'){
+  if(reference){
+    instruction=referenceQuestion(reference,phase,support.elaboration,round);focus='reference-experience';
+  }else if(choice==='describe'){
     instruction=policy.description[phase==='pre'?'pre':'tasting'];focus='familiar-experience';method='describe';
   }else{
     const pool=phase==='pre'?policy.pre:policy.observations[target]||policy.observations.generic;
@@ -61,5 +64,5 @@ export function observationPrompt({source,phase,round,context,support,history=[]
     responseContext:{...context,type:'sensory-observation',phase,elicitationRound:round,elicitationMethod:method,observationFocus:focus,helpChoice:choice||null,
       ...(info?{informationTopic:info.topic}:{}),
       promptTargets:target?[label]:[],promptTargetIds:target?[target]:[],promptKeywords:selected?.metadata.promptKeywords||[],
-      promptOrigin:selected?.metadata.promptOrigin||'generic',promptSourceMessageId:selected?.metadata.promptSourceMessageId||null}};
+      promptOrigin:selected?.metadata.promptOrigin||'generic',promptSourceMessageId:selected?.metadata.promptSourceMessageId||null,...reference?.metadata}};
 }
