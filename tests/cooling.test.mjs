@@ -58,7 +58,7 @@ test('readiness commands reject wrong stages and values; retries cannot advance 
 
 test('bounded elaboration still completes before cooling and old rooms retain their protocol',()=>{
   let s=message(message(start(),'아몬드 같아요'),'고소해요');
-  s=message(s,'네');assert.equal(s.stage,'branch_detail');s=message(s,'모르겠어요');assert.equal(s.stage,'cooling');
+  s=message(s,'네');assert.equal(s.stage,'branch_observe');s=message(s,'모르겠어요');assert.equal(s.stage,'cooling');
   const old=start();old.schema=10;assert.equal(waiting(old).stage,'cooled');
   assert.equal(waiting(old).messages.some(m=>m.scriptKey==='coolingCheck'),false);
 });

@@ -20,7 +20,7 @@ test('automatic branch gives one guide, accepts one follow-up and finishes witho
   s=act(s,'message',participant,{text:'레몬 같은 산미가 있을 것 같아요'});assert.equal(s.stage,'first');
   s=act(s,'message',participant,{text:'고소해요'});assert.equal(s.stage,'branch');assert.equal(s.mode,'bot');
   assert.equal(s.branchDecision.group,'poor');assert.equal(s.branchDecision.category,'nutty_cocoa');
-  assert.match(s.messages.at(-1).text,/볶은 땅콩/);
+  assert.match(s.messages.at(-1).text,/WCR 감각 사전/);assert.match(s.messages.at(-1).text,/향을 다시 맡아보세요/);
   s=act(s,'message',participant,{text:'아몬드 같아요'});assert.equal(s.stage,'cooling');
   assert.equal(s.messages.filter(m=>m.scriptKey==='branch').length,1);
   s=act(s,'message',participant,{text:'식으니 레몬 같아요'});assert.equal(s.stage,'post');

@@ -2,10 +2,12 @@
 // RP3 classification stays in branch-rules.js; these rules only shape the conversation around it.
 import { ELABORATION_PROMPTS, selectElaborationQuestion } from './elaboration-prompts.js';
 import { ACKNOWLEDGMENT_POLICY, contextualAcknowledgment } from './acknowledgments.js';
+import { ELICITATION_POLICY } from './elicitation.js';
 export const DIALOGUE_SUPPORT = {
-  version:'rp3-dialogue-2026-11-14-v6',
+  version:'rp3-dialogue-2026-11-14-v8',
   elaboration:ELABORATION_PROMPTS,
   acknowledgmentPolicy:ACKNOWLEDGMENT_POLICY,
+  elicitation:ELICITATION_POLICY,
   acknowledgments:{
     prediction:'한 가지 더 여쭤볼게요.',
     branchPrompt:'그 느낌을 조금 더 살펴볼게요.',
@@ -135,7 +137,7 @@ export function replyContext(text,rules){
   return {intent,positive:unique(positive),negative:unique(negative)};
 }
 
-export function supportedBranch(text,decision,rules,support=DIALOGUE_SUPPORT,history=[]){
+export function supportedBranch(text,decision,rules,support=DIALOGUE_SUPPORT,history=[],ending){
   const context=replyContext(text,rules),content=support.categories[decision.category];
   let intro=context.intent==='uncertain'?`${asQuote(text)} 말씀하셨네요. 아직 뚜렷하게 정하기 어려워도 괜찮아요.`
     :context.negative.length?`${quote(text)}라는 말씀이군요. 언급하신 표현을 구분하는 참고 정보로 안내할게요.`
@@ -143,9 +145,12 @@ export function supportedBranch(text,decision,rules,support=DIALOGUE_SUPPORT,his
   const ack=support.acknowledgments;
   if(ack)intro=context.intent==='uncertain'?ack.uncertain:context.negative.length?ack.negative:!content?ack.unmatched:decision.categories.length>1?ack.mixed:ack[decision.group];
   intro=contextualAcknowledgment(text,context,content?decision.group:'unmatched',support,history)??intro;
-  if(!content)return {text:`${intro}\n\n${rules.common}`,sources:[],responseContext:{...context,type:'common-question'}};
+  if(!content){
+    const general=support.elicitation?.generalPoor;
+    return {text:[intro,general,ending??rules.common].filter(Boolean).join('\n\n'),sources:general?[support.sources.lexicon]:[],responseContext:{...context,type:general?'source-information':'common-question'}};
+  }
   const mixed=!ack&&decision.categories.length>1?` 여러 계열을 함께 언급하셔서 먼저 나온 ${rules.categories.find(c=>c.id===decision.category).label}부터 살펴볼게요.`:'';
-  const question=decision.group==='poor'?`${content.question} 가까운 게 없어도 괜찮아요.`:'이 설명과 닮은 점이나 다른 점이 있나요? 아직 모르겠다면 그대로 말씀해 주세요.';
+  const question=ending??(decision.group==='poor'?`${content.question} 가까운 게 없어도 괜찮아요.`:'이 설명과 닮은 점이나 다른 점이 있나요? 아직 모르겠다면 그대로 말씀해 주세요.');
   const sources=decision.group==='poor'?[{...support.sources.lexicon,detail:content.poorSection}]:content.superSources.map(id=>support.sources[id]);
   return {text:`${intro}${mixed}\n\n${content[decision.group]}\n\n${question}`,sources,responseContext:{...context,type:decision.group==='poor'?'source-information':'why-principle'}};
 }
@@ -207,7 +212,7 @@ export function predictionPrompt(text,rules,support=DIALOGUE_SUPPORT,history=[])
     responseContext:{...context,type:'prediction-elaboration',reason:'broad-or-unspecified-prediction',...selected?.metadata}};
 }
 
-function expressionDetail(text,rules,policy){
+export function expressionDetail(text,rules,policy){
   const input=normalize(text),context=predictionContext(text,{categories:[...rules.categories,{poor:[],super:policy.references}]});
   const specific=new Set([...rules.categories.flatMap(c=>c.super),...policy.references].map(displayTerm));
   const reference=context.positive.some(term=>specific.has(term));

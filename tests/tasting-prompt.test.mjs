@@ -4,7 +4,8 @@ import { readFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { BRANCH_RULES,classifyFlavor } from '../src/branch-rules.js';
 import { DIALOGUE_SUPPORT,tastingPrompt } from '../src/dialogue-support.js';
-import { createRoom,applyCommand,exportRoom,publicRoom,upgradeRoom } from '../src/chat-flow.js';
+import {applyCommand,exportRoom,publicRoom,upgradeRoom } from '../src/chat-flow.js';
+import { createLegacyRoom as createRoom } from './fixtures/legacy-chat.mjs';
 import { conversationCsv } from '../src/chat-export.js';
 const script=JSON.parse(await readFile(new URL('../data/chat-script.json',import.meta.url),'utf8'));
 const actor={role:'participant',id:randomUUID()};
@@ -98,7 +99,7 @@ test('exports distinguish spontaneous replies from guided details and preserve t
   assert.deepEqual(answers.slice(2).map(m=>m.stage),['branch','branch_detail','cooled','cooled_detail']);
   for(const question of record.messages.filter(m=>m.responseContext?.type==='tasting-elaboration')){
     assert.equal(record.messages.find(m=>m.id===question.sourceMessageId).stage,question.responseContext.phase);
-    assert.equal(question.responseContext.initialGroup,'poor');assert.equal(question.supportVersion,DIALOGUE_SUPPORT.version);
+    assert.equal(question.responseContext.initialGroup,'poor');assert.equal(question.supportVersion,record.dialogueSupport.version);
   }
   assert.deepEqual(record.dialogueSupport.tasting,DIALOGUE_SUPPORT.tasting);
   const csv=conversationCsv(record);

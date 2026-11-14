@@ -4,7 +4,8 @@ import { readFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { BRANCH_RULES } from '../src/branch-rules.js';
 import { DIALOGUE_SUPPORT,predictionPrompt } from '../src/dialogue-support.js';
-import { createRoom,applyCommand,exportRoom,publicRoom } from '../src/chat-flow.js';
+import {applyCommand,exportRoom,publicRoom } from '../src/chat-flow.js';
+import { createLegacyRoom as createRoom } from './fixtures/legacy-chat.mjs';
 import { conversationCsv } from '../src/chat-export.js';
 const script=JSON.parse(await readFile(new URL('../data/chat-script.json',import.meta.url),'utf8'));
 const actor={role:'participant',id:randomUUID()};
@@ -71,7 +72,7 @@ test('initial and prompted responses remain distinct in exports, with frozen rul
   const answers=record.messages.filter(m=>m.author==='participant');
   assert.deepEqual(answers.map(m=>[m.stage,m.text]),[['pre','달콤할 것 같아요'],['pre_detail','꿀 같아요']]);
   const question=record.messages.find(m=>m.scriptKey==='preDetail');
-  assert.equal(question.sourceMessageId,answers[0].id);assert.equal(question.supportVersion,DIALOGUE_SUPPORT.version);
+  assert.equal(question.sourceMessageId,answers[0].id);assert.equal(question.supportVersion,record.dialogueSupport.version);
   assert.equal(record.script.stages.pre_detail,'사전 맛 예상 · 추가 표현');
   assert.deepEqual(record.dialogueSupport.prediction,DIALOGUE_SUPPORT.prediction);
   assert.notEqual(record.dialogueSupport.prediction,DIALOGUE_SUPPORT.prediction);

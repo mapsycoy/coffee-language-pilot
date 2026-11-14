@@ -14,6 +14,10 @@ export function createTestChat({menus,script}){
     chooseCooling(ready,stage,requestId=crypto.randomUUID()){
       state=applyCommand(state,{type:'cooling',ready,stage,requestId},actor);
       return publicRoom(state);
+    },
+    chooseHelp(choice,stage,requestId=crypto.randomUUID()){
+      state=applyCommand(state,{type:'help',choice,stage,requestId},actor);
+      return publicRoom(state);
     }
   };
 }

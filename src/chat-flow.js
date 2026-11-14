@@ -1,13 +1,14 @@
 const randomUUID=()=>globalThis.crypto.randomUUID();
 import { BRANCH_RULES, classifyFlavor, branchResponse } from './branch-rules.js';
-import { DIALOGUE_SUPPORT, supportedBranch, followUpBridge, reflectStage, predictionPrompt, predictionBridge, tastingPrompt, tastingReflection } from './dialogue-support.js';
+import { DIALOGUE_SUPPORT, supportedBranch, followUpBridge, reflectStage, predictionPrompt, predictionBridge, tastingPrompt, tastingReflection, expressionDetail } from './dialogue-support.js';
+import { helpChoices, observationPrompt } from './elicitation.js';
 
 export class ChatError extends Error {
   constructor(message,status=400) { super(message); this.status=status; }
 }
 const fail=(condition,message,status=400)=>{if(condition)throw new ChatError(message,status);};
 export function createRoom({id,code,participant,menus,script,at,isTest=false}) {
-  return {schema:11,id,code,participant,isTest,menus:structuredClone(menus),scriptVersion:script.version,script:structuredClone(script),dialogueSupport:structuredClone(DIALOGUE_SUPPORT),
+  return {schema:12,id,code,participant,isTest,menus:structuredClone(menus),scriptVersion:script.version,script:structuredClone(script),dialogueSupport:structuredClone(DIALOGUE_SUPPORT),
     branchRules:structuredClone(BRANCH_RULES),branchDecision:null,skippedStages:[],
     revision:0,started:false,stage:'pre',mode:'bot',
     createdAt:at,updatedAt:at,endedAt:null,messages:[],events:[],requests:[]};
@@ -19,15 +20,61 @@ function append(s,author,text,at,extra={}) {
 function bot(s,key,at){append(s,'script',s.script[key],at,{scriptKey:key});}
 function menu(s,index,at){append(s,'script','',at,{kind:'menu',menu:structuredClone(s.menus[index])});}
 function finish(s,at){s.stage='complete';s.mode='ended';s.endedAt=at;bot(s,'complete',at);}
+const hasElicitation=s=>s.schema>=12&&!!s.dialogueSupport?.elicitation;
+const elicitationPhase=stage=>/^(pre|branch|cooled)(?:_detail|_observe|_help)?$/.exec(stage)?.[1];
+function progressFor(s,phase){s.elicitationProgress??={};return s.elicitationProgress[phase]??={round:0,helpOffered:false};}
+function queueElicitation(s,phase,source,prompt,at){
+  const progress=progressFor(s,phase);progress.round++;
+  s.stage=`${phase}_${progress.round===1?'detail':'observe'}`;
+  prompt.responseContext={...prompt.responseContext,elicitationRound:progress.round};
+  if(prompt.responseContext.promptOrigin==='current')prompt.responseContext.promptSourceMessageId=source.id;
+  const message=append(s,'script',prompt.text,at,{scriptKey:`${phase}${progress.round===1?'Detail':'Observe'}`,sourceMessageId:source.id,sources:prompt.sources,responseContext:prompt.responseContext,supportVersion:s.dialogueSupport.version});
+  progress.lastFocus=prompt.responseContext.observationFocus;progress.lastMethod=prompt.responseContext.elicitationMethod||'question';progress.promptId=message.id;
+}
+function maybeElicit(s,phase,source,at,history,{questionAlreadySent=false}={}){
+  const support=s.dialogueSupport,policy=support.elicitation,progress=progressFor(s,phase);
+  if(progress.round>=policy.maxPrompts)return false;
+  const {context}=expressionDetail(source.text,s.branchRules,support.prediction);
+  if(context.intent==='skip')return false;
+  if(context.intent==='uncertain'){
+    if(progress.helpOffered)return false;
+    progress.helpOffered=true;s.stage=`${phase}_help`;
+    s.elicitationHelp={phase,sourceMessageId:source.id,choices:helpChoices(policy,phase)};
+    if(!questionAlreadySent)append(s,'script',policy.helpQuestion,at,{scriptKey:'helpChoice',sourceMessageId:source.id,responseContext:{...context,type:'help-choice',phase},supportVersion:support.version});
+    return true;
+  }
+  const existing=phase==='pre'?predictionPrompt(source.text,s.branchRules,support,history):tastingPrompt(source.text,phase,s.branchDecision,s.branchRules,support,history);
+  if(!existing)return false;
+  const prompt=(phase==='pre'&&progress.round===0)||context.intent==='clarify'?existing:observationPrompt({source,phase,round:progress.round+1,context,support,history,lastFocus:progress.lastFocus});
+  queueElicitation(s,phase,source,prompt,at);return true;
+}
 function guide(s,source,at){
   const decision={...classifyFlavor(source.text,s.branchRules),sourceMessageId:source.id};
   s.branchDecision=decision;
-  const reply=s.dialogueSupport?supportedBranch(source.text,decision,s.branchRules,s.dialogueSupport,s.messages.toReversed()):{text:branchResponse(decision,s.branchRules)};
-  append(s,'script',reply.text,at,{scriptKey:'branch',branchDecision:decision,sources:reply.sources,responseContext:reply.responseContext,supportVersion:s.dialogueSupport?.version});
-}
-function advance(s,at,source) {
   const history=s.messages.filter(m=>m.id!==source.id).toReversed();
-  if(['branch','cooled'].includes(s.stage)&&s.dialogueSupport?.tasting){
+  let ending,observation,needsHelp=false;
+  if(hasElicitation(s)){
+    const support=s.dialogueSupport,{context}=expressionDetail(source.text,s.branchRules,support.prediction);
+    needsHelp=context.intent==='uncertain';
+    if(needsHelp)ending=support.elicitation.helpQuestion;
+    else if(context.intent!=='clarify'&&tastingPrompt(source.text,'branch',decision,s.branchRules,support,history)){
+      observation=observationPrompt({source,phase:'branch',round:1,context,support,history,acknowledge:false});ending=observation.text;
+    }
+  }
+  const reply=s.dialogueSupport?supportedBranch(source.text,decision,s.branchRules,s.dialogueSupport,history,ending):{text:branchResponse(decision,s.branchRules)};
+  if(observation){
+    reply.responseContext={...observation.responseContext,...reply.responseContext};
+    if(reply.responseContext.promptOrigin==='current')reply.responseContext.promptSourceMessageId=source.id;
+  }
+  const message=append(s,'script',reply.text,at,{scriptKey:'branch',branchDecision:decision,sources:reply.sources,responseContext:reply.responseContext,supportVersion:s.dialogueSupport?.version});
+  if(observation){const progress=progressFor(s,'branch');progress.round=1;progress.lastFocus=observation.responseContext.observationFocus;progress.lastMethod='observe';progress.promptId=message.id;}
+  if(needsHelp)maybeElicit(s,'branch',source,at,history,{questionAlreadySent:true});
+}
+function advance(s,at,source,{skipElicitation=false}={}) {
+  const history=s.messages.filter(m=>m.id!==source.id).toReversed();
+  const phase=elicitationPhase(s.stage),elicitation=hasElicitation(s);
+  if(elicitation&&phase&&!skipElicitation&&maybeElicit(s,phase,source,at,history))return;
+  if(!elicitation&&['branch','cooled'].includes(s.stage)&&s.dialogueSupport?.tasting){
     const prompt=tastingPrompt(source.text,s.stage,s.branchDecision,s.branchRules,s.dialogueSupport,history);
     if(prompt){
       const phase=s.stage;s.stage=`${phase}_detail`;
@@ -36,8 +83,8 @@ function advance(s,at,source) {
       return;
     }
   }
-  if(s.stage==='pre'||s.stage==='pre_detail') {
-    const prompt=s.stage==='pre'&&s.dialogueSupport?.prediction?predictionPrompt(source.text,s.branchRules,s.dialogueSupport,history):null;
+  if(phase==='pre') {
+    const prompt=!elicitation&&s.stage==='pre'&&s.dialogueSupport?.prediction?predictionPrompt(source.text,s.branchRules,s.dialogueSupport,history):null;
     if(prompt){
       s.stage='pre_detail';
       if(prompt.responseContext.promptOrigin==='current')prompt.responseContext.promptSourceMessageId=source.id;
@@ -49,8 +96,10 @@ function advance(s,at,source) {
     else bot(s,'firstGuide',at);
     bot(s,'first',at);
   }
-  else if(s.stage==='first') {s.stage='branch';guide(s,source,at);}
-  else if(s.stage==='branch'||s.stage==='branch_detail') {
+  else if(s.stage==='first') {
+    s.stage='branch';guide(s,source,at);
+  }
+  else if(phase==='branch') {
     const waitForCooling=s.schema>=11&&!!s.script.coolingCheck;
     s.stage=waitForCooling?'cooling':'cooled';
     if(waitForCooling)s.cooling={askedAt:at,waited:false,confirmedAt:null};
@@ -61,7 +110,7 @@ function advance(s,at,source) {
     }else bot(s,waitForCooling?'coolingGuide':'cooledGuide',at);
     bot(s,waitForCooling?'coolingCheck':'cooled',at);
   }
-  else if(s.stage==='cooled'||s.stage==='cooled_detail') {
+  else if(phase==='cooled') {
     if(s.dialogueSupport)append(s,'script',`${s.dialogueSupport.tasting?tastingReflection(source.text,s.branchRules,s.dialogueSupport,history):reflectStage(source.text)}\n\n${s.script.explanation}`,at,{scriptKey:'explanation',sourceMessageId:source.id});
     else bot(s,'explanation',at);
     if(s.menus[1]?.name?.trim()){s.stage='post';bot(s,'post',at);menu(s,1,at);}
@@ -91,7 +140,7 @@ export function applyCommand(current,command,actor,at=new Date().toISOString()) 
   const {type}=command;
   fail(!!current.archivedAt,'초기화된 대화입니다. 참여 코드를 다시 선택해 주세요.',404);
   fail(actor.role==='admin'&&type!=='end','관리자 대화 개입은 지원하지 않습니다.',403);
-  fail(actor.role==='participant'&&!['start','message','cooling'].includes(type),'접근할 수 없습니다.',403);
+  fail(actor.role==='participant'&&!['start','message','cooling','help'].includes(type),'접근할 수 없습니다.',403);
   if(current.requests.includes(command.requestId))return current;
   const s=structuredClone(current);
   fail(s.mode==='ended','종료된 대화입니다.',409);
@@ -107,12 +156,28 @@ export function applyCommand(current,command,actor,at=new Date().toISOString()) 
     fail(!s.started,'참여자가 아직 입장하지 않았습니다.',409);
     if(type==='message'){
       fail(s.stage==='cooling','커피가 식었는지 예 또는 아직이요로 선택해 주세요.',409);
+      fail(!!s.elicitationHelp,'필요한 도움을 선택해 주세요.',409);
       const text=typeof command.text==='string'?command.text.trim():'';
       fail(!text||text.length>2000,'메시지를 1~2,000자로 입력해 주세요.');
       fail(command.stage!==s.stage,'다음 질문이 도착했습니다. 내용을 확인한 뒤 보내 주세요.',409);
-      const source=append(s,'participant',text,at);
+      const progress=s.elicitationProgress?.[elicitationPhase(s.stage)];
+      const source=append(s,'participant',text,at,progress?.round?{elicitationRound:progress.round,elicitationMethod:progress.lastMethod,elicitationPromptId:progress.promptId}:{});
       advance(s,at,source);
       if(s.branchDecision?.sourceMessageId===source.id)decision=s.branchDecision;
+    }else if(type==='help'){
+      const help=s.elicitationHelp;
+      fail(!hasElicitation(s)||!help||s.stage!==`${help.phase}_help`||command.stage!==s.stage,'현재는 도움을 선택하는 단계가 아닙니다.',409);
+      const selected=help.choices.find(c=>c.id===command.choice);
+      fail(!selected,'화면에 있는 도움을 선택해 주세요.');
+      const selection=append(s,'participant',selected.label,at,{kind:'help-choice',helpChoice:selected.id,sourceMessageId:help.sourceMessageId});
+      delete s.elicitationHelp;
+      if(selected.id==='skip')advance(s,at,selection,{skipElicitation:true});
+      else{
+        const source=s.messages.find(m=>m.id===help.sourceMessageId),progress=progressFor(s,help.phase);
+        const context=expressionDetail(source.text,s.branchRules,s.dialogueSupport.prediction).context;
+        const prompt=observationPrompt({source,phase:help.phase,round:progress.round+1,context,support:s.dialogueSupport,history:s.messages.filter(m=>m.id!==source.id).toReversed(),choice:selected.id,lastFocus:progress.lastFocus});
+        queueElicitation(s,help.phase,source,prompt,at);
+      }
     }else if(type==='cooling'){
       fail(s.stage!=='cooling'||command.stage!==s.stage,'현재는 커피가 식었는지 확인하는 단계가 아닙니다.',409);
       fail(typeof command.ready!=='boolean','예 또는 아직이요를 선택해 주세요.');
@@ -129,7 +194,7 @@ export function applyCommand(current,command,actor,at=new Date().toISOString()) 
     else throw new ChatError('지원하지 않는 동작입니다.');
   }
   s.events.push({id:command.requestId,type,actor:actor.role,operatorId:actor.role==='admin'?actor.id:undefined,
-    at,fromStage:current.stage,toStage:s.stage,fromMode:current.mode,toMode:s.mode,branchDecision:decision,...(type==='cooling'?{ready:command.ready}:{})});
+    at,fromStage:current.stage,toStage:s.stage,fromMode:current.mode,toMode:s.mode,branchDecision:decision,...(type==='cooling'?{ready:command.ready}:type==='help'?{helpChoice:command.choice}:{})});
   s.requests.push(command.requestId);s.revision++;s.updatedAt=at;
   return s;
 }
@@ -146,11 +211,11 @@ export function publicRoom(s,admin=false) {
   if(admin)return {id:s.id,code:s.participantCode||s.code,participant:s.participant,isTest:!!s.isTest,archivedAt:s.archivedAt||null,menus:s.menus,revision:s.revision,started:s.started,
     stage:s.stage,mode:s.mode,branchDecision:s.branchDecision,createdAt:s.createdAt,updatedAt:s.updatedAt,
     endedAt:s.endedAt,messages:s.messages,stages:s.script.stages};
-  return {id:s.id,participant:s.participant,isTest:!!s.isTest,revision:s.revision,stage:s.stage,ended:s.mode==='ended',cooling:s.stage==='cooling'?{waited:s.cooling.waited}:undefined,
+  return {id:s.id,participant:s.participant,isTest:!!s.isTest,revision:s.revision,stage:s.stage,ended:s.mode==='ended',cooling:s.stage==='cooling'?{waited:s.cooling.waited}:undefined,help:!s.endedAt&&s.elicitationHelp?{choices:s.elicitationHelp.choices}:undefined,
     messages:s.messages.map(m=>({id:m.id,sequence:m.sequence,
       side:m.author==='participant'?'participant':'barista',text:m.text,at:m.at,kind:m.kind,menu:m.menu,sources:m.sources}))};
 }
 export function exportRoom(s) {
   return {schema:s.schema,id:s.id,participantCode:s.participantCode,participant:s.participant,isTest:!!s.isTest,archivedAt:s.archivedAt||null,menus:s.menus,scriptVersion:s.scriptVersion,
-    script:s.script,branchRules:s.branchRules,dialogueSupport:s.dialogueSupport,cooling:s.cooling,skippedStages:s.skippedStages||[],createdAt:s.createdAt,endedAt:s.endedAt,stage:s.stage,messages:s.messages,events:s.events};
+    script:s.script,branchRules:s.branchRules,dialogueSupport:s.dialogueSupport,cooling:s.cooling,elicitationProgress:s.elicitationProgress,elicitationHelp:s.elicitationHelp,skippedStages:s.skippedStages||[],createdAt:s.createdAt,endedAt:s.endedAt,stage:s.stage,messages:s.messages,events:s.events};
 }

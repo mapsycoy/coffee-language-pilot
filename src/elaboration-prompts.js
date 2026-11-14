@@ -74,7 +74,7 @@ export function selectElaborationQuestion(text,stage,policy,history=[]){
   let cues=current.positive,origin='current',sourceId=null;
   if(!current.matches.length&&!/아니|안\s*맞|다르|다른|그렇(?:지|진)\s*않/u.test(text)){
     for(const message of history){
-      if(message.author!=='participant'||!['first','branch','branch_detail'].includes(message.stage))continue;
+      if(message.author!=='participant'||!['first','branch','branch_detail','branch_observe','cooled','cooled_detail','cooled_observe'].includes(message.stage))continue;
       const previous=flavorCues(message.text,policy);
       if(!previous.matches.length)continue;
       cues=previous.positive;origin='prior';sourceId=message.id;break;

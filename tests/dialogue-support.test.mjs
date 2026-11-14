@@ -4,7 +4,8 @@ import { readFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { BRANCH_RULES,classifyFlavor } from '../src/branch-rules.js';
 import { DIALOGUE_SUPPORT,replyContext,supportedBranch,followUpBridge } from '../src/dialogue-support.js';
-import { createRoom,applyCommand,publicRoom,exportRoom,upgradeRoom } from '../src/chat-flow.js';
+import {applyCommand,publicRoom,exportRoom,upgradeRoom } from '../src/chat-flow.js';
+import { createLegacyRoom as createRoom } from './fixtures/legacy-chat.mjs';
 import { conversationCsv } from '../src/chat-export.js';
 import { sourceLinksMarkup } from '../src/screen-markup.js';
 const script=JSON.parse(await readFile(new URL('../data/chat-script.json',import.meta.url),'utf8'));
@@ -38,10 +39,10 @@ test('all six branches provide source information for Poor and sourced principle
   }
 });
 
-test('unmatched text keeps the exact PDF common question without inventing a category',()=>{
+test('no-category Poor receives sourced general information without inventing a flavor category',()=>{
   const response=supportedBranch('산미가 강하고 끝맛이 써요',classifyFlavor('산미가 강하고 끝맛이 써요'),BRANCH_RULES);
-  assert.ok(response.text.endsWith(BRANCH_RULES.common));assert.deepEqual(response.sources,[]);
-  assert.equal(response.responseContext.type,'common-question');
+  assert.ok(response.text.endsWith(BRANCH_RULES.common));assert.equal(response.sources[0].id,'wcr-2017');
+  assert.equal(response.responseContext.type,'source-information');
 });
 
 test('response cues preserve negation and corrections without confusing Korean statements with questions',()=>{
@@ -82,14 +83,14 @@ test('follow-up retains its context and original Poor/Super group through one op
 
 test('source text and response rules are snapshotted, exported, but classifications are hidden from participants',()=>{
   const room=send(first('고소해요'),'아몬드 같아요'),record=exportRoom(room),visible=publicRoom(room);
-  assert.equal(record.dialogueSupport.version,DIALOGUE_SUPPORT.version);
+  assert.equal(record.dialogueSupport.version,room.dialogueSupport.version);
   assert.notEqual(record.dialogueSupport,DIALOGUE_SUPPORT);
   assert.equal(visible.dialogueSupport,undefined);assert.equal(visible.branchDecision,undefined);
   const branch=visible.messages.find(m=>m.sources?.length);
   assert.ok(branch.sources[0].url.startsWith('https:'));assert.equal(branch.responseContext,undefined);
   assert.equal(branch.branchDecision,undefined);
   const csv=conversationCsv(record);
-  for(const text of ['설명 근거','wcr','source-information','아몬드',DIALOGUE_SUPPORT.version])assert.ok(csv.toLowerCase().includes(text.toLowerCase()));
+  for(const text of ['설명 근거','wcr','source-information','아몬드',room.dialogueSupport.version])assert.ok(csv.toLowerCase().includes(text.toLowerCase()));
   // RFC4180 quoted rows must keep the same number of columns, including events.
   const rows=csv.replace(/^\uFEFF/,'').split(/\r\n(?=(?:[^"]*"[^"]*")*[^"]*$)/u);
   const columns=row=>(row.match(/\",\"/g)||[]).length;

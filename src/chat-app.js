@@ -27,7 +27,7 @@ function speak(message){clearTimeout(orbTimer);setOrb('speaking');orbTimer=setTi
 function messagesMarkup(messages,forAdmin=false){return messages.map(m=>{
   const own=forAdmin?m.author==='participant':m.side==='participant';
   const label=forAdmin?(m.scriptKey==='branch'?'자동 분기':{script:'기본 대본',admin:'관리자',participant:'참여자'}[m.author]):own?'나':'바리스타';
-  const decision=m.branchDecision,details=forAdmin&&decision?`<p class="branch-details">${e(decision.group==='super'?'왜·원리 안내':decision.category?'출처 기반 정보':'공통 질문')} · ${e(decision.category||'계열 미감지')}${decision.matches.length?' · '+e(decision.matches.map(m=>m.keyword).join(', ')):''}</p>`:'';
+  const decision=m.branchDecision,details=forAdmin&&decision?`<p class="branch-details">${decision.group==='super'?'Super':'Poor'} · ${e(decision.group==='super'?'왜·원리 안내':decision.category||m.responseContext?.type==='source-information'?'출처 기반 정보':'공통 질문')} · ${e(decision.category||'공통 감각 안내')}${decision.matches.length?' · '+e(decision.matches.map(m=>m.keyword).join(', ')):''}</p>`:'';
   return `<article class="message ${own?'from-participant':'from-barista'} ${m.kind==='menu'?'menu-message':''} ${(openingPending||replyPending)&&!forAdmin&&!own?'message-arriving':''}" data-message="${e(m.id)}"><span class="message-author">${label}${forAdmin?` · ${e(new Date(m.at).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',second:'2-digit'}))}`:''}</span>${m.kind==='menu'?coffeeMenuMarkup(m.menu,e):`<p class="bubble">${e(m.text)}</p>`}${sourceLinksMarkup(m.sources,e)}${details}</article>`;
 }).join('');}
 const messageScrollFrames=new WeakMap();
@@ -63,10 +63,16 @@ function showTyping(){
 function participantShell(){if(!$('#message-form'))page(participantMarkup(),'chat-page');setOrb();}
 function updateParticipant(next){
   room=next;renderMessages(next);
-  const cooling=next.stage==='cooling'&&!next.ended,blocked=next.ended||busy||replyPending||openingPending;
-  $('#message-form').hidden=cooling;$('#cooling-controls').hidden=!cooling;
-  $('#message-input').disabled=blocked||cooling;$('.send-button').disabled=blocked||cooling;
+  const cooling=next.stage==='cooling'&&!next.ended,help=!!next.help&&!next.ended,blocked=next.ended||busy||replyPending||openingPending;
+  $('#message-form').hidden=cooling||help;$('#cooling-controls').hidden=!cooling;
+  $('#message-input').disabled=blocked||cooling||help;$('.send-button').disabled=blocked||cooling||help;
   for(const button of $('#cooling-controls').querySelectorAll('button'))button.disabled=blocked||(button.dataset.ready==='false'&&!!next.cooling?.waited);
+  const helpControls=$('#help-controls');helpControls.hidden=!help;
+  if(help){
+    const key=JSON.stringify(next.help.choices);
+    if(helpControls.dataset.choices!==key){helpControls.innerHTML=next.help.choices.map(choice=>`<button type="button" class="${choice.id==='skip'?'text-button':'secondary-button'}" data-action="help" data-choice="${e(choice.id)}">${e(choice.label)}</button>`).join('');helpControls.dataset.choices=key;}
+    for(const button of helpControls.querySelectorAll('button'))button.disabled=blocked;
+  }
   $('.participant-chat').setAttribute('aria-busy',String(replyPending||openingPending));
   $('#chat-status').innerHTML=openingPending?'<span class="sr-only">대화를 시작하는 중</span>':replyPending?'<span class="sr-only">답변을 준비하는 중</span>':'';
   $('#message-input').placeholder=next.stage==='branch'?'떠오르는 느낌을 말해 주세요.':'느낀 맛을 이야기해 주세요.';
@@ -150,7 +156,7 @@ function startPolling(){clearTimeout(pollTimer);if(room?.isTest)return;const tic
   if(ticket===generation)pollTimer=setTimeout(poll,1500);
 };pollTimer=setTimeout(poll,1500);}
 async function beginTest(){const data=await api('test-config');testChat=createTestChat(data.config);return {room:testChat.snapshot()};}
-async function loadCommand(type,extra={}){if(testChat&&room?.isTest)return type==='cooling'?testChat.chooseCooling(extra.ready,room.stage):testChat.send(extra.text,room.stage);const signature=JSON.stringify({id:room.id,type,...extra});if(pending?.signature!==signature)pending={signature,requestId:crypto.randomUUID()};const request=pending,data=await api(admin?'admin-command':'command',{id:room.id,type,requestId:request.requestId,revision:room.revision,stage:room.stage,...extra});if(pending===request)pending=null;return data.room;}
+async function loadCommand(type,extra={}){if(testChat&&room?.isTest)return type==='cooling'?testChat.chooseCooling(extra.ready,room.stage):type==='help'?testChat.chooseHelp(extra.choice,room.stage):testChat.send(extra.text,room.stage);const signature=JSON.stringify({id:room.id,type,...extra});if(pending?.signature!==signature)pending={signature,requestId:crypto.randomUUID()};const request=pending,data=await api(admin?'admin-command':'command',{id:room.id,type,requestId:request.requestId,revision:room.revision,stage:room.stage,...extra});if(pending===request)pending=null;return data.room;}
 async function command(type,extra={}){const next=await loadCommand(type,extra);admin?updateAdmin(next):updateParticipant(next);}
 async function sendParticipantMessage(text){return sendParticipantResponse('message',{text},text);}
 async function sendParticipantResponse(type,extra,text){
@@ -206,6 +212,11 @@ document.addEventListener('submit',async event=>{
 document.addEventListener('click',async event=>{
   if(busy&&event.target.closest('a'))event.preventDefault();const target=event.target.closest('[data-action],[data-room]');if(!target||target.disabled||busy)return;const action=target.dataset.action,ticket=generation;
   try{notice('');
+    if(action==='help'){
+      if(admin||!room?.help||replyPending||openingPending)return;
+      const choice=room.help.choices.find(c=>c.id===target.dataset.choice);if(!choice)return;
+      busy=true;await sendParticipantResponse('help',{choice:choice.id},choice.label);return;
+    }
     if(action==='cooling'){
       if(admin||room?.stage!=='cooling'||replyPending||openingPending)return;
       busy=true;const ready=target.dataset.ready==='true';
@@ -224,7 +235,7 @@ document.addEventListener('click',async event=>{
     if(action==='reset-confirm'){busy=true;updateAdmin(room);const data=await api('admin-reset',{id:room.id,revision:room.revision,requestId:crypto.randomUUID()});++generation;room=null;pending=null;await refreshList();dashboard();startPolling();notice(`${data.code} 대화를 초기화했습니다.`);return;}
     if(action==='end'&&!confirm('이 대화를 종료할까요? 기록은 보관됩니다.'))return;
     if(action==='end'){busy=true;await command('end');}
-  }catch(error){if(action==='cooling'&&ticket!==generation)return;notice(error.message);if(room&&error.status===409&&!room.isTest){const data=await api(admin?'admin-room&id='+room.id:'room');if(ticket===generation)admin?updateAdmin(data.room):updateParticipant(data.room);}}finally{if(action!=='cooling'||ticket===generation){busy=false;if(admin&&room&&$('#admin-state'))updateAdmin(room);else if(!admin&&room&&$('#message-form')){updateParticipant(room);if(action==='cooling'&&!replyPending){const focus=room.stage==='cooling'?$('[data-action="cooling"][data-ready="true"]'):$('#message-input');if(!focus.disabled)focus.focus({preventScroll:true});}}}}
+  }catch(error){if(['cooling','help'].includes(action)&&ticket!==generation)return;notice(error.message);if(room&&error.status===409&&!room.isTest){const data=await api(admin?'admin-room&id='+room.id:'room');if(ticket===generation)admin?updateAdmin(data.room):updateParticipant(data.room);}}finally{if(!['cooling','help'].includes(action)||ticket===generation){busy=false;if(admin&&room&&$('#admin-state'))updateAdmin(room);else if(!admin&&room&&$('#message-form')){updateParticipant(room);if(['cooling','help'].includes(action)&&!replyPending){const focus=room.stage==='cooling'?$('[data-action="cooling"][data-ready="true"]'):room.help?$('#help-controls button'):$('#message-input');if(focus&&!focus.disabled)focus.focus({preventScroll:true});}}}}
 });
 document.addEventListener('input',event=>{if(event.target.id==='message-input'){event.target.style.height='auto';event.target.style.height=Math.min(event.target.scrollHeight,140)+'px';setOrb(event.target.value?'listening':'woz');}});
 document.addEventListener('change',event=>{if(event.target.id==='join-code'&&event.target.value&&!busy&&!event.target.selectedOptions[0]?.disabled)event.target.form.requestSubmit();});
