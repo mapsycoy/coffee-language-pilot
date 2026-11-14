@@ -50,7 +50,7 @@ export const ELABORATION_PROMPTS={
   invitation:'떠오르지 않으면 넘어가도 괜찮아요.'
 };
 
-function flavorCues(text,policy){
+export function flavorCues(text,policy){
   const input=String(text??'').normalize('NFC'),candidates=[];
   for(const topic of policy.topics){
     for(const match of input.matchAll(new RegExp(topic.pattern,'gu')))candidates.push({topic,keyword:match[0].trim(),index:match.index,end:match.index+match[0].length});

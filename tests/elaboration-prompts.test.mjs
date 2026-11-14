@@ -68,7 +68,7 @@ test('a short acknowledgment uses the most recent participant flavor, not the bo
   const cooled=send(asked,'써요'),cooledAsked=send(cooled,'잘 모르겠어요');
   assert.deepEqual(cooledAsked.messages.at(-1).responseContext.promptTargetIds,['bitter']);
   assert.equal(cooledAsked.messages.at(-1).responseContext.promptSourceMessageId,cooled.messages.findLast(m=>m.author==='participant').id);
-  assert.match(cooledAsked.messages.at(-1).text,/아까의 느낌과 비교/);
+  assert.match(cooledAsked.messages.at(-1).text,/정확한 이름을 고르지 않아도/);
   assert.match(cooledAsked.messages.at(-1).text,/식은 커피의 쓴맛/);
   const history=[{author:'script',stage:'branch',text:'레몬 같나요?'},{author:'participant',stage:'pre',text:'달콤해요'}];
   assert.equal(selectElaborationQuestion('네','branch',ELABORATION_PROMPTS,history).metadata.promptOrigin,'generic');
@@ -108,7 +108,7 @@ test('prompt focus, evidence, source answer and frozen wording are available in 
 });
 
 test('older rooms keep their fixed question wording and existing prompt criteria',()=>{
-  const old=branch('고소해요');old.schema=7;delete old.dialogueSupport.elaboration;delete old.dialogueSupport.acknowledgments;old.dialogueSupport.version='rp3-dialogue-2026-11-14-v3';
+  const old=branch('고소해요');old.schema=7;delete old.dialogueSupport.elaboration;delete old.dialogueSupport.acknowledgments;delete old.dialogueSupport.acknowledgmentPolicy;old.dialogueSupport.version='rp3-dialogue-2026-11-14-v3';
   const asked=send(old,'써요');assert.equal(asked.messages.at(-1).responseContext.promptTargets,undefined);
   assert.ok(asked.messages.at(-1).text.includes(DIALOGUE_SUPPORT.tasting.branchQuestion));
   assert.match(asked.messages.at(-1).text,/말씀해 주셨네요/);

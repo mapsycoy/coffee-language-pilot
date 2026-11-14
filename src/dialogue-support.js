@@ -1,9 +1,11 @@
 // Prepared, source-checked text only. No model, semantic inference, or runtime source requests.
 // RP3 classification stays in branch-rules.js; these rules only shape the conversation around it.
 import { ELABORATION_PROMPTS, selectElaborationQuestion } from './elaboration-prompts.js';
+import { ACKNOWLEDGMENT_POLICY, contextualAcknowledgment } from './acknowledgments.js';
 export const DIALOGUE_SUPPORT = {
-  version:'rp3-dialogue-2026-11-14-v5',
+  version:'rp3-dialogue-2026-11-14-v6',
   elaboration:ELABORATION_PROMPTS,
+  acknowledgmentPolicy:ACKNOWLEDGMENT_POLICY,
   acknowledgments:{
     prediction:'한 가지 더 여쭤볼게요.',
     branchPrompt:'그 느낌을 조금 더 살펴볼게요.',
@@ -133,13 +135,14 @@ export function replyContext(text,rules){
   return {intent,positive:unique(positive),negative:unique(negative)};
 }
 
-export function supportedBranch(text,decision,rules,support=DIALOGUE_SUPPORT){
+export function supportedBranch(text,decision,rules,support=DIALOGUE_SUPPORT,history=[]){
   const context=replyContext(text,rules),content=support.categories[decision.category];
   let intro=context.intent==='uncertain'?`${asQuote(text)} 말씀하셨네요. 아직 뚜렷하게 정하기 어려워도 괜찮아요.`
     :context.negative.length?`${quote(text)}라는 말씀이군요. 언급하신 표현을 구분하는 참고 정보로 안내할게요.`
     :`${asQuote(text)} 표현하셨네요.`;
   const ack=support.acknowledgments;
   if(ack)intro=context.intent==='uncertain'?ack.uncertain:context.negative.length?ack.negative:!content?ack.unmatched:decision.categories.length>1?ack.mixed:ack[decision.group];
+  intro=contextualAcknowledgment(text,context,content?decision.group:'unmatched',support,history)??intro;
   if(!content)return {text:`${intro}\n\n${rules.common}`,sources:[],responseContext:{...context,type:'common-question'}};
   const mixed=!ack&&decision.categories.length>1?` 여러 계열을 함께 언급하셔서 먼저 나온 ${rules.categories.find(c=>c.id===decision.category).label}부터 살펴볼게요.`:'';
   const question=decision.group==='poor'?`${content.question} 가까운 게 없어도 괜찮아요.`:'이 설명과 닮은 점이나 다른 점이 있나요? 아직 모르겠다면 그대로 말씀해 주세요.';
@@ -147,7 +150,7 @@ export function supportedBranch(text,decision,rules,support=DIALOGUE_SUPPORT){
   return {text:`${intro}${mixed}\n\n${content[decision.group]}\n\n${question}`,sources,responseContext:{...context,type:decision.group==='poor'?'source-information':'why-principle'}};
 }
 
-export function followUpBridge(text,initialText,decision,rules,support=DIALOGUE_SUPPORT){
+export function followUpBridge(text,initialText,decision,rules,support=DIALOGUE_SUPPORT,history=[]){
   const context=replyContext(text,rules),earlier=replyContext(initialText,rules),content=support.categories[decision?.category];
   let acknowledgment,comparison=false,sources=[];
   const picked=context.positive.map(term=>quote(term)).join(' · ');
@@ -172,6 +175,7 @@ export function followUpBridge(text,initialText,decision,rules,support=DIALOGUE_
       ?`쉽게 말하면, ${decision.group==='super'?content.plain:content.poor.replace('WCR 감각 사전에서 ','').replace('WCR 감각 사전은 ','')}`
       :support.acknowledgments.follow[context.intent]||support.acknowledgments.follow[context.intent==='clarify'?'question':'unrecognized'];
   }
+  acknowledgment=contextualAcknowledgment(text,context,'follow',support,history)??acknowledgment;
   const next=support.acknowledgments
     ?comparison?'조금 식힌 커피도 드셔 보세요. 같은 느낌이 남아 있는지 살펴볼게요.':'커피를 조금 식힌 후 다시 드셔 보세요.'
     :comparison?'조금 식힌 뒤 다시 마시면서, 방금 표현한 느낌이 유지되는지 살펴보세요.':'이제 커피를 조금 식힌 후 다시 드셔 보세요. 새로운 느낌이 생기는지 살펴볼게요.';
@@ -188,7 +192,7 @@ function predictionContext(text,rules){
   return context;
 }
 
-export function predictionPrompt(text,rules,support=DIALOGUE_SUPPORT){
+export function predictionPrompt(text,rules,support=DIALOGUE_SUPPORT,history=[]){
   const policy=support?.prediction;
   if(!policy)return null; // A room created before this rule keeps its original protocol.
   const {context,concrete,hasSensoryTerms}=expressionDetail(text,rules,policy);
@@ -198,7 +202,7 @@ export function predictionPrompt(text,rules,support=DIALOGUE_SUPPORT){
   const selected=selectElaborationQuestion(text,'pre',support.elaboration);
   const question=selected?.question||(selected?policy.genericQuestion:policy.questions[category?.id]||policy.genericQuestion);
   const invitation=selected?.question?support.elaboration.invitation:policy.invitation;
-  const intro=support.acknowledgments?(context.intent==='uncertain'?support.acknowledgments.uncertain:support.acknowledgments.prediction):reflectStage(text,'prediction');
+  const intro=contextualAcknowledgment(text,context,'prediction',support,history)??(support.acknowledgments?(context.intent==='uncertain'?support.acknowledgments.uncertain:support.acknowledgments.prediction):reflectStage(text,'prediction'));
   return {text:`${intro}\n\n${question} ${invitation}`,
     responseContext:{...context,type:'prediction-elaboration',reason:'broad-or-unspecified-prediction',...selected?.metadata}};
 }
@@ -240,21 +244,26 @@ export function tastingPrompt(text,stage,decision,rules,support=DIALOGUE_SUPPORT
     if(ack&&context.intent!=='clarify')intro=ack.prior;
     else if(!ack)intro+=` 앞서 말씀하신 ${selected.priorLabel}에 대해 여쭤볼게요.`;
   }
+  intro=contextualAcknowledgment(text,context,stage==='cooled'?'cooledPrompt':'branchPrompt',support,history)??intro;
   const question=selected?.question||(stage==='cooled'?support.tasting.cooledQuestion:support.tasting.branchQuestion);
   return {text:`${intro}\n\n${question} ${support.tasting.invitation}`,sources,
     responseContext:{...context,type:'tasting-elaboration',phase:stage,reason:'broad-or-unspecified-tasting',initialGroup:decision?.group||null,...selected?.metadata}};
 }
 
-export function tastingReflection(text,rules,support=DIALOGUE_SUPPORT){
+export function tastingReflection(text,rules,support=DIALOGUE_SUPPORT,history=[]){
   const context=predictionContext(text,rules);
+  const varied=contextualAcknowledgment(text,context,'reflection',support,history);
+  if(varied)return varied;
   if(support.acknowledgments)return context.intent==='skip'?support.acknowledgments.cooledSkip:['uncertain','clarify'].includes(context.intent)?support.acknowledgments.uncertain:support.acknowledgments.cooled;
   if(context.intent==='skip')return '지금 느낀 인상은 여기까지 남겨둘게요.';
   if(context.intent==='uncertain'||context.intent==='clarify')return '아직 이름을 붙이기 어려워도 괜찮아요. 지금의 인상을 그대로 남겨둘게요.';
   return reflectStage(text);
 }
 
-export function predictionBridge(text,rules,support=DIALOGUE_SUPPORT){
+export function predictionBridge(text,rules,support=DIALOGUE_SUPPORT,history=[]){
   const context=predictionContext(text,rules);
+  const varied=contextualAcknowledgment(text,context,'first',support,history);
+  if(varied)return varied;
   if(support.acknowledgments)return context.intent==='skip'?support.acknowledgments.firstSkip:['uncertain','clarify'].includes(context.intent)?support.acknowledgments.firstUncertain:support.acknowledgments.first;
   if(context.intent==='skip')return '예상은 여기까지 하고, 직접 마셔볼게요.';
   if(context.intent==='uncertain'||context.intent==='clarify')return '아직 구체적으로 떠오르지 않아도 괜찮아요. 직접 마시면서 느껴볼게요.';

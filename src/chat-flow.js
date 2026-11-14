@@ -7,7 +7,7 @@ export class ChatError extends Error {
 }
 const fail=(condition,message,status=400)=>{if(condition)throw new ChatError(message,status);};
 export function createRoom({id,code,participant,menus,script,at,isTest=false}) {
-  return {schema:9,id,code,participant,isTest,menus:structuredClone(menus),scriptVersion:script.version,script:structuredClone(script),dialogueSupport:structuredClone(DIALOGUE_SUPPORT),
+  return {schema:10,id,code,participant,isTest,menus:structuredClone(menus),scriptVersion:script.version,script:structuredClone(script),dialogueSupport:structuredClone(DIALOGUE_SUPPORT),
     branchRules:structuredClone(BRANCH_RULES),branchDecision:null,skippedStages:[],
     revision:0,started:false,stage:'pre',mode:'bot',
     createdAt:at,updatedAt:at,endedAt:null,messages:[],events:[],requests:[]};
@@ -22,12 +22,12 @@ function finish(s,at){s.stage='complete';s.mode='ended';s.endedAt=at;bot(s,'comp
 function guide(s,source,at){
   const decision={...classifyFlavor(source.text,s.branchRules),sourceMessageId:source.id};
   s.branchDecision=decision;
-  const reply=s.dialogueSupport?supportedBranch(source.text,decision,s.branchRules,s.dialogueSupport):{text:branchResponse(decision,s.branchRules)};
+  const reply=s.dialogueSupport?supportedBranch(source.text,decision,s.branchRules,s.dialogueSupport,s.messages.toReversed()):{text:branchResponse(decision,s.branchRules)};
   append(s,'script',reply.text,at,{scriptKey:'branch',branchDecision:decision,sources:reply.sources,responseContext:reply.responseContext,supportVersion:s.dialogueSupport?.version});
 }
 function advance(s,at,source) {
+  const history=s.messages.filter(m=>m.id!==source.id).toReversed();
   if(['branch','cooled'].includes(s.stage)&&s.dialogueSupport?.tasting){
-    const history=s.messages.filter(m=>m.id!==source.id&&m.author==='participant').toReversed();
     const prompt=tastingPrompt(source.text,s.stage,s.branchDecision,s.branchRules,s.dialogueSupport,history);
     if(prompt){
       const phase=s.stage;s.stage=`${phase}_detail`;
@@ -37,7 +37,7 @@ function advance(s,at,source) {
     }
   }
   if(s.stage==='pre'||s.stage==='pre_detail') {
-    const prompt=s.stage==='pre'&&s.dialogueSupport?.prediction?predictionPrompt(source.text,s.branchRules,s.dialogueSupport):null;
+    const prompt=s.stage==='pre'&&s.dialogueSupport?.prediction?predictionPrompt(source.text,s.branchRules,s.dialogueSupport,history):null;
     if(prompt){
       s.stage='pre_detail';
       if(prompt.responseContext.promptOrigin==='current')prompt.responseContext.promptSourceMessageId=source.id;
@@ -45,7 +45,7 @@ function advance(s,at,source) {
       return;
     }
     s.stage='first';
-    if(s.dialogueSupport)append(s,'script',`${s.dialogueSupport.prediction?predictionBridge(source.text,s.branchRules,s.dialogueSupport):reflectStage(source.text,'prediction')}\n\n${s.script.firstGuide}`,at,{scriptKey:'firstGuide',sourceMessageId:source.id});
+    if(s.dialogueSupport)append(s,'script',`${s.dialogueSupport.prediction?predictionBridge(source.text,s.branchRules,s.dialogueSupport,history):reflectStage(source.text,'prediction')}\n\n${s.script.firstGuide}`,at,{scriptKey:'firstGuide',sourceMessageId:source.id});
     else bot(s,'firstGuide',at);
     bot(s,'first',at);
   }
@@ -54,13 +54,13 @@ function advance(s,at,source) {
     s.stage='cooled';
     if(s.dialogueSupport){
       const initial=s.messages.find(m=>m.id===s.branchDecision?.sourceMessageId)?.text||'';
-      const reply=followUpBridge(source.text,initial,s.branchDecision,s.branchRules,s.dialogueSupport);
+      const reply=followUpBridge(source.text,initial,s.branchDecision,s.branchRules,s.dialogueSupport,history);
       append(s,'script',reply.text,at,{scriptKey:'cooledGuide',sourceMessageId:source.id,sources:reply.sources,responseContext:reply.responseContext,supportVersion:s.dialogueSupport.version});
     }else bot(s,'cooledGuide',at);
     bot(s,'cooled',at);
   }
   else if(s.stage==='cooled'||s.stage==='cooled_detail') {
-    if(s.dialogueSupport)append(s,'script',`${s.dialogueSupport.tasting?tastingReflection(source.text,s.branchRules,s.dialogueSupport):reflectStage(source.text)}\n\n${s.script.explanation}`,at,{scriptKey:'explanation',sourceMessageId:source.id});
+    if(s.dialogueSupport)append(s,'script',`${s.dialogueSupport.tasting?tastingReflection(source.text,s.branchRules,s.dialogueSupport,history):reflectStage(source.text)}\n\n${s.script.explanation}`,at,{scriptKey:'explanation',sourceMessageId:source.id});
     else bot(s,'explanation',at);
     if(s.menus[1]?.name?.trim()){s.stage='post';bot(s,'post',at);menu(s,1,at);}
     else{s.skippedStages.push({stage:'post',reason:'menu-not-configured',at});finish(s,at);}

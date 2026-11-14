@@ -59,10 +59,10 @@ test('response cues preserve negation and corrections without confusing Korean s
 
 test('follow-up retains its context and original Poor/Super group through one optional elaboration',()=>{
   for(const [reply,intent,expected] of [
-    ['아몬드보다는 땅콩 같아요','correction','바뀐 느낌'],['아직 모르겠어요','uncertain','이름을 붙이지 않아도'],
-    ['아니요','reject','안내와 달라도'],['다음으로 갈게요','skip','다음 시음'],['네','agree','그 느낌'],
+    ['아몬드보다는 땅콩 같아요','correction','처음 표현과 달라져도'],['아직 모르겠어요','uncertain','애매한 채로'],
+    ['아니요','reject','다르게 느낄 수도'],['다음으로 갈게요','skip','이 부분은 넘어갈게요'],['네','agree','이어서 살펴볼게요'],
     ['무슨 말인지 모르겠어요','clarify','쉽게 말하면'],['병이 왜 초록색인가요?','question','준비되어 있지 않아'],
-    ['입안이 매끈해요','unrecognized','지금 느낀 인상']
+    ['입안이 매끈해요','unrecognized','그 느낌을 기억해 두고']
   ]){
     const room=first('고소해요'),original=structuredClone(room),command={type:'message',text:reply,stage:room.stage,requestId:randomUUID()};
     const result=applyCommand(room,command,actor);
