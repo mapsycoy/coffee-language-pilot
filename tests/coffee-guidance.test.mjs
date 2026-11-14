@@ -47,7 +47,9 @@ test('every PDF branch now explains the served Champagne coffee with official no
       assert.deepEqual({...s.branchDecision,sourceMessageId:null},{...expected,sourceMessageId:null});
       assert.equal(s.branchDecision.group,group);assert.equal(s.branchDecision.category,category);
       assert.equal(m.responseContext.coffeeId,'lowkey-champagne');assert.equal(m.responseContext.pdfCategory,category);
-      for(const term of ['샴페인 블렌드','레드커런트','체리','와인 같은 향','초콜릿','과즙감',definition])assert.ok(m.text.includes(term),text+': '+term);
+      assert.ok(m.text.includes(definition),text+': '+definition);
+      assert.ok(m.text.includes(s.dialogueSupport.wheelGuidance.familyFirst.labels[category]));
+      assert.doesNotMatch(m.text,/공식 커핑 노트는/);
       assert.equal(m.sources[0].id,'lowkey-champagne-official');
       if(group==='poor'){assert.doesNotMatch(m.text,/에스터류|리날로올|피라진류|마이야르|페놀류|클로로겐산/);assert.equal(m.responseContext.type,'source-information');}
       else {assert.ok(m.text.includes(mechanism));assert.equal(m.responseContext.type,'why-principle');assert.ok(m.sources.some(s=>['zakidou-2021','vale-2023'].includes(s.id)));}
@@ -55,23 +57,26 @@ test('every PDF branch now explains the served Champagne coffee with official no
   }
 });
 
-test('Winey and Juicy get the actual product information without becoming invented PDF groups',()=>{
-  for(const [text,topic,expected] of [['와인 향 같아요','winey','공식 노트인 Winey'],['과즙이 느껴져요','juicy','공식 노트인 Juicy'],['RED CURRANT 같아요','red_currant','붉은 커런트 열매']]){
+test('Winey and Juicy remain product notes, not extra experimental categories',()=>{
+  for(const text of ['와인 향 같아요','과즙이 느껴져요']){
+    const s=first(text),m=branch(s);assert.equal(s.branchDecision.group,'poor');assert.equal(s.branchDecision.category,null);
+    assert.equal(m.text,BRANCH_RULES.common);assert.equal(m.responseContext.type,'common-question');
+  }
+  for(const [text,topic,expected] of [['RED CURRANT 같아요','fruity','레드커런트·체리']]){
     const s=first(text),m=branch(s);assert.equal(s.branchDecision.group,'super');assert.equal(s.branchDecision.category,topic==='red_currant'?'fruity':topic);
-    assert.equal(m.responseContext.pdfCategory,topic==='red_currant'?'fruity':null);
+    assert.equal(m.responseContext.pdfCategory,'fruity');
     assert.equal(m.responseContext.informationTopic,topic);assert.ok(m.text.includes(expected));
     assert.match(m.text,/에스터류/);
   }
-  const m=branch(first('맛있어요'));assert.ok(m.text.includes(BRANCH_RULES.common));assert.ok(m.text.includes('샴페인 블렌드'));
+  const m=branch(first('맛있어요'));assert.equal(m.text,BRANCH_RULES.common);
 });
 
-test('current product notes override previous families; denied notes are not restored from history',()=>{
-  const s=first('고소해요'),wine=send(s,'와인 향이 나요');
-  assert.match(wine.messages.findLast(m=>m.scriptKey==='cooledGuide').text,/공식 노트인 Winey/);assert.deepEqual(wine.branchDecision,s.branchDecision);
-  const juicy=first('과즙감이 있어요'),again=send(juicy,'네');
-  assert.equal(again.messages.at(-1).responseContext.coffeePromptNote,'juicy');
-  assert.equal(again.messages.at(-1).responseContext.coffeePromptSourceMessageId,juicy.branchDecision.sourceMessageId);
-  const denied=send(juicy,'과즙감은 아니에요');assert.equal(denied.messages.at(-1).responseContext.coffeePromptNote,null);
+test('follow-up families can change without relabelling the initial score or adding a seventh family',()=>{
+  const s=first('고소해요'),fruit=send(s,'체리 향이 나요');
+  assert.match(fruit.messages.findLast(m=>m.scriptKey==='cooledGuide').text,/과일\(Fruity\)/);assert.deepEqual(fruit.branchDecision,s.branchDecision);
+  const wine=send(s,'와인 향이 나요');assert.equal(wine.messages.at(-1).responseContext.guidanceCategory,null);
+  assert.match(wine.messages.at(-1).text,/꽃의 향긋함/);
+  const denied=send(s,'초콜릿은 아니에요');assert.equal(denied.messages.at(-1).responseContext.coffeePromptNote,null);
   const unrelated=first('twine');assert.equal(branch(unrelated).responseContext.informationTopic,'generic');
 });
 
@@ -111,7 +116,7 @@ test('coffee evidence and PDF rows are frozen with records while old rooms keep 
 test('memory-only TEST uses the same menu-linked Poor and Super explanations',()=>{
   for(const reply of ['고소해요','헤이즐넛 같아요']){
     const chat=createTestChat(config);let r=chat.send('아몬드 같아요','pre');r=chat.send(reply,r.stage);
-    assert.match(r.messages.at(-1).text,/샴페인 블렌드/);assert.equal(r.messages.at(-1).sources[0].id,'lowkey-champagne-official');
+    assert.match(r.messages.at(-1).text,/이 커피의 공식 노트/);assert.equal(r.messages.at(-1).sources[0].id,'lowkey-champagne-official');
     assert.equal(createTestChat(config).snapshot().messages.some(m=>m.text.includes(reply)),false);
   }
 });

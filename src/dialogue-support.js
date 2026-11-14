@@ -3,12 +3,12 @@
 import { ELABORATION_PROMPTS, selectElaborationQuestion } from './elaboration-prompts.js';
 import { ACKNOWLEDGMENT_POLICY, contextualAcknowledgment } from './acknowledgments.js';
 import { ELICITATION_POLICY, sensoryInformation, observationPrompt } from './elicitation.js';
-import { WHEEL_GUIDANCE, wheelInformation } from './wheel-guidance.js';
-import { BRANCH_RULES } from './branch-rules.js';
+import { WHEEL_GUIDANCE, wheelInformation, tastingEvidence, informationAlreadyGiven } from './wheel-guidance.js';
+import { BRANCH_RULES, LEGACY_NOTE_BRANCH_RULES } from './branch-rules.js';
 import { normalizeFlavorText } from './flavor-language.js';
 import { COOLING_EXPLANATION } from './cooling-explanation.js';
 export const DIALOGUE_SUPPORT = {
-  version:'rp3-dialogue-2026-11-14-v16',
+  version:'rp3-dialogue-2026-11-14-v17',
   coolingExplanation:COOLING_EXPLANATION,
   wheelGuidance:WHEEL_GUIDANCE,
   elaboration:ELABORATION_PROMPTS,
@@ -66,11 +66,11 @@ export const DIALOGUE_SUPPORT = {
     fermentation:{id:'vale-2023',label:'커피 발효 연구',url:'https://www.mdpi.com/2304-8158/12/1/37',title:'Vale et al. (2023), Understanding the Effects of Self-Induced Anaerobic Fermentation on Coffee Beans Quality',detail:'§3.3–3.4. One fermentation experiment; not a universal processing-to-flavor rule.'}
   },
   categories:{
-    winey:{poor:BRANCH_RULES.categories.find(c=>c.id==='winey').responses.poor,
-      super:BRANCH_RULES.categories.find(c=>c.id==='winey').responses.super,
+    winey:{poor:LEGACY_NOTE_BRANCH_RULES.categories.find(c=>c.id==='winey').responses.poor,
+      super:LEGACY_NOTE_BRANCH_RULES.categories.find(c=>c.id==='winey').responses.super,
       plain:'커피 발효에서 생긴 향 성분이 와인을 떠올리게 할 수 있어요. 와인을 넣었다는 뜻은 아니에요.',superSources:['fermentation']},
-    juicy:{poor:BRANCH_RULES.categories.find(c=>c.id==='juicy').responses.poor,
-      super:BRANCH_RULES.categories.find(c=>c.id==='juicy').responses.super,
+    juicy:{poor:LEGACY_NOTE_BRANCH_RULES.categories.find(c=>c.id==='juicy').responses.poor,
+      super:LEGACY_NOTE_BRANCH_RULES.categories.find(c=>c.id==='juicy').responses.super,
       plain:'새콤한 맛과 과일 향, 입안의 느낌을 함께 살펴보세요. 과즙감은 하나의 성분으로 정해지는 맛이 아니에요.',superSources:['acidity','fermentation','character']},
     floral:{
       poor:'WCR 감각 사전에서 Floral은 생화를 떠올리게 하는 가볍고 달콤한 향으로 설명해요.',
@@ -161,6 +161,8 @@ export function supportedBranch(text,decision,rules,support=DIALOGUE_SUPPORT,his
   intro=contextualAcknowledgment(text,context,content?decision.group:'unmatched',support,history)??intro;
   if(support.wheelGuidance){
     const info=wheelInformation(text,support,[],decision.category);
+    if(support.wheelGuidance.familyFirst&&!info.category)return {text:ending??support.wheelGuidance.common,sources:[],
+      responseContext:{...info.metadata,...context,type:'common-question',informationTopic:'generic',guidanceCategory:null}};
     const focusedContent=info.reference?support.categories[info.category]:content;
     const mechanism=decision.group==='super'&&focusedContent?(info.mechanism||focusedContent.super):null;
     const mechanismSources=info.mechanismSourceKeys||focusedContent?.superSources||[];
@@ -170,7 +172,8 @@ export function supportedBranch(text,decision,rules,support=DIALOGUE_SUPPORT,his
     const invitation=support.coffeeGuidance?.invitation||support.wheelGuidance.invitation;
     return {text:[intro,info.lead,info.text,mechanism,ending??`${question}\n\n${invitation}`].filter(Boolean).join('\n\n'),
       sources:[...new Map(sources.map(source=>[source.id,source])).values()],
-      responseContext:{...info.metadata,...context,type:mechanism?'why-principle':'source-information',informationTopic:info.topic,guidanceCategory:info.category}};
+      responseContext:{...info.metadata,...context,type:mechanism?'why-principle':'source-information',informationTopic:info.topic,guidanceCategory:info.category,
+        ...(support.wheelGuidance.familyFirst?{invitationShown:true}:{})}};
   }
   if(decision.group==='poor'&&support.elicitation?.mode==='direct'){
     const info=sensoryInformation(text,support,[],context.negative.length?null:decision.category);
@@ -192,7 +195,7 @@ export function followUpBridge(text,initialText,decision,rules,support=DIALOGUE_
   let wheelInfo;
   if(support.wheelGuidance){
     wheelInfo=wheelInformation(text,support,history);
-    if(decision?.group==='poor')content={poor:wheelInfo.text,poorSection:wheelInfo.sources.at(-1).detail};
+    if(decision?.group==='poor')content={poor:wheelInfo.text,poorSection:wheelInfo.sources.at(-1)?.detail};
     else if(support.coffeeGuidance&&content)content={...content,plain:wheelInfo.plain,superSources:wheelInfo.mechanismSourceKeys};
   }else if(decision?.group==='poor'&&support.elicitation?.mode==='direct'){
     const info=sensoryInformation(text,support,history,earlier.negative.length?null:decision.category);
@@ -224,9 +227,9 @@ export function followUpBridge(text,initialText,decision,rules,support=DIALOGUE_
   acknowledgment=contextualAcknowledgment(text,context,'follow',support,history)??acknowledgment;
   // A newly supplied concrete flavor can receive Poor information without
   // turning this guided answer into a new Super classification.
-  const newWheelInformation=wheelInfo&&decision?.group==='poor'&&wheelInfo.category&&context.positive.length&&
+  const newWheelInformation=wheelInfo&&decision?.group==='poor'&&wheelInfo.category&&(context.positive.length||support.wheelGuidance.familyFirst)&&
     !['skip','uncertain','clarify','question'].includes(context.intent)&&
-    !history.some(m=>m.author==='script'&&m.responseContext?.informationTopic===wheelInfo.topic);
+    !informationAlreadyGiven(wheelInfo,support,history);
   if(newWheelInformation){acknowledgment+="\n\n"+wheelInfo.text;sources=wheelInfo.sources;}
   if(wheelInfo&&context.intent==='clarify')sources=decision?.group==='super'&&support.coffeeGuidance
     ?[...wheelInfo.sources,...(wheelInfo.mechanismSourceKeys||[]).map(id=>support.sources[id])]:decision?.group==='poor'?wheelInfo.sources:sources;
@@ -279,7 +282,7 @@ export function tastingPrompt(text,stage,decision,rules,support=DIALOGUE_SUPPORT
   if(!support?.tasting||!support.prediction)return null;
   const {context,concrete}=expressionDetail(text,rules,support.prediction);
   const asksForInformation=context.intent==='question'&&/왜|뭐예|뭔가요|무엇|어떻게|인가요/u.test(normalize(text));
-  if(context.intent==='skip'||asksForInformation||concrete)return null;
+  if(context.intent==='skip'||asksForInformation||concrete||stage==='branch'&&context.intent!=='clarify'&&tastingEvidence(text,support).sufficient)return null;
   const unchanged=/^(?:맛(?:은|이)?\s*)?(?:(?:아까|이전|식기\s*전)(?:와|과|랑)?\s*)?(?:그대로(?:예요|에요|야)?|똑같(?:아요|네요|아|은\s*것\s*같아요)|같아요|변화(?:가|는)?\s*없(?:어요|네요)|차이(?:가|는)?\s*없(?:어요|네요)|달라진\s*(?:게|것이)\s*없어요)[.!\s]*$/u.test(normalize(text));
   if(stage==='cooled'&&unchanged)return null;
   if(support.wheelGuidance){

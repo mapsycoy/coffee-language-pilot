@@ -65,7 +65,7 @@ export const PDF_BRANCH_RULES = {
 
 // Authorized pilot additions. Winey is a wheel category outside the PDF's six;
 // Juicy is a product descriptor, not an invented SCA wheel category.
-export const BRANCH_RULES={...structuredClone(PDF_BRANCH_RULES),version:'rp3-keywords-2026-11-14-v2',aliases:FLAVOR_ALIASES,
+export const LEGACY_NOTE_BRANCH_RULES={...structuredClone(PDF_BRANCH_RULES),version:'rp3-keywords-2026-11-14-v2',aliases:FLAVOR_ALIASES,
   categories:[...structuredClone(PDF_BRANCH_RULES.categories).map(c=>c.id==='fruity'?{...c,super:[...c.super,'레드커런트']}:c),
     {id:'winey',label:'Winey',basis:'pilot-note-extension',poor:['발효','술향'],super:['와인'],responses:{
       poor:'와인 같은 향은 과일 향과 발효를 떠올리게 하는 향이 겹치는 느낌이에요. 잔의 향을 다시 맡고 어떤 점이 와인과 닮았는지 살펴보세요.',
@@ -74,6 +74,12 @@ export const BRANCH_RULES={...structuredClone(PDF_BRANCH_RULES),version:'rp3-key
       poor:'과즙감은 과일즙을 마시는 듯한 새콤달콤한 인상을 살펴보는 표현이에요. 한 모금 마시고 과일 향과 입안의 느낌을 나누어 보세요.',
       super:'과일을 떠올리는 향과 산미가 함께 느껴지면 과일즙 같은 인상으로 연결될 수 있어요. 하나의 특정 성분이 아니라 향과 맛을 함께 살펴보는 설명이에요.'}}
   ]};
+
+// The current protocol has exactly the PDF's six families. Keep the previously
+// requested bilingual/red-currant vocabulary, but no Winey/Juicy branch rows.
+// Old rooms carry their own v2 snapshot and are never reclassified.
+export const BRANCH_RULES={...structuredClone(PDF_BRANCH_RULES),version:'rp3-keywords-2026-11-14-v3',aliases:FLAVOR_ALIASES,
+  categories:structuredClone(PDF_BRANCH_RULES.categories).map(c=>c.id==='fruity'?{...c,super:[...c.super,'레드커런트']}:c)};
 
 export function classifyFlavor(text,rules=BRANCH_RULES) {
   const {input,original,offsets}=flavorInput(text,rules),matches=[];

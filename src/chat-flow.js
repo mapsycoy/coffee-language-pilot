@@ -5,6 +5,7 @@ import { helpChoices, observationPrompt } from './elicitation.js';
 import { coffeeGuidanceFor } from './coffee-guidance.js';
 import { explainCooling } from './cooling-explanation.js';
 import { coolingMentions } from './cooling-language.js';
+import { tastingEvidence } from './wheel-guidance.js';
 
 export class ChatError extends Error {
   constructor(message,status=400) { super(message); this.status=status; }
@@ -13,7 +14,7 @@ const fail=(condition,message,status=400)=>{if(condition)throw new ChatError(mes
 export function createRoom({id,code,participant,menus,script,at,isTest=false}) {
   const dialogueSupport=structuredClone(DIALOGUE_SUPPORT),coffeeGuidance=coffeeGuidanceFor(menus[0]);
   if(coffeeGuidance)dialogueSupport.coffeeGuidance=coffeeGuidance;
-  return {schema:20,id,code,participant,isTest,menus:structuredClone(menus),scriptVersion:script.version,script:structuredClone(script),dialogueSupport,
+  return {schema:21,id,code,participant,isTest,menus:structuredClone(menus),scriptVersion:script.version,script:structuredClone(script),dialogueSupport,
     branchRules:structuredClone(BRANCH_RULES),branchDecision:null,skippedStages:[],
     revision:0,started:false,stage:'pre',mode:'bot',
     createdAt:at,updatedAt:at,endedAt:null,messages:[],events:[],requests:[]};
@@ -43,6 +44,7 @@ function maybeElicit(s,phase,source,at,history,{questionAlreadySent=false}={}){
   const {context}=expressionDetail(source.text,s.branchRules,support.prediction);
   const includeInformation=s.branchDecision?.group==='poor'&&!(phase==='cooled'&&support.coolingExplanation);
   if(context.intent==='skip')return false;
+  if(phase==='branch'&&context.intent!=='clarify'&&tastingEvidence(source.text,support).sufficient)return false;
   if(phase==='cooled'&&support.coolingExplanation?.language&&!['uncertain','clarify'].includes(context.intent)){
     const reported=coolingMentions(source.text,support.coolingExplanation.language);
     const conflict=reported.some(c=>c.state==='more'&&reported.some(o=>o.channel===c.channel&&o.label===c.label&&o.state==='less'));
@@ -85,8 +87,9 @@ function guide(s,source,at){
     const support=s.dialogueSupport,{context}=expressionDetail(source.text,s.branchRules,support.prediction);
     needsHelp=context.intent==='uncertain'&&support.elicitation.mode!=='direct';
     if(needsHelp)ending=support.elicitation.helpQuestion;
-    else if(context.intent!=='clarify'&&tastingPrompt(source.text,'branch',decision,s.branchRules,support,history)){
-      observation=observationPrompt({source,phase:'branch',round:1,context,support,history,acknowledge:false});ending=observation.text;
+    else if(support.wheelGuidance?.familyFirst||context.intent!=='clarify'&&tastingPrompt(source.text,'branch',decision,s.branchRules,support,history)){
+      observation=observationPrompt({source,phase:'branch',round:1,context,support,history,acknowledge:false,
+        ...(support.wheelGuidance?.familyFirst?{wheelCategory:context.negative.length&&!context.positive.length?null:decision.category}:{})});ending=observation.text;
     }
   }
   const reply=s.dialogueSupport?supportedBranch(source.text,decision,s.branchRules,s.dialogueSupport,history,ending):{text:branchResponse(decision,s.branchRules)};

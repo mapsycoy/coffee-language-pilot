@@ -50,7 +50,7 @@ test('all six guides anchor in the wheel, and only Super adds sourced mechanisms
   }
   for(const text of ['맛있어요','써요','ㅋㅋㅋ','123','🙂']){
     const s=first(text),m=s.messages.at(-1);assert.equal(s.branchDecision.group,'poor');
-    assert.equal(m.responseContext.type,'source-information');assert.equal(m.sources[0].id,'sca-wcr-wheel-2016');
+    assert.equal(m.responseContext.type,'common-question');assert.deepEqual(m.sources,[]);
     assert.ok(m.text.includes(BRANCH_RULES.common));assert.equal(m.responseContext.guidanceCategory,null);
     assert.equal(m.responseContext.elicitationMethod,'observe');assert.equal(s.elicitationProgress.branch.round,1);
   }
@@ -101,7 +101,7 @@ test('repeated uncertainty changes the wheel observation without another unrelat
   let s=first('모르겠어요');const source=s.branchDecision.sourceMessageId;
   assert.equal(s.messages.at(-1).responseContext.informationTopic,'generic');
   s=send(s,'모르겠어요');assert.equal(s.stage,'branch_observe');assert.equal(s.messages.at(-1).responseContext.informationTopic,undefined);
-  assert.doesNotMatch(s.messages.at(-1).text,/여운이라고|두께감|꽃의 향긋함/);assert.match(s.messages.at(-1).text,/향을 다시 맡아/);
+  assert.doesNotMatch(s.messages.at(-1).text,/여운이라고|두께감|여섯 계열/);assert.match(s.messages.at(-1).text,/꽃의 향긋함.*과일 향/);
   s=send(s,'모르겠어요');assert.equal(s.stage,'cooling');assert.equal(s.branchDecision.sourceMessageId,source);
   let bitter=first('써요');bitter=send(bitter,'써요');assert.doesNotMatch(bitter.messages.at(-1).text,/쓴맛은 혀로/);
 });
@@ -122,7 +122,7 @@ test('skips and unchanged cooled taste remain available as text; cooling still r
 
 test('concrete short answers and unchanged cooled taste are accepted without demanding length',()=>{
   for(const text of ['꿀','아몬드','삼킨 뒤 쓴맛','입안이 매끈해요']){
-    const s=first(text);assert.equal(s.stage,'branch');assert.equal(s.elicitationProgress?.branch?.round||0,0);
+    const s=first(text);assert.equal(s.stage,'branch');assert.equal(s.elicitationProgress.branch.round,1);
   }
   const s=cool(send(first('고소해요'),'땅콩'));assert.equal(send(s,'똑같아요').stage,'post');
 });
@@ -142,7 +142,7 @@ test('clarification keeps the sourced explanation; unsupported questions cannot 
   assert.match(next.messages.at(-1).text,/쉽게 말하면/);assert.ok(next.messages.at(-1).sources.length);
   assert.equal(next.branchDecision.group,'super');
   for(const text of ['왜 그런가요?','병이 왜 초록색인가요?']){
-    const room=first(text);assert.equal(room.branchDecision.group,'poor');assert.equal(room.messages.at(-1).sources[0].id,'sca-wcr-wheel-2016');
+    const room=first(text);assert.equal(room.branchDecision.group,'poor');assert.deepEqual(room.messages.at(-1).sources,[]);
   }
 });
 

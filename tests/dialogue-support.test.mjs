@@ -39,11 +39,11 @@ test('all six branches provide source information for Poor and sourced principle
   }
 });
 
-test('no-category Poor receives sourced general information without inventing a flavor category',()=>{
+test('no-category Poor receives only the PDF common question without inventing a flavor category',()=>{
   const response=supportedBranch('산미가 강하고 끝맛이 써요',classifyFlavor('산미가 강하고 끝맛이 써요'),BRANCH_RULES);
-  assert.ok(response.text.includes(BRANCH_RULES.common));assert.equal(response.sources[0].id,'sca-wcr-wheel-2016');
+  assert.ok(response.text.includes(BRANCH_RULES.common));assert.deepEqual(response.sources,[]);
   assert.equal(response.responseContext.guidanceCategory,null);assert.doesNotMatch(response.text,/레몬즙|여운이라고|두께감/);
-  assert.equal(response.responseContext.type,'source-information');
+  assert.equal(response.responseContext.type,'common-question');
 });
 
 test('response cues preserve negation and corrections without confusing Korean statements with questions',()=>{

@@ -77,7 +77,7 @@ export function coffeeGuidanceFor(menu){
   return menu?.name&&coffeeMenu(menu.name).spectrum===CHAMPAGNE_SPECTRUM?structuredClone(CHAMPAGNE_GUIDANCE):null;
 }
 
-export function coffeeInformation({text,support,wheel,category}){
+export function coffeeInformation({text,support,wheel,category,familyOnly=false}){
   const profile=support.coffeeGuidance;
   if(!profile)return wheel;
   const cues=flavorCues(String(text).toLowerCase(),{aliases:support.wheelGuidance.aliases,topics:profile.notes.map(note=>({id:note.id,pattern:note.pattern}))});
@@ -86,14 +86,14 @@ export function coffeeInformation({text,support,wheel,category}){
   const note=cues.positive.find(c=>allowed.includes(c.topic.id))?.topic.id||
     (allowed.includes(wheel.metadata.coffeePromptNote)?wheel.metadata.coffeePromptNote:undefined)||
     (profile.noteGuidance&&['winey','juicy'].includes(category)?category:undefined);
-  const specific=profile.noteGuidance?.[note];
+  const specific=!familyOnly&&profile.noteGuidance?.[note];
   if(specific){
     const sources=note==='juicy'?[profile.source,support.sources.character]:[profile.source,...wheel.sources];
     return {...wheel,...specific,lead:profile.lead,topic:note,question:specific.questions[0],mechanismSourceKeys:specific.mechanismSources,
       sources,metadata:{...wheel.metadata,coffeeId:profile.id,coffeeVersion:profile.version,coffeeNotes:specific.noteIds,
         pdfCategory:specific.extension?null:category,pdfBasis:specific.pdfBasis,noteExtension:!!specific.extension}};
   }
-  const family=profile.families[category],extra=profile.extra[note];
+  const family=profile.families[category],extra=!familyOnly&&profile.extra[note];
   const body=family?.text||extra?.text||profile.general;
   const questions=family?.questions||[extra?.question||support.wheelGuidance.common,support.wheelGuidance.generalObservation];
   const sources=[profile.source,...wheel.sources];

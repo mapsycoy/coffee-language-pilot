@@ -53,8 +53,10 @@ test('explicit unlisted comparisons retain the user object without inventing a f
   ]){
     const r=focus(text);assert.equal(r.label,label,text);assert.equal(r.category,category,text);
     assert.equal(r.metadata.promptReferenceKind,'user-comparison');
-    const s=first(text);assert.ok(last(s).text.includes(`‘${label}’`));
-    assert.equal(last(s).responseContext.guidanceCategory,category);
+    const s=first(text),d=classifyFlavor(text);
+    if(d.category&&d.category===category)assert.ok(last(s).text.includes(`‘${label}’`));
+    else assert.equal(last(s).responseContext.promptReference,undefined);
+    assert.equal(last(s).responseContext.guidanceCategory,d.category);
     assert.deepEqual(s.branchDecision.group,classifyFlavor(text).group);
   }
 });
@@ -82,12 +84,14 @@ test('short follow-ups retain the last user reference; current sensations and re
   assert.equal(wheelInformation('네',start().dialogueSupport,[{author:'participant',stage:'branch',text:'아닌 것 같아요'},...history]).category,null);
 });
 
-test('actual tasting follows the concrete reference while keeping the original Poor/Super decision and sources',()=>{
+test('actual tasting follows the PDF family and uses a concrete reference only within that family',()=>{
   for(const text of ['달달한 베리','달콤하고 딸기','고소한 체리','달콤한 계피','sweet berry']){
     const s=first(text),r=focus(text),m=last(s),d=classifyFlavor(text);
     assert.equal(s.branchDecision.group,d.group);assert.equal(s.branchDecision.category,d.category);
-    assert.equal(m.responseContext.guidanceCategory,r.category);assert.equal(m.responseContext.promptReference,r.label);
-    assert.ok(m.text.includes(`‘${r.label}’`));assert.ok(m.sources.some(x=>x.id==='lowkey-champagne-official'));
+    assert.equal(m.responseContext.guidanceCategory,d.category);
+    if(r.category===d.category){assert.equal(m.responseContext.promptReference,r.label);assert.ok(m.text.includes(`‘${r.label}’`));}
+    else assert.equal(m.responseContext.promptReference,undefined);
+    assert.ok(m.sources.some(x=>x.id==='lowkey-champagne-official'));
     assert.doesNotMatch(m.text,/에스터류|마이야르|피라진류|미생물/);
     assert.equal(m.responseContext.promptSourceMessageId,s.branchDecision.sourceMessageId);
   }
@@ -97,7 +101,7 @@ test('actual tasting follows the concrete reference while keeping the original P
 });
 
 test('cooled follow-ups preserve references, fixed branch scores and two-prompt limits',()=>{
-  let s=first('달달한 베리');const initial=structuredClone(s.branchDecision);
+  let s=first('베리처럼 달달해요');const initial=structuredClone(s.branchDecision);
   s=send(s,'네');assert.equal(s.stage,'branch_observe');assert.match(last(s).text,/‘베리’ 같은 느낌/);
   s=send(s,'모르겠어요');assert.equal(s.stage,'cooling');
   s=applyCommand(s,{type:'cooling',ready:true,stage:s.stage,requestId:randomUUID()},actor);
@@ -107,7 +111,7 @@ test('cooled follow-ups preserve references, fixed branch scores and two-prompt 
 });
 
 test('reference evidence is exported, participant metadata stays hidden and old snapshots remain unchanged',()=>{
-  const s=first('달달한 베리'),record=exportRoom(s);
+  const s=first('베리처럼 달달해요'),record=exportRoom(s);
   assert.equal(record.messages.find(m=>m.scriptKey==='branch').responseContext.promptReference,'베리');
   assert.ok(publicRoom(s).messages.every(m=>!m.responseContext));
   const old=start();old.schema=16;delete old.dialogueSupport.elaboration.referenceFocus;

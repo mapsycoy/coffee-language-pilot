@@ -1,8 +1,11 @@
-import test from 'node:test';
+import nodeTest from 'node:test';
+const test=(name,fn)=>nodeTest('historical v16: '+name,fn);
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {randomUUID} from 'node:crypto';
-import {BRANCH_RULES,PDF_BRANCH_RULES,classifyFlavor} from '../src/branch-rules.js';
+import {LEGACY_NOTE_BRANCH_RULES as BRANCH_RULES,PDF_BRANCH_RULES,classifyFlavor as classify} from '../src/branch-rules.js';
+import {asV16} from './fixtures/v16-snapshot.mjs';
+const classifyFlavor=text=>classify(text,BRANCH_RULES);
 import {FLAVOR_ALIASES} from '../src/flavor-language.js';
 import {createRoom,applyCommand,exportRoom,upgradeRoom} from '../src/chat-flow.js';
 import {createTestChat} from '../src/test-chat.js';
@@ -11,7 +14,7 @@ const script=JSON.parse(await readFile(new URL('../data/chat-script.json',import
 const config={menus:[{name:'Lowkey Champagne Blend'},{name:'Lowkey Blend'}],script};
 const actor={role:'participant',id:randomUUID()};
 const send=(s,text)=>applyCommand(s,{type:'message',text,stage:s.stage,requestId:randomUUID()},actor);
-const start=()=>applyCommand(createRoom({id:randomUUID(),code:'P01',participant:'P01',...config,at:new Date().toISOString()}),{type:'start',requestId:randomUUID()},actor);
+const start=()=>applyCommand(asV16(createRoom({id:randomUUID(),code:'P01',participant:'P01',...config,at:new Date().toISOString()})),{type:'start',requestId:randomUUID()},actor);
 const first=text=>send(send(start(),'아몬드 같아요'),text);
 const branch=s=>s.messages.findLast(m=>m.scriptKey==='branch');
 const cases=[
@@ -95,10 +98,12 @@ test('historical v15 rules and guidance are not silently upgraded',()=>{
   assert.equal(branch(s).responseContext.type,'source-information');
 });
 
-test('TEST preview uses identical five-note replies without retaining a past run',()=>{
+nodeTest('current TEST preview uses the current room protocol and never restores legacy note branches',()=>{
   for(const c of cases){
     const chat=createTestChat(config);let r=chat.send('아몬드 같아요','pre');r=chat.send(c.en,r.stage);
-    assert.equal(r.messages.at(-1).text,branch(first(c.en)).text);
+    let fresh=applyCommand(createRoom({id:randomUUID(),code:'TEST',participant:'TEST',...config,at:new Date().toISOString()}),{type:'start',requestId:randomUUID()},actor);
+    fresh=send(send(fresh,'아몬드 같아요'),c.en);
+    assert.equal(r.messages.at(-1).text,branch(fresh).text);
     assert.ok(!createTestChat(config).snapshot().messages.some(m=>m.text===c.en));
   }
 });
