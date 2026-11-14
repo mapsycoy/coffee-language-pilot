@@ -7,7 +7,7 @@ export class ChatError extends Error {
 }
 const fail=(condition,message,status=400)=>{if(condition)throw new ChatError(message,status);};
 export function createRoom({id,code,participant,menus,script,at,isTest=false}) {
-  return {schema:7,id,code,participant,isTest,menus:structuredClone(menus),scriptVersion:script.version,script:structuredClone(script),dialogueSupport:structuredClone(DIALOGUE_SUPPORT),
+  return {schema:8,id,code,participant,isTest,menus:structuredClone(menus),scriptVersion:script.version,script:structuredClone(script),dialogueSupport:structuredClone(DIALOGUE_SUPPORT),
     branchRules:structuredClone(BRANCH_RULES),branchDecision:null,skippedStages:[],
     revision:0,started:false,stage:'pre',mode:'bot',
     createdAt:at,updatedAt:at,endedAt:null,messages:[],events:[],requests:[]};
@@ -27,9 +27,11 @@ function guide(s,source,at){
 }
 function advance(s,at,source) {
   if(['branch','cooled'].includes(s.stage)&&s.dialogueSupport?.tasting){
-    const prompt=tastingPrompt(source.text,s.stage,s.branchDecision,s.branchRules,s.dialogueSupport);
+    const history=s.messages.filter(m=>m.id!==source.id&&m.author==='participant').toReversed();
+    const prompt=tastingPrompt(source.text,s.stage,s.branchDecision,s.branchRules,s.dialogueSupport,history);
     if(prompt){
       const phase=s.stage;s.stage=`${phase}_detail`;
+      if(prompt.responseContext.promptOrigin==='current')prompt.responseContext.promptSourceMessageId=source.id;
       append(s,'script',prompt.text,at,{scriptKey:`${phase}Detail`,sourceMessageId:source.id,sources:prompt.sources,responseContext:prompt.responseContext,supportVersion:s.dialogueSupport.version});
       return;
     }
@@ -38,6 +40,7 @@ function advance(s,at,source) {
     const prompt=s.stage==='pre'&&s.dialogueSupport?.prediction?predictionPrompt(source.text,s.branchRules,s.dialogueSupport):null;
     if(prompt){
       s.stage='pre_detail';
+      if(prompt.responseContext.promptOrigin==='current')prompt.responseContext.promptSourceMessageId=source.id;
       append(s,'script',prompt.text,at,{scriptKey:'preDetail',sourceMessageId:source.id,responseContext:prompt.responseContext,supportVersion:s.dialogueSupport.version});
       return;
     }

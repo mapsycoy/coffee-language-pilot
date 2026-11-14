@@ -1,8 +1,8 @@
 const cell=v=>'"'+String(v??'').replace(/^[=+@\-\t\r]/,"'$&").replaceAll('"','""')+'"';
 const branchColumns=d=>d?[d.group,d.category||'',d.categories.join(' · '),d.matches.map(m=>m.keyword).join(' · '),d.reason,d.version]:['','','','','',''];
-const supportColumns=m=>[m?.responseContext?.type||'',m?.responseContext?.intent||'',m?.responseContext?.positive?.join(' · ')||'',m?.responseContext?.negative?.join(' · ')||'',m?.sources?.map(s=>`${s.title} ${s.url}`).join(' · ')||'',m?.supportVersion||''];
+const supportColumns=m=>[m?.responseContext?.type||'',m?.responseContext?.intent||'',m?.responseContext?.positive?.join(' · ')||'',m?.responseContext?.negative?.join(' · ')||'',m?.sources?.map(s=>`${s.title} ${s.url}`).join(' · ')||'',m?.supportVersion||'',m?.responseContext?.promptTargets?.join(' · ')||'',m?.responseContext?.promptOrigin||'',m?.responseContext?.promptSourceMessageId||''];
 export function conversationCsv(data){
-  const rows=[['참여 번호','유형','시각','단계','작성 주체','메시지','안내 종류','이전 상태','다음 상태','분기 그룹','선택 계열','감지한 모든 계열','감지 키워드','판정 이유','규칙 버전','대화 ID','구분','초기화 시각','응답 유형','답변 처리','반영 표현','부정·비교 제외 표현','설명 근거','응답 버전']];
+  const rows=[['참여 번호','유형','시각','단계','작성 주체','메시지','안내 종류','이전 상태','다음 상태','분기 그룹','선택 계열','감지한 모든 계열','감지 키워드','판정 이유','규칙 버전','대화 ID','구분','초기화 시각','응답 유형','답변 처리','반영 표현','부정·비교 제외 표현','설명 근거','응답 버전','추가 질문 초점','질문 참조','참조 답변 ID']];
   const stages=data.script.stages,branches=data.script.branches||{};
   const authors={script:'기본 대본',admin:'관리자',participant:'참여자',system:'시스템'};
   const items=[

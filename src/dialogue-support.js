@@ -1,7 +1,9 @@
 // Prepared, source-checked text only. No model, semantic inference, or runtime source requests.
 // RP3 classification stays in branch-rules.js; these rules only shape the conversation around it.
+import { ELABORATION_PROMPTS, selectElaborationQuestion } from './elaboration-prompts.js';
 export const DIALOGUE_SUPPORT = {
-  version:'rp3-dialogue-2026-11-14-v3',
+  version:'rp3-dialogue-2026-11-14-v4',
+  elaboration:ELABORATION_PROMPTS,
   prediction:{
     // This is a bounded prompting rule, not the PDF's Poor/Super classification.
     references:['초콜릿','초코','요거트','요구르트','우유','두유','사탕','잼','크림','버터','식빵','토스트','쿠키','비스킷','누룽지','옥수수','호두','망고','귤','살구','자두','바나나','수박'],
@@ -156,9 +158,11 @@ export function predictionPrompt(text,rules,support=DIALOGUE_SUPPORT){
   if(context.intent==='skip'||(context.intent==='uncertain'&&(!policy.requireConcreteDetail||!hasSensoryTerms)))return null;
   if(concrete)return null;
   const category=rules.categories.find(c=>c.poor.some(word=>context.positive.includes(displayTerm(word))));
-  const question=policy.questions[category?.id]||policy.genericQuestion;
-  return {text:`${reflectStage(text,'prediction')}\n\n${question} ${policy.invitation}`,
-    responseContext:{...context,type:'prediction-elaboration',reason:'broad-or-unspecified-prediction'}};
+  const selected=selectElaborationQuestion(text,'pre',support.elaboration);
+  const question=selected?.question||(selected?policy.genericQuestion:policy.questions[category?.id]||policy.genericQuestion);
+  const invitation=selected?.question?support.elaboration.invitation:policy.invitation;
+  return {text:`${reflectStage(text,'prediction')}\n\n${question} ${invitation}`,
+    responseContext:{...context,type:'prediction-elaboration',reason:'broad-or-unspecified-prediction',...selected?.metadata}};
 }
 
 function expressionDetail(text,rules,policy){
@@ -174,7 +178,7 @@ function expressionDetail(text,rules,policy){
 
 // The original first-taste reply is still classified exactly once. This only
 // decides whether to ask for one more description after its guide or cooled tasting.
-export function tastingPrompt(text,stage,decision,rules,support=DIALOGUE_SUPPORT){
+export function tastingPrompt(text,stage,decision,rules,support=DIALOGUE_SUPPORT,history=[]){
   if(!support?.tasting||!support.prediction)return null;
   const {context,concrete}=expressionDetail(text,rules,support.prediction);
   const asksForInformation=context.intent==='question'&&/왜|뭐예|뭔가요|무엇|어떻게|인가요/u.test(normalize(text));
@@ -192,9 +196,11 @@ export function tastingPrompt(text,stage,decision,rules,support=DIALOGUE_SUPPORT
       sources=decision.group==='super'?content.superSources.map(id=>support.sources[id]):[{...support.sources.lexicon,detail:content.poorSection}];
     }else intro='느낌을 정확한 용어로 맞힐 필요는 없어요. 직접 느낀 인상을 들려주세요.';
   }
-  const question=stage==='cooled'?support.tasting.cooledQuestion:support.tasting.branchQuestion;
+  const selected=selectElaborationQuestion(text,stage,support.elaboration,history);
+  if(selected?.priorLabel)intro+=` 앞서 말씀하신 ${selected.priorLabel}에 대해 여쭤볼게요.`;
+  const question=selected?.question||(stage==='cooled'?support.tasting.cooledQuestion:support.tasting.branchQuestion);
   return {text:`${intro}\n\n${question} ${support.tasting.invitation}`,sources,
-    responseContext:{...context,type:'tasting-elaboration',phase:stage,reason:'broad-or-unspecified-tasting',initialGroup:decision?.group||null}};
+    responseContext:{...context,type:'tasting-elaboration',phase:stage,reason:'broad-or-unspecified-tasting',initialGroup:decision?.group||null,...selected?.metadata}};
 }
 
 export function tastingReflection(text,rules){
