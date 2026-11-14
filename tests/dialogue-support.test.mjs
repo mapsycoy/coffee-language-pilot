@@ -32,8 +32,8 @@ test('all six branches provide source information for Poor and sourced principle
   for(const [broad,specific] of [['꽃','자스민'],['상큼','레몬'],['구수','보리차'],['향신료','계피'],['고소','아몬드'],['달콤','꿀']]){
     const poor=supportedBranch(broad,classifyFlavor(broad),BRANCH_RULES),superReply=supportedBranch(specific,classifyFlavor(specific),BRANCH_RULES);
     assert.equal(poor.responseContext.type,'source-information');assert.doesNotMatch(poor.text,/WCR 감각 사전/);
-    assert.equal(poor.sources[0].id,'wcr-2017');assert.ok(poor.sources[0].detail.includes('pp.'));
-    assert.equal(superReply.responseContext.type,'why-principle');assert.ok(superReply.sources.some(s=>s.id!=='wcr-2017'));
+    assert.equal(poor.sources[0].id,'sca-wcr-wheel-2016');assert.ok(poor.sources.find(s=>s.id==='wcr-2017').detail.includes('pp.'));
+    assert.equal(superReply.responseContext.type,'why-principle');assert.ok(superReply.sources.some(s=>['zakidou-2021','vale-2023'].includes(s.id)));
     assert.notEqual(poor.text,superReply.text);
     for(const s of [...poor.sources,...superReply.sources])assert.equal(new URL(s.url).protocol,'https:');
   }
@@ -41,7 +41,8 @@ test('all six branches provide source information for Poor and sourced principle
 
 test('no-category Poor receives sourced general information without inventing a flavor category',()=>{
   const response=supportedBranch('산미가 강하고 끝맛이 써요',classifyFlavor('산미가 강하고 끝맛이 써요'),BRANCH_RULES);
-  assert.match(response.text,/레몬즙의 시큼한/);assert.equal(response.sources[0].id,'wcr-2017');
+  assert.ok(response.text.includes(BRANCH_RULES.common));assert.equal(response.sources[0].id,'sca-wcr-wheel-2016');
+  assert.equal(response.responseContext.guidanceCategory,null);assert.doesNotMatch(response.text,/레몬즙|여운이라고|두께감/);
   assert.equal(response.responseContext.type,'source-information');
 });
 

@@ -17,6 +17,7 @@ function start(){
   return applyCommand(s,{type:'start',requestId:randomUUID()},actor);
 }
 const branch=text=>send(send(start(),'아몬드 같을 것 같아요'),text);
+const legacySupport=start().dialogueSupport;
 
 test('the screenshot prediction and broad tasting replies each receive one bounded invitation',()=>{
   let s=send(start(),'글쎄요 뭔가 달콤하고 살짝 쌉쌀할 거 같아요.');
@@ -56,15 +57,15 @@ test('concrete descriptions need no probe; broad, uncertain and acknowledgment r
   const decision=classifyFlavor('고소해요');
   for(const stage of ['branch','cooled']){
     for(const text of ['고소해요','달콤하고 써요','은은하게 달아요','달아요?','네','아니요','맛있어요','잘 모르겠어요','안 떠올라요']){
-      const prompt=tastingPrompt(text,stage,decision,BRANCH_RULES);
+      const prompt=tastingPrompt(text,stage,decision,BRANCH_RULES,legacySupport);
       assert.ok(prompt,`${stage}: ${text}`);
       assert.ok(prompt.text.includes('떠오르지 않으면 넘어가도 괜찮아요.'));
       assert.equal(prompt.responseContext.type,'tasting-elaboration');
     }
-    for(const text of ['땅콩','요거트','입안이 매끈해요','삼킨 뒤 쓴맛이 남아요','끝맛이 달아요','넘어갈게요'])assert.equal(tastingPrompt(text,stage,decision,BRANCH_RULES),null,`${stage}: ${text}`);
+    for(const text of ['땅콩','요거트','입안이 매끈해요','삼킨 뒤 쓴맛이 남아요','끝맛이 달아요','넘어갈게요'])assert.equal(tastingPrompt(text,stage,decision,BRANCH_RULES,legacySupport),null,`${stage}: ${text}`);
   }
-  for(const text of ['똑같아요','식기 전과 같아요','차이가 없어요','맛은 그대로예요'])assert.equal(tastingPrompt(text,'cooled',decision,BRANCH_RULES),null,text);
-  assert.ok(tastingPrompt('똑같아요','branch',decision,BRANCH_RULES));
+  for(const text of ['똑같아요','식기 전과 같아요','차이가 없어요','맛은 그대로예요'])assert.equal(tastingPrompt(text,'cooled',decision,BRANCH_RULES,legacySupport),null,text);
+  assert.ok(tastingPrompt('똑같아요','branch',decision,BRANCH_RULES,legacySupport));
 });
 
 test('explicit skips progress immediately and repeated uncertainty never creates a prompt loop',()=>{

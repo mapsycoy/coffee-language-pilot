@@ -36,29 +36,34 @@ test('every branch outcome is binary, including every keyword, category pairing 
   for(const text of ['아몬드가 아니에요','레몬인지 모르겠어요','다크초콜릿','블루베리보다는 고소해요'])assert.ok(['poor','super'].includes(classifyFlavor(text).group));
 });
 
-test('all six Poor and Super guides keep their sources, with generic Poor also providing WCR guidance',()=>{
+test('all six guides anchor in the wheel, and only Super adds sourced mechanisms',()=>{
   for(const [broad,specific] of [['꽃','자스민'],['상큼','레몬'],['구수','보리차'],['향신료','계피'],['고소','아몬드'],['달콤','꿀']]){
     for(const [text,group] of [[broad,'poor'],[specific,'super']]){
       const s=first(text),m=s.messages.findLast(m=>m.scriptKey==='branch');
       assert.equal(s.branchDecision.group,group);assert.equal(m.responseContext.type,group==='poor'?'source-information':'why-principle');
-      assert.ok(m.sources.length);if(group==='poor')assert.equal(m.sources[0].id,'wcr-2017');
+      assert.equal(m.sources[0].id,'sca-wcr-wheel-2016');assert.ok(m.sources.some(s=>s.id==='wcr-2017'));
+      assert.match(m.text,/향미휠/);
+      assert.equal(m.sources.some(s=>['zakidou-2021','vale-2023'].includes(s.id)),group==='super');
+      if(group==='poor')assert.doesNotMatch(m.text,/리날로올|에스터|피라진|마이야르|열분해|4-비닐/);
+      else {assert.ok(m.text.includes(s.dialogueSupport.wheelGuidance.families[s.branchDecision.category].superQuestion));assert.doesNotMatch(m.text,/하나 떠올릴 수 있나요|어떤 과일.*떠오르나요/);}
     }
   }
   for(const text of ['맛있어요','써요','ㅋㅋㅋ','123','🙂']){
     const s=first(text),m=s.messages.at(-1);assert.equal(s.branchDecision.group,'poor');
-    assert.equal(m.responseContext.type,'source-information');assert.equal(m.sources[0].id,'wcr-2017');
+    assert.equal(m.responseContext.type,'source-information');assert.equal(m.sources[0].id,'sca-wcr-wheel-2016');
+    assert.ok(m.text.includes(BRANCH_RULES.common));assert.equal(m.responseContext.guidanceCategory,null);
     assert.equal(m.responseContext.elicitationMethod,'observe');assert.equal(s.elicitationProgress.branch.round,1);
   }
 });
 
 test('vague first tasting answers get exactly one observation focus alongside the original branch guide',()=>{
-  for(const [text,target] of [['달콤해요','sweet'],['써요','bitter'],['시큼해요','sour'],['고소해요','nutty'],['구수해요','roasted'],['과일 같아요','fruity'],['향긋해요','floral'],['알싸해요','spicy'],['부드러워요','texture'],['떫어요','dry'],['달콤하고 써요','sweet']]){
+  for(const [text,target] of [['달콤해요','sweet'],['써요',null],['시큼해요',null],['고소해요','nutty_cocoa'],['구수해요','roasted'],['과일 같아요','fruity'],['향긋해요','floral'],['알싸해요','spices'],['부드러워요',null],['떫어요',null],['달콤하고 써요','sweet']]){
     const s=first(text),m=s.messages.at(-1);
-    assert.equal(s.stage,'branch');assert.deepEqual(m.responseContext.promptTargetIds,[target]);
-    assert.match(m.text,/한 모금|향을 다시|잔의 향|한 모금을/);
+    assert.equal(s.stage,'branch');assert.deepEqual(m.responseContext.promptTargetIds,target?[target]:[]);
+    if(target)assert.match(m.text,/향을 다시/);else assert.ok(m.text.includes(BRANCH_RULES.common));
     assert.equal(s.messages.filter(m=>m.scriptKey==='branch').length,1);
     assert.equal(s.branchDecision.sourceMessageId,s.messages.findLast(m=>m.author==='participant').id);
-    assert.equal(m.responseContext.promptSourceMessageId,s.branchDecision.sourceMessageId);
+    assert.equal(m.responseContext.promptSourceMessageId,target?s.branchDecision.sourceMessageId:null);
   }
 });
 
@@ -81,22 +86,22 @@ test('uncertainty stays in free-text conversation with two bounded observations 
   }
 });
 
-test('Poor information teaches a sensory distinction, cites its definition and does not explain the dictionary',()=>{
-  const examples=[['달콤해요','sweet','설탕물'],['써요','bitter','떫음'],['시큼해요','sour','레몬즙'],['고소해요','nutty','나무'],['구수해요','roasted','탄 향'],['과일 같아요','fruity','건포도'],['향긋해요','floral','생화'],['알싸해요','spicy','계피'],['부드러워요','texture','두께감'],['떫어요','dry','오그라'],['모르겠어요','generic','여운']];
+test('Poor gives concrete wheel examples and traceable definitions without a dictionary introduction',()=>{
+  const examples=[['달콤해요','sweet','캐러멜'],['고소해요','nutty_cocoa','헤이즐넛'],['구수해요','roasted','맥아'],['과일 같아요','fruity','건포도'],['향긋해요','floral','생화'],['알싸해요','spices','계피']];
   for(const [text,topic,evidence] of examples){
     const s=first(text),m=s.messages.at(-1);assert.equal(s.branchDecision.group,'poor');
     assert.equal(m.responseContext.informationTopic,topic);assert.ok(m.text.includes(evidence),text);
     assert.doesNotMatch(m.text,/WCR 감각 사전|공통된 용어|어떤 도움이 필요|중 어디|선택해/);
-    assert.equal(m.sources[0].id,'wcr-2017');assert.match(m.sources[0].detail,/p{1,2}\./);
+    assert.equal(m.sources[0].id,'sca-wcr-wheel-2016');assert.match(m.sources.find(s=>s.id==='wcr-2017').detail,/pp\./);
     assert.equal((m.text.match(/\?/g)||[]).length<=1,true,text);
   }
 });
 
-test('repeated uncertainty changes the sensory information instead of repeating a definition',()=>{
+test('repeated uncertainty changes the wheel observation without another unrelated definition',()=>{
   let s=first('모르겠어요');const source=s.branchDecision.sourceMessageId;
   assert.equal(s.messages.at(-1).responseContext.informationTopic,'generic');
-  s=send(s,'모르겠어요');assert.equal(s.stage,'branch_observe');assert.equal(s.messages.at(-1).responseContext.informationTopic,'aroma');
-  assert.doesNotMatch(s.messages.at(-1).text,/여운이라고/);assert.match(s.messages.at(-1).text,/향을 한 번 더 맡아/);
+  s=send(s,'모르겠어요');assert.equal(s.stage,'branch_observe');assert.equal(s.messages.at(-1).responseContext.informationTopic,undefined);
+  assert.doesNotMatch(s.messages.at(-1).text,/여운이라고|두께감|꽃의 향긋함/);assert.match(s.messages.at(-1).text,/향을 다시 맡아/);
   s=send(s,'모르겠어요');assert.equal(s.stage,'cooling');assert.equal(s.branchDecision.sourceMessageId,source);
   let bitter=first('써요');bitter=send(bitter,'써요');assert.doesNotMatch(bitter.messages.at(-1).text,/쓴맛은 혀로/);
 });
@@ -124,11 +129,11 @@ test('concrete short answers and unchanged cooled taste are accepted without dem
 
 test('negation, corrections, prior answers and unrelated input never force an unreported taste',()=>{
   const s=first('아몬드 같아요');
-  for(const [text,target] of [['달지는 않고 써요','bitter'],['쓴맛은 아니고 달아요','sweet'],['고소한 건 아니고 시큼해요','sour']]){
-    const next=send(s,text);assert.deepEqual(next.messages.at(-1).responseContext.promptTargetIds,[target]);assert.deepEqual(next.branchDecision,s.branchDecision);
+  for(const [text,target] of [['달지는 않고 써요',null],['쓴맛은 아니고 달아요','sweet'],['고소한 건 아니고 상큼해요','fruity'],['고소한 건 아니고 시큼해요',null]]){
+    const next=send(s,text);assert.deepEqual(next.messages.at(-1).responseContext.promptTargetIds,target?[target]:[]);assert.deepEqual(next.branchDecision,s.branchDecision);
   }
-  const bitter=first('써요'),asked=send(bitter,'네');assert.deepEqual(asked.messages.at(-1).responseContext.promptTargetIds,['bitter']);
-  assert.equal(asked.messages.at(-1).responseContext.promptSourceMessageId,bitter.branchDecision.sourceMessageId);
+  const nutty=first('고소해요'),asked=send(nutty,'네');assert.deepEqual(asked.messages.at(-1).responseContext.promptTargetIds,['nutty_cocoa']);
+  assert.equal(asked.messages.at(-1).responseContext.promptSourceMessageId,nutty.branchDecision.sourceMessageId);
   const denied=send(first('아몬드 같아요'),'고소하지 않아요');assert.deepEqual(denied.messages.at(-1).responseContext.promptTargetIds,[]);
 });
 
@@ -137,7 +142,7 @@ test('clarification keeps the sourced explanation; unsupported questions cannot 
   assert.match(next.messages.at(-1).text,/쉽게 말하면/);assert.ok(next.messages.at(-1).sources.length);
   assert.equal(next.branchDecision.group,'super');
   for(const text of ['왜 그런가요?','병이 왜 초록색인가요?']){
-    const room=first(text);assert.equal(room.branchDecision.group,'poor');assert.equal(room.messages.at(-1).sources[0].id,'wcr-2017');
+    const room=first(text);assert.equal(room.branchDecision.group,'poor');assert.equal(room.messages.at(-1).sources[0].id,'sca-wcr-wheel-2016');
   }
 });
 
@@ -150,10 +155,26 @@ test('direct observations survive restoration, reject stale answers and do not a
 });
 
 test('old choice-policy rooms can complete their already-started protocol',async()=>{
-  let s=start();s.schema=12;s.dialogueSupport.elicitation=JSON.parse(await readFile(new URL('./fixtures/choice-policy.json',import.meta.url),'utf8'));
+  let s=start();s.schema=12;delete s.dialogueSupport.wheelGuidance;s.dialogueSupport.elicitation=JSON.parse(await readFile(new URL('./fixtures/choice-policy.json',import.meta.url),'utf8'));
   s=send(send(s,'아몬드'),'모르겠어요');assert.equal(s.stage,'branch_help');
   assert.deepEqual(publicRoom(s).help.choices.map(c=>c.id),['describe','observe','skip']);
   s=help(s,'observe');assert.equal(send(s,'모르겠어요').stage,'cooling');
+});
+
+test('schema 13 rooms retain their already-started direct sensory protocol',async()=>{
+  let s=start();s.schema=13;delete s.dialogueSupport.wheelGuidance;
+  s.dialogueSupport.elicitation=JSON.parse(await readFile(new URL('./fixtures/direct-policy.json',import.meta.url),'utf8'));
+  s=send(send(s,'아몬드'),'써요');assert.match(s.messages.at(-1).text,/떫음/);assert.equal(s.messages.at(-1).sources[0].id,'wcr-2017');
+  s=send(s,'써요');assert.equal(s.stage,'branch_observe');assert.equal(send(s,'써요').stage,'cooling');
+});
+
+test('a specific guided reply receives its new wheel information without relabelling the initial Poor answer',()=>{
+  let s=first('모르겠어요');const decision=structuredClone(s.branchDecision);
+  s=send(s,'땅콩 같아요');assert.equal(s.stage,'cooling');assert.deepEqual(s.branchDecision,decision);
+  const m=s.messages.findLast(m=>m.scriptKey==='cooledGuide');assert.match(m.text,/향미휠의 견과·카카오/);
+  assert.equal(m.responseContext.informationTopic,'nutty_cocoa');assert.equal(m.responseContext.initialGroup,'poor');
+  assert.ok(m.sources.some(s=>s.id==='sca-wcr-wheel-2016'));assert.doesNotMatch(m.text,/마이야르|피라진/);
+  const known=send(first('고소해요'),'땅콩 같아요');assert.doesNotMatch(known.messages.findLast(m=>m.scriptKey==='cooledGuide').text,/향미휠의 견과·카카오/);
 });
 
 test('exports separate spontaneous and guided speech with actual source and information topic',()=>{

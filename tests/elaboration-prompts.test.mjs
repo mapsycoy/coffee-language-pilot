@@ -15,6 +15,7 @@ const confirmCooling=s=>s.stage==='cooling'?applyCommand(s,{type:'cooling',ready
 const send=(s,text)=>{s=confirmCooling(s);return applyCommand(s,{type:'message',text,stage:s.stage,requestId:randomUUID()},actor);};
 const start=()=>applyCommand(createRoom({id:randomUUID(),participant:'P01',code:'P01',menus:[{name:'A'},{name:'B'}],script,at:new Date().toISOString()}),{type:'start',requestId:randomUUID()},actor);
 const branch=text=>send(send(start(),'아몬드 같아요'),text);
+const legacySupport=start().dialogueSupport;
 
 test('each flavor asks about an appropriate sensory detail, with different wording before and during tasting',()=>{
   for(const [text,target,expected] of [
@@ -29,7 +30,7 @@ test('each flavor asks about an appropriate sensory detail, with different wordi
     assert.ok(questions.every(q=>q.metadata.promptTargetIds[0]===target),text);
     assert.equal(new Set(questions.map(q=>q.question)).size,3,text);
     assert.match(questions[1].question,expected,text);
-    const reply=tastingPrompt(text,'branch',classifyFlavor('고소해요'),BRANCH_RULES);
+    const reply=tastingPrompt(text,'branch',classifyFlavor('고소해요'),BRANCH_RULES,legacySupport);
     assert.ok(reply,text);assert.equal(reply.responseContext.promptTargetIds[0],target);
   }
   assert.match(predictionPrompt('쓸 것 같아요',BRANCH_RULES).text,/느껴질 것 같나요/);
@@ -84,7 +85,7 @@ test('rejected or missing cues use a neutral fallback instead of inventing a fla
     const chosen=selectElaborationQuestion(text,'branch',ELABORATION_PROMPTS);
     assert.equal(chosen.question,null,text);
   }
-  const reply=tastingPrompt('달지 않아요','branch',classifyFlavor('달아요'),BRANCH_RULES);
+  const reply=tastingPrompt('달지 않아요','branch',classifyFlavor('달아요'),BRANCH_RULES,legacySupport);
   assert.match(reply.text,/방금 느낀 맛과 닮은/);assert.deepEqual(reply.responseContext.promptTargets,[]);
 });
 

@@ -5,6 +5,7 @@ import { createRoom as createCurrentRoom } from '../../src/chat-flow.js';
 export function createLegacyRoom(options){
   const room=createCurrentRoom(options);room.schema=11;
   delete room.dialogueSupport.elicitation;
+  delete room.dialogueSupport.wheelGuidance;
   room.dialogueSupport.version='rp3-dialogue-2026-11-14-v6';
   return room;
 }
