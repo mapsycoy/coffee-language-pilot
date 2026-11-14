@@ -7,13 +7,13 @@ import { renderDocument } from '../server/render-document.js';
 
 test('wheel position, selection and dismissed onboarding survive a reload in the same tab',()=>{
   const values=new Map(),storage={getItem:key=>values.get(key),setItem:(key,value)=>values.set(key,value)};
-  saveWheelView(storage,{wheelRotation:778,wheelSelection:['flavor-grape'],wheelOnboarded:true,privateTranscript:'never persist'});
-  assert.deepEqual(loadWheelView(storage),{wheelRotation:58,wheelSelection:['flavor-grape'],wheelOnboarded:true});
+  saveWheelView(storage,{wheelRotation:778,wheelSelection:['flavor-grape'],wheelOnboarded:true,wheelLanguage:'ko',privateTranscript:'never persist'});
+  assert.deepEqual(loadWheelView(storage),{wheelRotation:58,wheelSelection:['flavor-grape'],wheelOnboarded:true,wheelLanguage:'ko'});
   assert.ok(![...values.values()][0].includes('privateTranscript'));
 });
 
 test('blocked or damaged tab storage cannot prevent the first screen from rendering',()=>{
-  const defaults={wheelRotation:-95,wheelSelection:[],wheelOnboarded:false};
+  const defaults={wheelRotation:-95,wheelSelection:[],wheelOnboarded:false,wheelLanguage:'en'};
   assert.deepEqual(loadWheelView({getItem(){throw new Error('denied');}}),defaults);
   assert.deepEqual(loadWheelView({getItem:()=>'{broken'}),defaults);
   assert.deepEqual(loadWheelView({getItem:()=>'{"wheelRotation":"wrong","wheelSelection":["<script>",null],"wheelOnboarded":"true"}'}),defaults);

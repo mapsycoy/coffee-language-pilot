@@ -1,5 +1,9 @@
 .wheel-page { width:min(1180px,calc(100% - 64px)); }
-.wheel-page .work-topline { margin-bottom:12px; }
+.wheel-page .work-topline { margin-bottom:12px; align-items:center; }
+.wheel-language { display:flex; gap:2px; padding:3px; border:1px solid var(--border); border-radius:10px; }
+.wheel-language button { min-height:38px; padding:8px 15px; border-radius:7px; color:var(--muted); font-size:13px; }
+.wheel-language button[aria-pressed="true"] { background:var(--selected); color:var(--accent); }
+.wheel-language button:hover { color:var(--accent); }
 .wheel-menu { display:flex; justify-content:space-between; align-items:center; gap:24px; margin:8px 0 22px; }
 .wheel-menu h1 { font-size:26px; line-height:1.5; font-weight:600; letter-spacing:-.5px; }
 .wheel-menu p { color:var(--muted); font-size:13px; line-height:1.8; margin-top:8px; }
