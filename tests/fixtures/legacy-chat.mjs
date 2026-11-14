@@ -8,6 +8,7 @@ export function createLegacyRoom(options){
   room.branchRules=structuredClone(PDF_BRANCH_RULES);
   delete room.dialogueSupport.elaboration.aliases;
   delete room.dialogueSupport.elaboration.referenceFocus;
+  delete room.dialogueSupport.coolingExplanation;
   delete room.dialogueSupport.elicitation;
   delete room.dialogueSupport.wheelGuidance;
   delete room.dialogueSupport.coffeeGuidance;

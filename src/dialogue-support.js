@@ -6,8 +6,10 @@ import { ELICITATION_POLICY, sensoryInformation, observationPrompt } from './eli
 import { WHEEL_GUIDANCE, wheelInformation } from './wheel-guidance.js';
 import { BRANCH_RULES } from './branch-rules.js';
 import { normalizeFlavorText } from './flavor-language.js';
+import { COOLING_EXPLANATION } from './cooling-explanation.js';
 export const DIALOGUE_SUPPORT = {
-  version:'rp3-dialogue-2026-11-14-v13',
+  version:'rp3-dialogue-2026-11-14-v14',
+  coolingExplanation:COOLING_EXPLANATION,
   wheelGuidance:WHEEL_GUIDANCE,
   elaboration:ELABORATION_PROMPTS,
   acknowledgmentPolicy:ACKNOWLEDGMENT_POLICY,

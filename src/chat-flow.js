@@ -3,6 +3,7 @@ import { BRANCH_RULES, classifyFlavor, branchResponse } from './branch-rules.js'
 import { DIALOGUE_SUPPORT, supportedBranch, followUpBridge, reflectStage, predictionPrompt, predictionBridge, tastingPrompt, tastingReflection, expressionDetail } from './dialogue-support.js';
 import { helpChoices, observationPrompt } from './elicitation.js';
 import { coffeeGuidanceFor } from './coffee-guidance.js';
+import { explainCooling } from './cooling-explanation.js';
 
 export class ChatError extends Error {
   constructor(message,status=400) { super(message); this.status=status; }
@@ -11,7 +12,7 @@ const fail=(condition,message,status=400)=>{if(condition)throw new ChatError(mes
 export function createRoom({id,code,participant,menus,script,at,isTest=false}) {
   const dialogueSupport=structuredClone(DIALOGUE_SUPPORT),coffeeGuidance=coffeeGuidanceFor(menus[0]);
   if(coffeeGuidance)dialogueSupport.coffeeGuidance=coffeeGuidance;
-  return {schema:17,id,code,participant,isTest,menus:structuredClone(menus),scriptVersion:script.version,script:structuredClone(script),dialogueSupport,
+  return {schema:18,id,code,participant,isTest,menus:structuredClone(menus),scriptVersion:script.version,script:structuredClone(script),dialogueSupport,
     branchRules:structuredClone(BRANCH_RULES),branchDecision:null,skippedStages:[],
     revision:0,started:false,stage:'pre',mode:'bot',
     createdAt:at,updatedAt:at,endedAt:null,messages:[],events:[],requests:[]};
@@ -39,7 +40,14 @@ function maybeElicit(s,phase,source,at,history,{questionAlreadySent=false}={}){
   const support=s.dialogueSupport,policy=support.elicitation,progress=progressFor(s,phase);
   if(progress.round>=policy.maxPrompts)return false;
   const {context}=expressionDetail(source.text,s.branchRules,support.prediction);
+  const includeInformation=s.branchDecision?.group==='poor'&&!(phase==='cooled'&&support.coolingExplanation);
   if(context.intent==='skip')return false;
+  if(phase==='cooled'&&support.coolingExplanation&&context.intent==='clarify'){
+    // advance() has just rephrased the temperature explanation. Continue with
+    // observation, rather than re-explaining the original first-taste branch.
+    const prompt=observationPrompt({source,phase,round:progress.round+1,context,support,history,lastFocus:progress.lastFocus,acknowledge:false});
+    queueElicitation(s,phase,source,prompt,at);return true;
+  }
   if(context.intent==='uncertain'&&policy.mode!=='direct'){
     if(progress.helpOffered)return false;
     progress.helpOffered=true;s.stage=`${phase}_help`;
@@ -48,12 +56,12 @@ function maybeElicit(s,phase,source,at,history,{questionAlreadySent=false}={}){
     return true;
   }
   if(context.intent==='uncertain'&&policy.mode==='direct'){
-    const prompt=observationPrompt({source,phase,round:progress.round+1,context,support,history,lastFocus:progress.lastFocus,includeInformation:s.branchDecision?.group==='poor'});
+    const prompt=observationPrompt({source,phase,round:progress.round+1,context,support,history,lastFocus:progress.lastFocus,includeInformation});
     queueElicitation(s,phase,source,prompt,at);return true;
   }
   const existing=phase==='pre'?predictionPrompt(source.text,s.branchRules,support,history):tastingPrompt(source.text,phase,s.branchDecision,s.branchRules,support,history);
   if(!existing)return false;
-  const prompt=(phase==='pre'&&progress.round===0)||context.intent==='clarify'?existing:observationPrompt({source,phase,round:progress.round+1,context,support,history,lastFocus:progress.lastFocus,includeInformation:s.branchDecision?.group==='poor'});
+  const prompt=(phase==='pre'&&progress.round===0)||context.intent==='clarify'?existing:observationPrompt({source,phase,round:progress.round+1,context,support,history,lastFocus:progress.lastFocus,includeInformation});
   queueElicitation(s,phase,source,prompt,at);return true;
 }
 function guide(s,source,at){
@@ -82,6 +90,13 @@ function guide(s,source,at){
 function advance(s,at,source,{skipElicitation=false}={}) {
   const history=s.messages.filter(m=>m.id!==source.id).toReversed();
   const phase=elicitationPhase(s.stage),elicitation=hasElicitation(s);
+  if(phase==='cooled'&&s.dialogueSupport?.coolingExplanation){
+    const {context}=expressionDetail(source.text,s.branchRules,s.dialogueSupport.prediction);
+    if(!history.some(m=>m.scriptKey==='coolingExplanation')||context.intent==='clarify'){
+      const reply=explainCooling({source,decision:s.branchDecision,support:s.dialogueSupport,history,context});
+      if(reply)append(s,'script',reply.text,at,{scriptKey:'coolingExplanation',sourceMessageId:source.id,sources:reply.sources,responseContext:reply.responseContext,supportVersion:s.dialogueSupport.version});
+    }
+  }
   if(elicitation&&phase&&!skipElicitation&&maybeElicit(s,phase,source,at,history))return;
   if(!elicitation&&['branch','cooled'].includes(s.stage)&&s.dialogueSupport?.tasting){
     const prompt=tastingPrompt(source.text,s.stage,s.branchDecision,s.branchRules,s.dialogueSupport,history);
@@ -120,8 +135,10 @@ function advance(s,at,source,{skipElicitation=false}={}) {
     bot(s,waitForCooling?'coolingCheck':'cooled',at);
   }
   else if(phase==='cooled') {
-    if(s.dialogueSupport)append(s,'script',`${s.dialogueSupport.tasting?tastingReflection(source.text,s.branchRules,s.dialogueSupport,history):reflectStage(source.text)}\n\n${s.script.explanation}`,at,{scriptKey:'explanation',sourceMessageId:source.id});
-    else bot(s,'explanation',at);
+    if(!s.dialogueSupport?.coolingExplanation){
+      if(s.dialogueSupport)append(s,'script',`${s.dialogueSupport.tasting?tastingReflection(source.text,s.branchRules,s.dialogueSupport,history):reflectStage(source.text)}\n\n${s.script.explanation}`,at,{scriptKey:'explanation',sourceMessageId:source.id});
+      else bot(s,'explanation',at);
+    }
     if(s.menus[1]?.name?.trim()){s.stage='post';bot(s,'post',at);menu(s,1,at);}
     else{s.skippedStages.push({stage:'post',reason:'menu-not-configured',at});finish(s,at);}
   }
