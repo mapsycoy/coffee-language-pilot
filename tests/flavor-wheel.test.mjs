@@ -14,13 +14,27 @@ import { activityCSV } from '../src/activities.js';
 const dataset=JSON.parse(await readFile(new URL('../data/terms.json',import.meta.url)));
 const pilot=JSON.parse(await readFile(new URL('../data/pilot.json',import.meta.url)));
 const detect=createFlavorDetector(dataset);
-test('wheel spans every vocabulary leaf exactly once across three nested rings',()=>{
- const nodes=wheelNodes(dataset), leaves=nodes.filter(n=>n.tier===3);
- assert.equal(leaves.length,82);assert.equal(new Set(leaves.map(n=>n.id)).size,82);
+test('reference wheel has 85 unique terminal flavors, including 12 that stop at the middle ring',()=>{
+ const nodes=wheelNodes(dataset), leaves=nodes.filter(n=>n.selectable);
+ assert.equal(leaves.length,85);assert.equal(new Set(leaves.map(n=>n.id)).size,85);
+ assert.equal(leaves.filter(n=>n.tier===2).length,12);assert.equal(leaves.filter(n=>n.tier===3).length,73);
+ assert.equal(nodes.filter(n=>n.tier===1).length,9);
  assert.equal(leaves[0].start,0);assert.equal(leaves.at(-1).end,360);
  for(let i=1;i<leaves.length;i++)assert.equal(leaves[i].start,leaves[i-1].end);
- for(const leaf of leaves)assert.ok(nodes.some(p=>p.tier===2&&p.start<=leaf.start&&p.end>=leaf.end));
+ for(const node of nodes.filter(n=>n.parentId)){const parent=nodes.find(p=>p.id===node.parentId);assert.equal(parent.tier,node.tier-1);assert.ok(parent.start<=node.start&&parent.end>=node.end);}
  assert.ok(new Set(leaves.map(n=>n.color)).size>50);
+});
+test('missing terms, ripeness, direct flavors and Papery/Musty follow the supplied reference without changing source data',()=>{
+ const before=JSON.stringify(dataset),nodes=wheelNodes(dataset),byName=name=>nodes.find(n=>n.selectable&&n.label===name);
+ for(const name of ['Sweet Aromatics','Meaty Brothy','Phenolic','Under-ripe'])assert.ok(byName(name)?.korean);
+ assert.equal(byName('Sweet Aromatics').parentId,'major:Sweet');
+ for(const name of ['Vanilla','Vanillin','Overall Sweet','Black Tea','Olive Oil','Raw','Beany','Pipe Tobacco','Tobacco','Pungent','Pepper'])assert.equal(byName(name).tier,2);
+ for(const name of ['Meaty Brothy','Phenolic'])assert.equal(byName(name).parentId,'minor:Other:Papery/Musty');
+ assert.equal(byName('Under-ripe').korean,'덜 익은');assert.equal(byName('Under-roasted'),undefined);
+ assert.equal(byName('Under-ripe').parentId,'minor:Green/Vegetative:Green/Vegetative');
+ assert.equal(nodes.filter(n=>n.label==='Sweet Aromatics').length,1);
+ assert.equal(nodes.find(n=>n.id==='minor:Sweet:Brown Sugar').tier,2);
+ assert.equal(JSON.stringify(dataset),before);
 });
 test('wheel records actual selected terms without manufacturing a correctness score',()=>{
  const a=wheelAnswer(pilot.wheelMenus[0],['flavor-grapefruit','flavor-black-tea'],dataset);

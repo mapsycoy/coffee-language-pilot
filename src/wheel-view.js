@@ -5,7 +5,7 @@ export function loadWheelView(storage) {
     wheelRotation:Number.isFinite(saved?.wheelRotation)?((saved.wheelRotation%360)+360)%360:-95,
     wheelOnboarded:saved?.wheelOnboarded===true,
     wheelLanguage:saved?.wheelLanguage==='ko'?'ko':'en',
-    wheelSelection:Array.isArray(saved?.wheelSelection)?saved.wheelSelection.filter(id=>typeof id==='string'&&/^flavor-[a-z-]+$/.test(id)).slice(0,1):[]
+    wheelSelection:Array.isArray(saved?.wheelSelection)?saved.wheelSelection.filter(id=>typeof id==='string'&&/^flavor-[a-z-]+$/.test(id)).slice(0,1).map(id=>id==='flavor-under-roasted'?'flavor-under-ripe':id):[]
   };
 }
 export function saveWheelView(storage,state) {
@@ -19,7 +19,7 @@ export function paintWheelView(root,state,dataset) {
     if(g.dataset.language!==language){
       const label=language==='ko'?g.dataset.labelKo:g.dataset.labelEn;
       const other=language==='ko'?g.dataset.labelEn:g.dataset.labelKo;
-      const lines=Number(g.dataset.tier)<3&&(/[\/·]/.test(label)||label.length>12)?label.split(/[ /·]+/):[label];
+      const lines=!g.hasAttribute('data-selectable')&&Number(g.dataset.tier)<3&&(/[\/·]/.test(label)||label.length>12)?label.split(/[ /·]+/):[label];
       const text=g.querySelector('text');text.replaceChildren();
       lines.forEach((line,i)=>{const span=root.ownerDocument.createElementNS('http://www.w3.org/2000/svg','tspan');span.setAttribute('x','0');span.setAttribute('dy',String(i?15:-(lines.length-1)*7.5));span.textContent=line;text.append(span);});
       g.querySelector('title').textContent=label+' · '+other;
@@ -31,10 +31,9 @@ export function paintWheelView(root,state,dataset) {
     if(g.getAttribute('role')==='button')g.setAttribute('aria-pressed',String(state.wheelSelection.includes(g.dataset.wheelId)));
   });
   root.querySelector('.wheel-onboarding').hidden=state.wheelOnboarded;
-  const term=dataset.terms.find(t=>t.id===state.wheelSelection[0]),inspect=root.querySelector('#wheel-inspect');
+  const term=Array.from(root.querySelectorAll('[data-selectable]')).find(g=>g.dataset.wheelId===state.wheelSelection[0])?.dataset,inspect=root.querySelector('#wheel-inspect');
   inspect.replaceChildren();
-  const category=name=>language==='ko'?(dataset.categoryLabels[name]||name):name;
-  if(term)for(const [tag,text] of [['h2',language==='ko'?term.expert:term.expertOriginal],['p',language==='ko'?term.expertOriginal:term.expert],['small',category(term.category)+' · '+category(term.subcategory)]]){
+  if(term)for(const [tag,text] of [['h2',language==='ko'?term.labelKo:term.labelEn],['p',language==='ko'?term.labelEn:term.labelKo],['small',language==='ko'?term.pathKo:term.pathEn]]){
     const node=inspect.ownerDocument.createElement(tag);node.textContent=text;inspect.append(node);
   }
 }

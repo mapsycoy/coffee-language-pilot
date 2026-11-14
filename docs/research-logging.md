@@ -63,5 +63,5 @@ FW_API_URL과 FW_ADMIN_KEY를 환경변수로 설정한 뒤 실행합니다.
 로컬에서는 .local-research에 이벤트별 JSON 파일을 배타적으로 생성합니다. 배포 환경에서 이 파일 저장 방식은 활성화되지 않습니다.
 
 ## 휠 참고
-팀 시트의 82개 용어와 기존 분류를 사용합니다. 색상 계열은 SCA/WCR의 공식 상품 미리보기를 참고해 별도 SVG 도형으로 구현했습니다. 원본 이미지나 공식 휠 전체 데이터 파일을 배포하는 방식은 아닙니다. 색상 값은 src/flavor-model.js에서 조정할 수 있습니다.
+원본 팀 시트의 82개 용어는 보존하며, 웹의 향미휠 표시는 사용자가 제공한 기준 이미지에 맞춰 별도로 보완했습니다. 현재 9개 대분류 아래 85개 말단 향미를 표시합니다. 중간 고리에서 끝나는 12개 향미와 바깥 고리의 73개 향미를 구분합니다. 구조·색상은 `src/wheel-reference.js`에서 관리하며, 색은 기준 이미지의 계열을 참고한 화면용 근사값입니다. 자세한 수정 내역은 `docs/wheel-reference-audit.md`에 있습니다.
 참고: https://sca.coffee/store/p/the-coffee-tasters-flavor-wheel-poster-english-dkx89

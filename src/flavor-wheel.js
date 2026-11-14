@@ -12,7 +12,7 @@ function ink(color) {
   return rgb[0]*.2126+rgb[1]*.7152+rgb[2]*.0722>.3?'#201610':'#fffaf2';
 }
 export function createFlavorWheel(dataset,{escapeHTML:e,onChange}) {
-  const nodes=wheelNodes(dataset), leaves=nodes.filter(n=>n.tier===3);
+  const nodes=wheelNodes(dataset), leaves=nodes.filter(n=>n.selectable);
   let root=null, state=null, drag=null, cancelClick=false, cleanup=()=>{};
   function markup(s,menuMarkup) {
     const selected=s.wheelSelection ||= [];
@@ -21,11 +21,11 @@ export function createFlavorWheel(dataset,{escapeHTML:e,onChange}) {
       <div class="wheel-viewport" aria-label="회전 가능한 향미 휠"><svg class="flavor-wheel" viewBox="-500 -500 1000 1000" role="group" aria-label="대분류, 중분류, 소분류 향미 휠" aria-describedby="wheel-gesture-hint"><g class="wheel-rotor">${nodes.map(n=>{
         const [r0,r1]=n.tier===1?[105,228]:n.tier===2?[230,331]:[333,480];
         const mid=(n.start+n.end)/2, radius=(r0+r1)/2;
-        const lines=n.tier<3 && (n.label.includes('/')||n.label.length>12)?n.label.split(/[ /]+/):[n.label];
-        return `<g class="wheel-segment tier-${n.tier}" data-wheel-id="${e(n.id)}" data-label-en="${e(n.label)}" data-label-ko="${e(n.korean||n.label)}" data-tier="${n.tier}" data-mid="${mid}" data-radius="${radius}" ${n.tier===3?`role="button" tabindex="${n===leaves[0]?'0':'-1'}" aria-pressed="${selected.includes(n.id)}" aria-label="${e(n.label+' ('+n.korean+')')}"`:'aria-hidden="true"'}><path d="${arcPath(r0,r1,n.start+.1,n.end-.1)}" fill="${n.color}"/><text fill="${ink(n.color)}">${lines.map((line,i)=>`<tspan x="0" dy="${i?15:-(lines.length-1)*7.5}">${e(line)}</tspan>`).join('')}</text><title>${e(n.label+' · '+n.korean)}</title></g>`;
+        const lines=!n.selectable && n.tier<3 && (n.label.includes('/')||n.label.length>12)?n.label.split(/[ /]+/):[n.label];
+        return `<g class="wheel-segment tier-${n.tier}" data-wheel-id="${e(n.id)}" data-path-en="${e([n.category,n.subcategory].filter(Boolean).join(' · '))}" data-path-ko="${e([n.categoryKorean,n.subcategoryKorean].filter(Boolean).join(' · '))}" data-label-en="${e(n.label)}" data-label-ko="${e(n.korean||n.label)}" data-tier="${n.tier}" data-mid="${mid}" data-radius="${radius}" ${n.selectable?`data-selectable="true" role="button" tabindex="${n===leaves[0]?'0':'-1'}" aria-pressed="${selected.includes(n.id)}" aria-label="${e(n.label+' ('+n.korean+')')}"`:'aria-hidden="true"'}><path d="${arcPath(r0,r1,n.start+.1,n.end-.1)}" fill="${n.color}"/><text fill="${ink(n.color)}">${lines.map((line,i)=>`<tspan x="0" dy="${i?15:-(lines.length-1)*7.5}">${e(line)}</tspan>`).join('')}</text><title>${e(n.label+' · '+n.korean)}</title></g>`;
       }).join('')}</g><circle r="100" class="wheel-hub"/><text class="wheel-hub-label" text-anchor="middle" y="-2">향미 휠</text></svg>${wheelOnboarding(arcPath,s.wheelOnboarded)}</div>
       <p class="sr-only" id="wheel-gesture-hint">마우스 또는 손가락으로 휠을 드래그하여 회전하고, 키워드를 눌러 선택하세요. 키보드 방향키로 이동하고 Enter 또는 스페이스 키로 선택할 수 있습니다.</p>
-      <p class="wheel-credit"><a href="https://sca.coffee/store/p/the-coffee-tasters-flavor-wheel-poster-english-dkx89" target="_blank" rel="noopener">SCA·WCR 색상·분류 참고</a> · 팀 단어 82개</p>
+      <p class="wheel-credit"><a href="https://atlanticspecialtycoffee.com/wp-content/uploads/SCA_TasterWheel_English_8.5x11.pdf" target="_blank" rel="noopener">SCA·WCR 원본</a> · 향미 ${leaves.length}개</p>
     </div><aside class="wheel-detail" aria-label="선택한 향미"><div id="wheel-inspect" aria-live="polite"></div></aside></div>`;
   }
   function paint() {
@@ -48,7 +48,7 @@ export function createFlavorWheel(dataset,{escapeHTML:e,onChange}) {
       if(language){state.wheelLanguage=language.dataset.wheelLanguage;cancelClick=false;paint();onChange?.();return;}
       if(cancelClick){cancelClick=false;return;}
       const remove=event.target.closest('[data-wheel-remove]');
-      const segment=event.target.closest('.tier-3');
+      const segment=event.target.closest('[data-selectable]');
       if(remove||segment)toggle(remove?.dataset.wheelRemove || segment.dataset.wheelId);
     },opts);
     viewport.addEventListener('pointerdown',event=>{if(event.button!==0)return;dismissOnboarding();cancelClick=false;drag={id:event.pointerId,angle:angle(event),x:event.clientX,y:event.clientY,moved:false};},opts);
@@ -62,11 +62,11 @@ export function createFlavorWheel(dataset,{escapeHTML:e,onChange}) {
     const end=event=>{if(drag?.id===event.pointerId){cancelClick=drag.moved;drag=null;onChange?.();}};
     viewport.addEventListener('pointerup',end,opts);viewport.addEventListener('pointercancel',end,opts);
     viewport.addEventListener('focusin',event=>{
-      const g=event.target.closest('.tier-3');
+      const g=event.target.closest('[data-selectable]');
       if(g?.matches(':focus-visible')){dismissOnboarding();reveal(leaves.find(n=>n.id===g.dataset.wheelId));}
     },opts);
     viewport.addEventListener('keydown',event=>{
-      const g=event.target.closest('.tier-3');if(!g)return;
+      const g=event.target.closest('[data-selectable]');if(!g)return;
       dismissOnboarding();
       if(['Enter',' '].includes(event.key)){event.preventDefault();toggle(g.dataset.wheelId);}
       else if(['ArrowLeft','ArrowRight','Home','End'].includes(event.key)){
