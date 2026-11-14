@@ -5,11 +5,12 @@ import { pageMarkup, homeMarkup, wheelFrameMarkup, participantMarkup, backLinkMa
 import { enterParticipant } from './participant-entry.js';
 import { FIRST_COFFEE_NAME, coffeeMenuMarkup } from './coffee-menu.js';
 import { conversationCsv } from './chat-export.js';
+import { createTestChat } from './test-chat.js';
 const $=(s,r=document)=>r.querySelector(s);
 const e=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const admin=/^\/admin\/?$/.test(location.pathname),orb=createVoiceOrb();
 let room=null,rooms=[],loggedIn=false,generation=0,busy=false,ready=null,wheel=null,pollTimer,orbTimer,listKey='',pending=null;
-let showArchived=false,testRestartId=null;
+let showArchived=false,testChat=null;
 let viewStorage;try{viewStorage=sessionStorage;}catch{}
 const wheelState=loadWheelView(viewStorage);
 function notice(message){$('#notice').textContent=message;}
@@ -99,7 +100,7 @@ function updateAdmin(next){room=next;renderList();$('#participant-name').textCon
 }
 async function refreshList(){const archived=showArchived,data=await api('admin-list'+(archived?'&archived=1':''));if(archived!==showArchived)return;rooms=data.rooms;renderList();}
 async function selectRoom(id){pending=null;const ticket=++generation;const data=await api('admin-room&id='+encodeURIComponent(id));if(ticket!==generation)return;adminRoomShell();updateAdmin(data.room);startPolling();}
-function startPolling(){clearTimeout(pollTimer);const ticket=generation;let ticks=0;const poll=async()=>{
+function startPolling(){clearTimeout(pollTimer);if(room?.isTest)return;const ticket=generation;let ticks=0;const poll=async()=>{
   if(ticket!==generation)return;
   if(!document.hidden&&!busy){try{
     if(++ticks%3===0){if(admin&&loggedIn)await refreshList();else if($('#join-form'))await refreshJoinCodes();}
@@ -107,12 +108,13 @@ function startPolling(){clearTimeout(pollTimer);const ticket=generation;let tick
   }catch(error){if(ticket!==generation)return;if(!admin&&room&&error.status===404){++generation;pending=null;orb.update(null,'paused');joinPage();notice(error.message);return;}notice(error.status===401?'로그인이 만료되었습니다. 새로고침 후 다시 입장해 주세요.':'연결을 확인하고 있어요. 입력 내용은 유지됩니다.');}}
   if(ticket===generation)pollTimer=setTimeout(poll,1500);
 };pollTimer=setTimeout(poll,1500);}
-async function command(type,extra={}){const signature=JSON.stringify({id:room.id,type,...extra});if(pending?.signature!==signature)pending={signature,requestId:crypto.randomUUID()};const data=await api(admin?'admin-command':'command',{id:room.id,type,requestId:pending.requestId,revision:room.revision,stage:room.stage,...extra});pending=null;admin?updateAdmin(data.room):updateParticipant(data.room);}
+async function beginTest(){const data=await api('test-config');testChat=createTestChat(data.config);return {room:testChat.snapshot()};}
+async function command(type,extra={}){if(testChat&&room?.isTest){updateParticipant(testChat.send(extra.text,room.stage));return;}const signature=JSON.stringify({id:room.id,type,...extra});if(pending?.signature!==signature)pending={signature,requestId:crypto.randomUUID()};const data=await api(admin?'admin-command':'command',{id:room.id,type,requestId:pending.requestId,revision:room.revision,stage:room.stage,...extra});pending=null;admin?updateAdmin(data.room):updateParticipant(data.room);}
 function download(name,content,type){const url=URL.createObjectURL(new Blob([content],{type})),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),5000);}
 async function exportData(csv){const data=await api('admin-export&id='+room.id),name='시음-'+room.participant.replace(/[^\p{L}\p{N}_-]/gu,'_');if(!csv){download(name+'.json',JSON.stringify(data,null,2),'application/json');return;}
   download(name+'.csv',conversationCsv(data),'text/csv;charset=utf-8');
 }
-async function route(){const ticket=++generation;clearTimeout(pollTimer);clearTimeout(orbTimer);orb.update(null,'paused');wheel?.destroy();room=null;pending=null;
+async function route(){const ticket=++generation;clearTimeout(pollTimer);clearTimeout(orbTimer);orb.update(null,'paused');wheel?.destroy();room=null;pending=null;testChat=null;
   if(admin){try{await refreshList();if(ticket!==generation)return;loggedIn=true;dashboard();startPolling();}catch{if(ticket===generation)loginPage();}return;}
   if(location.hash==='#chat'){
     await enterParticipant({load:()=>api('room'),isCurrent:()=>ticket===generation,
@@ -132,7 +134,7 @@ document.addEventListener('submit',async event=>{
   const submit=$('button[type="submit"]',form);if(submit)submit.disabled=true;
   try{notice('');
     if(form.id==='login-form'){await api('admin-login',values);loggedIn=true;form.reset();await refreshList();dashboard();startPolling();}
-    if(form.id==='join-form'){if(form.dataset.joinCode!==values.code){form.dataset.joinCode=values.code;form.dataset.requestId=crypto.randomUUID();}updateJoinButton();$('#join-help').textContent='대화를 시작하고 있습니다.';const data=await api('join',{...values,requestId:form.dataset.requestId});if(form.isConnected){participantShell();updateParticipant(data.room);startPolling();}}
+    if(form.id==='join-form'){if(form.dataset.joinCode!==values.code){form.dataset.joinCode=values.code;form.dataset.requestId=crypto.randomUUID();}updateJoinButton();$('#join-help').textContent='대화를 시작하고 있습니다.';const data=values.code==='TEST'?await beginTest():await api('join',{...values,requestId:form.dataset.requestId});if(form.isConnected){participantShell();updateParticipant(data.room);startPolling();}}
     if(form.id==='settings-form'){await api('admin-settings',values);notice('공통 메뉴를 저장했습니다.');}
     if(form.id==='message-form'){await command('message',{text:values.text});const input=$('#message-input');input.value='';input.style.height='';if(!admin&&room.messages.at(-1)?.side==='participant')setOrb('woz');input.focus();}
   }catch(error){notice(error.message);if(form.id==='join-form'&&form.isConnected){$('#join-code').value='';if(error.status===409)delete form.dataset.joinCode;await refreshJoinCodes();}if(!admin&&room&&error.status===404){++generation;pending=null;orb.update(null,'paused');joinPage();notice(error.message);}if(error.status===409&&room){try{const data=await api(admin?'admin-room&id='+room.id:'room');admin?updateAdmin(data.room):updateParticipant(data.room);}catch{}}}
@@ -151,10 +153,10 @@ document.addEventListener('click',async event=>{
     if(action==='reset'){$('#reset-description').textContent=room.isTest?'이 대화는 초기화 기록에 보관됩니다. TEST 코드는 계속 사용할 수 있습니다.':/^P(0[1-9]|10)$/.test(room.code)?`이 대화는 초기화 기록에 보관되고 ${room.code} 코드를 다시 사용할 수 있습니다.`:'이 대화는 초기화 기록에 보관됩니다.';$('#reset-confirmation').hidden=false;return;}
     if(action==='reset-cancel'){$('#reset-confirmation').hidden=true;return;}
     if(action==='reset-confirm'){busy=true;updateAdmin(room);const data=await api('admin-reset',{id:room.id,revision:room.revision,requestId:crypto.randomUUID()});++generation;room=null;pending=null;await refreshList();dashboard();startPolling();notice(`${data.code} 대화를 초기화했습니다.`);return;}
-    if(action==='test-again'){busy=true;testRestartId ||= crypto.randomUUID();const data=await api('join',{code:'TEST',requestId:testRestartId});testRestartId=null;++generation;pending=null;page(participantMarkup(),'chat-page');setOrb();updateParticipant(data.room);startPolling();return;}
+    if(action==='test-again'){busy=true;const data=await beginTest();++generation;pending=null;page(participantMarkup(),'chat-page');setOrb();updateParticipant(data.room);startPolling();return;}
     if(action==='end'&&!confirm('이 대화를 종료할까요? 기록은 보관됩니다.'))return;
     if(action==='end'){busy=true;await command('end');}
-  }catch(error){notice(error.message);if(action==='test-again'&&error.status===409)testRestartId=null;if(admin&&room&&error.status===409){const data=await api('admin-room&id='+room.id);updateAdmin(data.room);}}finally{busy=false;if(admin&&room&&$('#admin-state'))updateAdmin(room);else if(!admin&&room&&$('#message-form'))updateParticipant(room);}
+  }catch(error){notice(error.message);if(admin&&room&&error.status===409){const data=await api('admin-room&id='+room.id);updateAdmin(data.room);}}finally{busy=false;if(admin&&room&&$('#admin-state'))updateAdmin(room);else if(!admin&&room&&$('#message-form'))updateParticipant(room);}
 });
 document.addEventListener('input',event=>{if(event.target.id==='message-input'){event.target.style.height='auto';event.target.style.height=Math.min(event.target.scrollHeight,140)+'px';setOrb(event.target.value?'listening':'woz');}});
 document.addEventListener('change',event=>{if(event.target.id==='join-code'&&event.target.value&&!busy&&!event.target.selectedOptions[0]?.disabled)event.target.form.requestSubmit();});
@@ -162,7 +164,7 @@ document.addEventListener('keydown',event=>{if(event.target.id==='message-input'
 document.addEventListener('visibilitychange',()=>{setOrb(document.hidden?'paused':room?.ended?'paused':$('#message-input')?.value?'listening':'woz');if(!document.hidden&&$('#join-form'))void refreshJoinCodes();});
 window.addEventListener('hashchange',()=>route().catch(error=>notice(error.message)));
 window.addEventListener('pagehide',()=>{++generation;orb.update(null,'paused');clearTimeout(pollTimer);});
-window.addEventListener('pageshow',event=>{if(event.persisted){if(room||(admin&&loggedIn)||$('#join-form'))startPolling();if($('#join-form'))void refreshJoinCodes();setOrb(room?.ended?'paused':'woz');}});
+window.addEventListener('pageshow',event=>{if(event.persisted){if(room?.isTest){void route().catch(error=>notice(error.message));return;}if(room||(admin&&loggedIn)||$('#join-form'))startPolling();if($('#join-form'))void refreshJoinCodes();setOrb(room?.ended?'paused':'woz');}});
 // Server readiness must never hold up the first screen or redraw a mounted view.
 void api('status').then(data=>{ready=data.ready;for(const button of document.querySelectorAll('#login-form button[type="submit"]'))button.disabled=busy||!ready;updateJoinButton();}).catch(()=>{});
 await route().catch(error=>{page('<p class="loading">화면을 불러오지 못했습니다.</p>');notice(error.message);});

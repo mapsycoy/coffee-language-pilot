@@ -35,27 +35,17 @@ test('reset frees a code, archives its record, and revokes the old session witho
   assert.equal((await call('room',null,newCookie)).status,200);
   const reopened=createChatStore(env);assert.equal(await reopened.byCode('P01'),next.id);assert.ok((await reopened.get(old.id)).archivedAt);
 }));
-test('only ten participant codes are exposed, while TEST creates isolated repeatable runs without consuming a slot',()=>fixture(async({store,call,admin})=>{
+test('only ten participant codes plus TEST are exposed, but TEST cannot create a stored session',()=>fixture(async({store,call,admin})=>{
   const options=(await(await call('join-options')).json()).codes;
   assert.deepEqual(options.map(c=>c.code),['P01','P02','P03','P04','P05','P06','P07','P08','P09','P10','TEST']);
   assert.equal(options.at(-1).ended,false);assert.equal(options.at(-1).isTest,true);
-  // Previously created out-of-range codes stay in records but cannot be joined or reappear in the selector.
   const legacy=createRoom({id:randomUUID(),code:'LEGACYCODE',participant:'P11',menus:[{name:'A'},null],script,at:new Date().toISOString()});
   await store.create(legacy,'P11');assert.equal((await call('join',{code:'P11'})).status,404);
-  assert.equal((await(await call('join-options')).json()).codes.length,11);
-  const request={code:'TEST',requestId:randomUUID()};
-  const parallel=await Promise.all([call('join',request),call('join',request)]),same=await Promise.all(parallel.map(r=>r.json()));
-  assert.equal(same[0].room.id,same[1].room.id);assert.equal(same[0].room.isTest,true);
-  const one=same[0].room;
-  const otherResponse=await call('join',{code:'TEST',requestId:randomUUID()}),otherCookie=otherResponse.headers.get('set-cookie').split(';')[0],other=(await otherResponse.json()).room;
-  assert.notEqual(one.id,other.id);
-  await call('admin-command',{id:one.id,type:'end',revision:one.revision,requestId:randomUUID()},admin);
-  const third=(await(await call('join',{code:'TEST',requestId:randomUUID()})).json()).room;
-  assert.notEqual(third.id,one.id);assert.equal(third.messages.length,3);
-  await call('admin-reset',{id:one.id,revision:one.revision+1,requestId:randomUUID()},admin);
-  assert.equal((await(await call('room',null,otherCookie)).json()).room.id,other.id);
-  const current=(await(await call('join-options')).json()).codes;assert.equal(current.at(-1).ended,false);assert.ok(current.slice(0,10).every(c=>!c.ended));
-  const record=await(await call('admin-export&id='+third.id,null,admin)).json();assert.equal(record.isTest,true);assert.equal(record.participantCode,'TEST');
+  assert.equal((await call('join',{code:'TEST',requestId:randomUUID()})).status,410);
+  assert.equal((await store.list()).length,1);
+  const config=await call('test-config');assert.equal(config.status,200);
+  const prepared=await config.json();assert.equal(prepared.config.script.version,script.version);
+  assert.equal((await store.list()).length,1);
 }));
 test('a concurrent message and reset cannot overwrite one another or release another room’s code',async()=>{
   const dir=await mkdtemp(join(tmpdir(),'coffee-reset-race-')),store=createChatStore({CHAT_LOCAL_DIR:dir});

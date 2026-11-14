@@ -24,7 +24,7 @@ export function createChatHandler({env=process.env,store=createChatStore(env),sc
   };
   const currentRoom=async id=>{
     for(let i=0;i<8;i++){
-      const old=await store.get(id);if(!old)return null;
+      const old=await store.get(id);if(!old||old.isTest)return null;
       const next=upgradeRoom(old);
       if(next===old||await store.compareAndSet(id,old.revision,next))return next;
     }
@@ -58,25 +58,25 @@ export function createChatHandler({env=process.env,store=createChatStore(env),sc
         const slots=await store.codeStates(presetCodes);
         send(200,{codes:[...slots,{code:'TEST',ended:false,isTest:true}]});return;
       }
+      if(action==='test-config'&&req.method==='GET'){
+        const config=await settings();send(200,{config:{menus:menusFor(config.firstMenu,config.postMenu),script}});return;
+      }
       if(action==='admin-login'&&req.method==='POST') {
         if(!await store.rate('login:'+ip,12))throw new ChatError('잠시 후 다시 시도해 주세요.',429);
         if(!same(body.password,password))throw new ChatError('관리자 암호를 확인해 주세요.',401);
         const actor={role:'admin',id:randomUUID(),exp:Date.now()+8*3600000};setCookie('admin',sign(actor,secret),8*3600);send(200,{ok:true});return;
       }
       if(action==='join'&&req.method==='POST') {
-        if(!await store.rate('join:'+ip,30))throw new ChatError('잠시 후 다시 시도해 주세요.',429);
         const code=String(body.code||'').replace(/[ -]/g,'').toUpperCase();
-        const isTest=code==='TEST';
-        if(!presetCodes.includes(code)&&!isTest)throw new ChatError('참여 코드를 확인해 주세요.',404);
-        if(isTest&&body.requestId!==undefined&&!uuid(body.requestId))throw new ChatError('잘못된 요청입니다.');
-        let id=isTest?null:await store.byCode(code);
-        if(isTest&&body.requestId){const existing=await store.get(body.requestId);if(existing){if(!existing.isTest)throw new ChatError('다시 시도해 주세요.',409);id=existing.id;}}
+        if(code==='TEST')throw new ChatError('TEST는 기록 없는 방식으로 변경되었습니다. 화면을 새로고침해 주세요.',410);
+        if(!await store.rate('join:'+ip,30))throw new ChatError('잠시 후 다시 시도해 주세요.',429);
+        if(!presetCodes.includes(code))throw new ChatError('참여 코드를 확인해 주세요.',404);
+        let id=await store.byCode(code);
         if(!id){
           const config=await settings();
           for(let i=0;i<5&&!id;i++){
-            const candidate=createRoom({id:isTest&&body.requestId?body.requestId:randomUUID(),code:randomCode(),participant:code,isTest,menus:menusFor(config.firstMenu,config.postMenu),script,at:new Date().toISOString()});
+            const candidate=createRoom({id:randomUUID(),code:randomCode(),participant:code,menus:menusFor(config.firstMenu,config.postMenu),script,at:new Date().toISOString()});
             if(await store.create(candidate,code))id=candidate.id;
-            else if(isTest){const existing=await store.get(candidate.id);if(existing?.isTest)id=existing.id;}
             else id=await store.byCode(code);
           }
           if(!id)throw new ChatError('대화를 준비하지 못했습니다. 다시 선택해 주세요.',503);
@@ -106,13 +106,14 @@ export function createChatHandler({env=process.env,store=createChatStore(env),sc
       if(action==='leave'&&req.method==='POST'){setCookie('participant','',0);send(200,{ok:true});return;}
       if(action==='admin-logout'&&req.method==='POST'){setCookie('admin','',0);send(200,{ok:true});return;}
       if(action==='admin-list'&&req.method==='GET') {
-        const rooms=(await store.list({archived:url.searchParams.get('archived')==='1'})).sort((a,b)=>Number(!!a.isTest)-Number(!!b.isTest)||b.createdAt.localeCompare(a.createdAt));
+        const rooms=(await store.list({archived:url.searchParams.get('archived')==='1'})).filter(s=>!s.isTest).sort((a,b)=>Number(!!a.isTest)-Number(!!b.isTest)||b.createdAt.localeCompare(a.createdAt));
         send(200,{rooms:rooms.slice(0,200).map(s=>({id:s.id,code:s.participantCode||s.code,participant:s.participant,isTest:!!s.isTest,archivedAt:s.archivedAt||null,stage:s.stage,stageLabel:s.script.stages[s.stage],mode:s.mode,started:s.started,updatedAt:s.updatedAt,createdAt:s.createdAt}))});return;
       }
+      if(action==='admin-purge-tests'&&req.method==='POST'){send(200,{deleted:await store.purgeTestRooms()});return;}
       if(action==='admin-create')throw new ChatError('참여코드를 선택하면 대화가 자동으로 시작됩니다.',410);
       const id=isAdmin?(body.id||url.searchParams.get('id')):actor.id;
       if(!uuid(id))throw new ChatError('대화방을 찾을 수 없습니다.',404);
-      const room=action==='admin-export'?await store.get(id):await currentRoom(id);if(!room)throw new ChatError('대화방을 찾을 수 없습니다.',404);
+      const room=action==='admin-export'?await store.get(id):await currentRoom(id);if(!room||room.isTest)throw new ChatError('대화방을 찾을 수 없습니다.',404);
       if(action==='admin-reset'&&req.method==='POST'){
         if(!uuid(body.requestId)||!Number.isInteger(body.revision))throw new ChatError('잘못된 요청입니다.');
         const archived=archiveRoom(room,body,actor);
