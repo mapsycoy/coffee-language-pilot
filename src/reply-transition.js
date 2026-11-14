@@ -1,4 +1,20 @@
 export const REPLY_DELAY_MS=1800;
+export const OPENING_STEP_DELAY_MS=1600;
+
+export function needsOpening(room){
+  return !room.ended&&room.messages.length>0&&room.messages.every(message=>message.side==='barista');
+}
+
+// Reveal the existing greeting, menu, and question without altering their saved records.
+export async function presentOpening({room,onMessage,isCurrent,wait=ms=>new Promise(resolve=>setTimeout(resolve,ms))}){
+  for(const [index,message] of room.messages.entries()){
+    if(!isCurrent())return false;
+    await wait(index===0?REPLY_DELAY_MS:OPENING_STEP_DELAY_MS);
+    if(!isCurrent())return false;
+    onMessage(message);
+  }
+  return true;
+}
 
 // Presentation only: request latency counts toward the pause, and saved data is unchanged.
 export async function presentReply({load,onAccepted,onReply,isCurrent,wait=ms=>new Promise(resolve=>setTimeout(resolve,ms))}){

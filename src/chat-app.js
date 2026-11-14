@@ -6,13 +6,13 @@ import { enterParticipant } from './participant-entry.js';
 import { FIRST_COFFEE_NAME, coffeeMenuMarkup } from './coffee-menu.js';
 import { conversationCsv } from './chat-export.js';
 import { createTestChat } from './test-chat.js';
-import { presentReply } from './reply-transition.js';
+import { presentReply, needsOpening, presentOpening } from './reply-transition.js';
 const $=(s,r=document)=>r.querySelector(s);
 const e=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const admin=/^\/admin\/?$/.test(location.pathname),orb=createVoiceOrb();
 let room=null,rooms=[],loggedIn=false,generation=0,busy=false,ready=null,wheel=null,pollTimer,orbTimer,listKey='',pending=null;
 let showArchived=false,testChat=null;
-let replyPending=false,orbMode='woz';
+let replyPending=false,openingPending=false,orbMode='woz';
 let viewStorage;try{viewStorage=sessionStorage;}catch{}
 const wheelState=loadWheelView(viewStorage);
 function notice(message){$('#notice').textContent=message;}
@@ -28,21 +28,21 @@ function messagesMarkup(messages,forAdmin=false){return messages.map(m=>{
   const own=forAdmin?m.author==='participant':m.side==='participant';
   const label=forAdmin?(m.scriptKey==='branch'?'자동 분기':{script:'기본 대본',admin:'관리자',participant:'참여자'}[m.author]):own?'나':'바리스타';
   const decision=m.branchDecision,details=forAdmin&&decision?`<p class="branch-details">${e(decision.group==='super'?'원리 안내':'구체화 안내')} · ${e(decision.category||'공통 질문')}${decision.matches.length?' · '+e(decision.matches.map(m=>m.keyword).join(', ')):''}</p>`:'';
-  return `<article class="message ${own?'from-participant':'from-barista'} ${m.kind==='menu'?'menu-message':''}" data-message="${e(m.id)}"><span class="message-author">${label}${forAdmin?` · ${e(new Date(m.at).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',second:'2-digit'}))}`:''}</span>${m.kind==='menu'?coffeeMenuMarkup(m.menu,e):`<p class="bubble">${e(m.text)}</p>`}${details}</article>`;
+  return `<article class="message ${own?'from-participant':'from-barista'} ${m.kind==='menu'?'menu-message':''} ${openingPending&&!forAdmin?'message-arriving':''}" data-message="${e(m.id)}"><span class="message-author">${label}${forAdmin?` · ${e(new Date(m.at).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',second:'2-digit'}))}`:''}</span>${m.kind==='menu'?coffeeMenuMarkup(m.menu,e):`<p class="bubble">${e(m.text)}</p>`}${details}</article>`;
 }).join('');}
 function renderMessages(next,forAdmin=false){
   const log=$('#messages');if(!log)return;const hadMessages=!!log.children.length,nearEnd=log.scrollHeight-log.scrollTop-log.clientHeight<110;
   const ids=new Set(Array.from(log.children).map(n=>n.dataset.message)),fresh=next.messages.filter(m=>!ids.has(m.id));
   if(fresh.length)log.insertAdjacentHTML('beforeend',messagesMarkup(fresh,forAdmin));
   if(nearEnd||fresh.some(m=>forAdmin?m.author==='admin':m.side==='participant'))log.scrollTop=log.scrollHeight;
-  if(!forAdmin&&hadMessages&&fresh.some(m=>m.side==='barista'))speak();
+  if(!forAdmin&&(hadMessages||openingPending)&&fresh.some(m=>m.side==='barista'))speak();
 }
 function participantShell(){if(!$('#message-form'))page(participantMarkup(),'chat-page');setOrb();}
 function updateParticipant(next){
   room=next;renderMessages(next);
-  $('#message-input').disabled=next.ended||replyPending;$('.send-button').disabled=next.ended||busy;
-  $('.participant-chat').setAttribute('aria-busy',String(replyPending));
-  $('#chat-status').innerHTML=(replyPending?'<span class="sr-only">답변을 준비하는 중</span>':'')+(next.isTest?`<button class="test-restart" data-action="test-again" ${busy?'disabled':''}>처음부터 테스트</button>`:'');
+  $('#message-input').disabled=next.ended||replyPending||openingPending;$('.send-button').disabled=next.ended||busy||replyPending||openingPending;
+  $('.participant-chat').setAttribute('aria-busy',String(replyPending||openingPending));
+  $('#chat-status').innerHTML=(openingPending?'<span class="sr-only">대화를 시작하는 중</span>':replyPending?'<span class="sr-only">답변을 준비하는 중</span>':'')+(next.isTest?`<button class="test-restart" data-action="test-again" ${busy||openingPending?'disabled':''}>처음부터 테스트</button>`:'');
   $('#message-input').placeholder=next.stage==='branch'?'안내를 보고 떠오르는 생각을 이야기해 주세요.':'느낀 맛을 이야기해 주세요.';
   if(next.ended){
     const log=$('#messages');
@@ -53,6 +53,18 @@ function updateParticipant(next){
     }
     if(orbMode!=='speaking')setOrb('paused');
   }
+}
+async function openParticipant(next){
+  const ticket=generation;
+  clearTimeout(orbTimer);participantShell();window.scrollTo(0,0);
+  if(!needsOpening(next)){updateParticipant(next);startPolling();return;}
+  openingPending=true;replyPending=false;
+  $('#messages').replaceChildren();
+  updateParticipant({...next,messages:[]});setOrb('processing');
+  const isCurrent=()=>ticket===generation&&room?.id===next.id&&!!$('#message-form');
+  const completed=await presentOpening({room:next,isCurrent,onMessage:message=>updateParticipant({...room,messages:[...room.messages,message]})});
+  if(!completed)return;
+  openingPending=false;updateParticipant(next);startPolling();
 }
 function updateJoinButton(){
   const form=$('#join-form');if(!form)return;
@@ -84,7 +96,7 @@ async function refreshJoinCodes(){
   updateJoinButton();
 }
 function joinPage(){
-  room=null;replyPending=false;
+  room=null;replyPending=false;openingPending=false;
   page(`<div class="chat-heading">${backLinkMarkup()}</div><section class="join-panel"><h1>시음 대화</h1><form id="join-form"><label for="join-code">참여 코드</label><select id="join-code" name="code" aria-describedby="join-help" required disabled><option value="">참여 코드를 불러오는 중</option></select><p id="join-help" class="join-help" role="status"></p><button id="join-retry" class="text-button" type="button" data-action="retry-codes" hidden>다시 불러오기</button></form></section>`,'chat-page');
   void refreshJoinCodes();startPolling();
 }
@@ -105,7 +117,7 @@ async function refreshList(){const archived=showArchived,data=await api('admin-l
 async function selectRoom(id){pending=null;const ticket=++generation;const data=await api('admin-room&id='+encodeURIComponent(id));if(ticket!==generation)return;adminRoomShell();updateAdmin(data.room);startPolling();}
 function startPolling(){clearTimeout(pollTimer);if(room?.isTest)return;const ticket=generation;let ticks=0;const poll=async()=>{
   if(ticket!==generation)return;
-  if(!document.hidden&&!busy){try{
+  if(!document.hidden&&!busy&&!openingPending){try{
     if(++ticks%3===0){if(admin&&loggedIn)await refreshList();else if($('#join-form'))await refreshJoinCodes();}
     if(room){const id=room.id,revision=room.revision;const data=await api((admin?'admin-room&id='+id:'room')+'&revision='+revision);if(ticket!==generation)return;if(!busy&&data.room&&room?.id===id&&data.room.revision>=(room?.revision??0)){admin?updateAdmin(data.room):updateParticipant(data.room);}if(!busy&&$('#notice').textContent.startsWith('연결을 확인'))notice('');}
   }catch(error){if(ticket!==generation)return;if(!admin&&room&&error.status===404){++generation;pending=null;orb.update(null,'paused');joinPage();notice(error.message);return;}notice(error.status===401?'로그인이 만료되었습니다. 새로고침 후 다시 입장해 주세요.':'연결을 확인하고 있어요. 입력 내용은 유지됩니다.');}}
@@ -137,11 +149,11 @@ function download(name,content,type){const url=URL.createObjectURL(new Blob([con
 async function exportData(csv){const data=await api('admin-export&id='+room.id),name='시음-'+room.participant.replace(/[^\p{L}\p{N}_-]/gu,'_');if(!csv){download(name+'.json',JSON.stringify(data,null,2),'application/json');return;}
   download(name+'.csv',conversationCsv(data),'text/csv;charset=utf-8');
 }
-async function route(){const ticket=++generation;busy=false;replyPending=false;clearTimeout(pollTimer);clearTimeout(orbTimer);orb.update(null,'paused');wheel?.destroy();room=null;pending=null;testChat=null;
+async function route(){const ticket=++generation;busy=false;replyPending=false;openingPending=false;clearTimeout(pollTimer);clearTimeout(orbTimer);orb.update(null,'paused');wheel?.destroy();room=null;pending=null;testChat=null;
   if(admin){try{await refreshList();if(ticket!==generation)return;loggedIn=true;dashboard();startPolling();}catch{if(ticket===generation)loginPage();}return;}
   if(location.hash==='#chat'){
     await enterParticipant({load:()=>api('room'),isCurrent:()=>ticket===generation,
-      showRoom:next=>{participantShell();updateParticipant(next);window.scrollTo(0,0);startPolling();},
+      showRoom:openParticipant,
       showJoin:()=>{joinPage();window.scrollTo(0,0);},
       showError:error=>{notice(error.message);if($('.chat-entry')){$('.chat-entry').setAttribute('aria-busy','false');$('#chat-entry-retry').hidden=false;}else{history.replaceState(null,'',$('#wheel-root')?'#wheel':location.pathname);if(wheel&&$('#wheel-root'))wheel.mount($('#wheel-root'),wheelState);}}
     });
@@ -153,11 +165,11 @@ async function route(){const ticket=++generation;busy=false;replyPending=false;c
   }else home();
 }
 document.addEventListener('submit',async event=>{
-  event.preventDefault();if(busy)return;const ticket=generation,form=event.target,values=Object.fromEntries(new FormData(form));busy=true;
+  event.preventDefault();if(busy||openingPending)return;const ticket=generation,form=event.target,values=Object.fromEntries(new FormData(form));busy=true;
   const submit=$('button[type="submit"]',form);if(submit)submit.disabled=true;
   try{notice('');
     if(form.id==='login-form'){await api('admin-login',values);loggedIn=true;form.reset();await refreshList();dashboard();startPolling();}
-    if(form.id==='join-form'){if(form.dataset.joinCode!==values.code){form.dataset.joinCode=values.code;form.dataset.requestId=crypto.randomUUID();}updateJoinButton();$('#join-help').textContent='대화를 시작하고 있습니다.';const data=values.code==='TEST'?await beginTest():await api('join',{...values,requestId:form.dataset.requestId});if(form.isConnected){participantShell();updateParticipant(data.room);startPolling();}}
+    if(form.id==='join-form'){if(form.dataset.joinCode!==values.code){form.dataset.joinCode=values.code;form.dataset.requestId=crypto.randomUUID();}updateJoinButton();$('#join-help').textContent='대화를 시작하고 있습니다.';const data=values.code==='TEST'?await beginTest():await api('join',{...values,requestId:form.dataset.requestId});if(form.isConnected)await openParticipant(data.room);}
     if(form.id==='settings-form'){await api('admin-settings',values);notice('공통 메뉴를 저장했습니다.');}
     if(form.id==='message-form')await sendParticipantMessage(values.text);
   }catch(error){if(ticket!==generation)return;notice(error.message);if(form.id==='join-form'&&form.isConnected){$('#join-code').value='';if(error.status===409)delete form.dataset.joinCode;await refreshJoinCodes();}if(!admin&&room&&error.status===404){pending=null;orb.update(null,'paused');joinPage();notice(error.message);}if(error.status===409&&room){try{const data=await api(admin?'admin-room&id='+room.id:'room');if(ticket===generation){admin?updateAdmin(data.room):updateParticipant(data.room);}}catch{}}}
@@ -176,7 +188,7 @@ document.addEventListener('click',async event=>{
     if(action==='reset'){$('#reset-description').textContent=room.isTest?'이 대화는 초기화 기록에 보관됩니다. TEST 코드는 계속 사용할 수 있습니다.':/^P(0[1-9]|10)$/.test(room.code)?`이 대화는 초기화 기록에 보관되고 ${room.code} 코드를 다시 사용할 수 있습니다.`:'이 대화는 초기화 기록에 보관됩니다.';$('#reset-confirmation').hidden=false;return;}
     if(action==='reset-cancel'){$('#reset-confirmation').hidden=true;return;}
     if(action==='reset-confirm'){busy=true;updateAdmin(room);const data=await api('admin-reset',{id:room.id,revision:room.revision,requestId:crypto.randomUUID()});++generation;room=null;pending=null;await refreshList();dashboard();startPolling();notice(`${data.code} 대화를 초기화했습니다.`);return;}
-    if(action==='test-again'){busy=true;const data=await beginTest();++generation;pending=null;page(participantMarkup(),'chat-page');setOrb();updateParticipant(data.room);startPolling();return;}
+    if(action==='test-again'){busy=true;const data=await beginTest();++generation;pending=null;page(participantMarkup(),'chat-page');await openParticipant(data.room);return;}
     if(action==='end'&&!confirm('이 대화를 종료할까요? 기록은 보관됩니다.'))return;
     if(action==='end'){busy=true;await command('end');}
   }catch(error){notice(error.message);if(admin&&room&&error.status===409){const data=await api('admin-room&id='+room.id);updateAdmin(data.room);}}finally{busy=false;if(admin&&room&&$('#admin-state'))updateAdmin(room);else if(!admin&&room&&$('#message-form'))updateParticipant(room);}
@@ -187,7 +199,7 @@ document.addEventListener('keydown',event=>{if(event.target.id==='message-input'
 document.addEventListener('visibilitychange',()=>{setOrb(orbMode);if(!document.hidden&&$('#join-form'))void refreshJoinCodes();});
 window.addEventListener('hashchange',()=>route().catch(error=>notice(error.message)));
 window.addEventListener('pagehide',()=>{++generation;orb.update(null,'paused');clearTimeout(pollTimer);});
-window.addEventListener('pageshow',event=>{if(event.persisted){if(room?.isTest||replyPending){void route().catch(error=>notice(error.message));return;}if(room||(admin&&loggedIn)||$('#join-form'))startPolling();if($('#join-form'))void refreshJoinCodes();setOrb(room?.ended?'paused':'woz');}});
+window.addEventListener('pageshow',event=>{if(event.persisted){if(room?.isTest||replyPending||openingPending){void route().catch(error=>notice(error.message));return;}if(room||(admin&&loggedIn)||$('#join-form'))startPolling();if($('#join-form'))void refreshJoinCodes();setOrb(room?.ended?'paused':'woz');}});
 // Server readiness must never hold up the first screen or redraw a mounted view.
 void api('status').then(data=>{ready=data.ready;for(const button of document.querySelectorAll('#login-form button[type="submit"]'))button.disabled=busy||!ready;updateJoinButton();}).catch(()=>{});
 await route().catch(error=>{page('<p class="loading">화면을 불러오지 못했습니다.</p>');notice(error.message);});
