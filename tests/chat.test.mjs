@@ -8,6 +8,7 @@ import http from 'node:http';
 import { createRoom, applyCommand, publicRoom, exportRoom } from '../server/chat-model.js';
 import { createChatStore } from '../server/chat-store.js';
 import { createChatHandler } from '../server/chat-handler.js';
+import { FIRST_COFFEE_NAME, CHAMPAGNE_SPECTRUM } from '../src/coffee-menu.js';
 const script=JSON.parse(await readFile(new URL('../data/chat-script.json',import.meta.url),'utf8'));
 const admin={role:'admin',id:randomUUID()},participant={role:'participant',id:randomUUID()};
 const make=()=>createRoom({id:randomUUID(),code:'ABCDEFGHJK',participant:'P01',menus:[{name:'메뉴 A'},{name:'메뉴 B'}],script,at:new Date().toISOString()});
@@ -74,12 +75,14 @@ test('HTTP authentication, private rooms, intervention, reconnection and export 
     assert.equal((await call('admin-list')).status,401);assert.equal((await call('admin-login',{password:'bad'})).status,401);
     const login=await call('admin-login',{password:env.CHAT_ADMIN_PASSWORD});assert.equal(login.status,200);assert.match(login.headers.get('set-cookie'),/HttpOnly; SameSite=Strict/);
     const ac=login.headers.get('set-cookie').split(';')[0];
-    const create={requestId:randomUUID(),participant:'P01',firstMenu:'메뉴 A',postMenu:'메뉴 B'};
+    const create={requestId:randomUUID(),participant:'P01',firstMenu:FIRST_COFFEE_NAME,postMenu:'메뉴 B'};
     assert.equal((await call('admin-create',create,'',{Origin:'https://attacker.test'})).status,403);
     const created=await(await call('admin-create',create,ac)).json();assert.ok(created.room.code);
+    assert.deepEqual(created.room.menus,[{name:FIRST_COFFEE_NAME,spectrum:CHAMPAGNE_SPECTRUM},{name:'메뉴 B'}]);
     const repeat=await(await call('admin-create',create,ac)).json();assert.equal(repeat.room.id,created.room.id);
     const joined=await call('join',{code:created.room.code}),pc=joined.headers.get('set-cookie').split(';')[0];let s=(await joined.json()).room;
     assert.equal(s.messages.length,3);assert.equal((await call('admin-list',null,pc)).status,401);
+    assert.deepEqual(s.messages[1].menu,created.room.menus[0]);
     assert.equal((await call('admin-command',{id:s.id,type:'takeover',requestId:randomUUID(),revision:s.revision},pc)).status,401);
     const send={type:'message',requestId:randomUUID(),stage:s.stage,text:'상큼해요'};
     s=(await(await call('command',send,pc)).json()).room;assert.equal(s.stage,'first');
@@ -90,6 +93,7 @@ test('HTTP authentication, private rooms, intervention, reconnection and export 
     const response=await call('admin-command',{id:a.id,type:'message',requestId:randomUUID(),revision:a.revision,text:'원하는 만큼 천천히 드셔 보세요.',branch:'custom'},ac);assert.equal(response.status,200);
     const restored=(await(await call('room',null,pc)).json()).room;assert.equal(restored.messages.at(-1).text,'원하는 만큼 천천히 드셔 보세요.');
     const exported=await(await call('admin-export&id='+s.id,null,ac)).json();assert.equal(exported.messages.at(-1).author,'admin');assert.equal((await call('admin-export&id='+s.id,null,pc)).status,401);
+    assert.deepEqual(exported.messages[1].menu,{name:FIRST_COFFEE_NAME,spectrum:CHAMPAGNE_SPECTRUM});
     assert.equal((await call('room&revision='+restored.revision,null,pc)).status,200);
   }finally{await new Promise(r=>server.close(r));await rm(dir,{recursive:true,force:true});}
 });

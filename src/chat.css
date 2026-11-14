@@ -19,7 +19,7 @@
 /* Messages continue behind the orb and dissolve toward the top of the stream. */
 .chat-stream{--orb-space:138px;position:relative;isolation:isolate;flex:1;min-height:0}
 .chat-stream .chat-orb-area{position:absolute;z-index:2;inset:0 0 auto;height:var(--orb-space);background:none;pointer-events:none}
-.chat-stream .messages{position:absolute;inset:0;padding:calc(var(--orb-space) + 28px) 4px 28px;scrollbar-width:none;-ms-overflow-style:none;-webkit-mask-image:linear-gradient(to bottom,transparent 0,rgba(0,0,0,.08) calc(var(--orb-space) * .35),rgba(0,0,0,.55) var(--orb-space),#000 calc(var(--orb-space) + 24px));mask-image:linear-gradient(to bottom,transparent 0,rgba(0,0,0,.08) calc(var(--orb-space) * .35),rgba(0,0,0,.55) var(--orb-space),#000 calc(var(--orb-space) + 24px))}
+.chat-stream .messages{position:absolute;inset:0;padding:calc(var(--orb-space) + 64px) 4px 28px;scrollbar-width:none;-ms-overflow-style:none;--chat-top-fade:linear-gradient(to bottom,transparent 0,transparent calc(var(--orb-space) * .65),rgba(0,0,0,.01) calc(var(--orb-space) * .85),rgba(0,0,0,.03) var(--orb-space),rgba(0,0,0,.18) calc(var(--orb-space) + 20px),rgba(0,0,0,.55) calc(var(--orb-space) + 42px),#000 calc(var(--orb-space) + 64px));-webkit-mask-image:var(--chat-top-fade);mask-image:var(--chat-top-fade)}
 .chat-stream .messages::-webkit-scrollbar,.participant-chat textarea::-webkit-scrollbar{display:none;width:0;height:0}
 .participant-chat textarea{scrollbar-width:none}
 html:has(.participant-chat){scrollbar-width:none}
@@ -40,3 +40,8 @@ html:has(.participant-chat)::-webkit-scrollbar{display:none}
 .chat-page:has(.chat-stream) .chat-heading{position:absolute;top:0;left:50%;transform:translateX(-50%);z-index:3;pointer-events:none}
 .chat-page:has(.chat-stream) .chat-heading .back-link{pointer-events:auto}
 .participant-chat:has(.chat-stream){height:100dvh;min-height:0;padding-top:16px}
+
+.menu-spectrum{background:var(--menu-spectrum,linear-gradient(90deg,#f00,#b9c345 18%,#fff3a7 41%,#b3e0b8 64%,#4b9955 82%,#7f8ad8))}
+.coffee-menu--champagne{min-height:215px;display:flex;flex-direction:column;justify-content:center;align-items:center}
+.coffee-menu--champagne h2{font-size:16px;font-weight:700;line-height:26px;text-align:center}
+.coffee-menu--champagne .menu-spectrum{width:219px;max-width:100%;height:30px;flex-shrink:0;border-radius:10px;margin-top:24px}

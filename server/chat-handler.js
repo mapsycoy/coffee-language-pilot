@@ -2,6 +2,7 @@ import { createHmac, timingSafeEqual, randomUUID, randomBytes } from 'node:crypt
 import { readFile } from 'node:fs/promises';
 import { createChatStore } from './chat-store.js';
 import { ChatError, createRoom, applyCommand, publicRoom, exportRoom } from './chat-model.js';
+import { coffeeMenu } from '../src/coffee-menu.js';
 
 const uuid=v=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(v);
 const same=(a,b)=>typeof a==='string'&&typeof b==='string'&&Buffer.byteLength(a)===Buffer.byteLength(b)&&timingSafeEqual(Buffer.from(a),Buffer.from(b));
@@ -75,7 +76,7 @@ export function createChatHandler({env=process.env,store=createChatStore(env),sc
         for(let i=0;i<5;i++) {
           const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ234567';
           const code=Array.from(randomBytes(10),b=>alphabet[b%alphabet.length]).join('');
-          const room=createRoom({id:body.requestId,code,participant,menus:[{name:first},{name:post}],script,at:new Date().toISOString()});
+          const room=createRoom({id:body.requestId,code,participant,menus:[coffeeMenu(first),coffeeMenu(post)],script,at:new Date().toISOString()});
           if(await store.create(room)){send(201,{room:publicRoom(room,true,actor.id)});return;}
         }
         throw new ChatError('대화방 생성에 실패했습니다. 다시 시도해 주세요.',503);
