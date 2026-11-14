@@ -75,8 +75,8 @@
  .wheel-menu p { font-size:12px; }
  .wheel-layout { display:flex; flex-direction:column; gap:20px; }
  .wheel-menu,.wheel-column,.wheel-selection { width:100%; }
- .wheel-viewport { --wheel-edge-mask:linear-gradient(to bottom,#000 0,#000 calc(100% - 36px),transparent),linear-gradient(to right,transparent,#000 22px,#000 calc(100% - 22px),transparent); width:calc(100% + 40px); margin-left:-20px; height:clamp(390px,50vw,480px); aspect-ratio:auto; max-width:none; }
- .flavor-wheel { position:absolute; width:clamp(960px,calc(100vw + 320px),1440px); height:auto; aspect-ratio:1; max-width:none; left:50%; top:8px; transform:translateX(-50%); }
+ .wheel-viewport { --wheel-size:clamp(960px,calc(100vw + 320px),1440px); --wheel-edge-mask:linear-gradient(to bottom,#000 0,#000 calc(100% - 36px),transparent),linear-gradient(to right,transparent,#000 22px,#000 calc(100% - 22px),transparent); width:calc(100% + 40px); margin-left:-20px; height:max(clamp(390px,50vw,480px),calc(var(--wheel-size)*.4 + 64px)); aspect-ratio:auto; max-width:none; }
+ .flavor-wheel { position:absolute; width:var(--wheel-size); height:auto; aspect-ratio:1; max-width:none; left:50%; top:8px; transform:translateX(-50%); }
  .wheel-demo { transform:rotate(-90deg); }
  .wheel-demo-hand { transform:rotate(90deg); transform-origin:17px 9px; }
  .wheel-selection { position:static; padding-top:22px; border-top:1px solid var(--border); margin-top:14px; }
@@ -93,7 +93,7 @@
  .wheel-demo-turn,.wheel-demo-motion,.wheel-demo-contact,.wheel-demo-press { animation:none; }
  .flavor-wheel { transition:none; }
 }
-@media(max-width:359px){.wheel-viewport{height:350px;}.flavor-wheel{width:900px;height:900px;}}
+@media(max-width:359px){.wheel-viewport{--wheel-size:900px;}.flavor-wheel{height:auto;}}
 .wheel-result-item + .wheel-result-item { margin-top:30px; padding-top:24px; border-top:1px solid var(--border); }
 .wheel-explore .wheel-layout{display:flex;flex-direction:column-reverse;gap:10px;padding-right:0}
 .wheel-explore .wheel-column{width:100%}
@@ -104,8 +104,9 @@
  .wheel-explore .wheel-detail h2{font-size:24px}
  .wheel-explore .wheel-detail p{font-size:16px;margin-top:6px}
  .wheel-explore .wheel-detail small{margin-top:10px}
- .wheel-explore .wheel-viewport{--wheel-focus-angle:0;--wheel-edge-mask:linear-gradient(to bottom,#000 0,#000 calc(100% - 48px),transparent),linear-gradient(to right,transparent,#000 40px,#000 calc(100% - 40px),transparent);--wheel-view-height:clamp(390px,calc(100svh - 330px),680px);height:var(--wheel-view-height)}
- .wheel-explore .flavor-wheel{width:min(clamp(1100px,calc(100vw + 320px),1900px),calc((var(--wheel-view-height) - 56px)/.27));left:50%;top:8px;transform:translateX(-50%)}
+ /* Include the inner ring (r=105), then reserve 64px for top inset and the bottom fade. */
+ .wheel-explore .wheel-viewport{--wheel-focus-angle:0;--wheel-edge-mask:linear-gradient(to bottom,#000 0,#000 calc(100% - 36px),transparent),linear-gradient(to right,transparent,#000 40px,#000 calc(100% - 40px),transparent);--wheel-size:min(clamp(1100px,calc(100vw + 320px),1900px),calc((clamp(390px,calc(100svh - 330px),680px) - 56px)/.27));height:calc(var(--wheel-size)*.4 + 64px)}
+ .wheel-explore .flavor-wheel{width:var(--wheel-size);left:50%;top:8px;transform:translateX(-50%)}
  .wheel-explore .wheel-onboarding{left:50%}
  .wheel-explore .wheel-demo{transform:rotate(-90deg)}
 }
