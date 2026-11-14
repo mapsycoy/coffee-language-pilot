@@ -8,7 +8,7 @@ import http from 'node:http';
 import { createChatStore } from '../server/chat-store.js';
 import { createChatHandler } from '../server/chat-handler.js';
 import { createRoom } from '../server/chat-model.js';
-import { FIRST_COFFEE_NAME } from '../src/coffee-menu.js';
+import { FIRST_COFFEE_NAME, POST_COFFEE_NAME, LOWKEY_BLEND_SPECTRUM } from '../src/coffee-menu.js';
 
 const script=JSON.parse(await readFile(new URL('../data/chat-script.json',import.meta.url),'utf8'));
 
@@ -30,10 +30,10 @@ test('preset codes create no empty records, start on selection exactly once, and
     const joined=await Promise.all(results.map(r=>r.json())),s=joined[0].room;
     assert.ok(joined.every(r=>r.room.id===s.id&&r.room.messages.length===3));
     assert.equal((await store.list()).length,1);assert.equal(s.participant,'P10');
-    assert.equal(s.messages[1].menu.name,FIRST_COFFEE_NAME);assert.equal((await store.get(s.id)).menus[1],null);
+    assert.equal(s.messages[1].menu.name,FIRST_COFFEE_NAME);assert.deepEqual((await store.get(s.id)).menus[1],{name:POST_COFFEE_NAME,spectrum:LOWKEY_BLEND_SPECTRUM});
     assert.equal((await call('admin-settings',menus,cookie)).status,200);
     assert.deepEqual(await createChatStore(env).getSettings(),menus);
-    assert.equal((await store.get(s.id)).menus[1],null);
+    assert.deepEqual((await store.get(s.id)).menus[1],{name:POST_COFFEE_NAME,spectrum:LOWKEY_BLEND_SPECTRUM});
     assert.equal((await(await call('admin-list',null,cookie)).json()).rooms[0].code,'P10');
     const ended=await call('admin-command',{id:s.id,type:'end',requestId:randomUUID(),revision:s.revision},cookie);assert.equal(ended.status,200);
     assert.deepEqual((await(await call('join-options')).json()).codes[9],{code:'P10',ended:true});

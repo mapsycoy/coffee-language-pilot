@@ -22,13 +22,13 @@ async function api(action,body){
   if(!r.ok){const error=new Error(data.error||'다시 시도해 주세요.');error.status=r.status;throw error;}return data;
 }
 function page(content,cls=''){$('#app').innerHTML=pageMarkup(content,cls,admin);$('#app').dataset.view='';}
-function setOrb(mode='woz'){orbMode=replyPending?'processing':mode;orb.update($('.voice-orb'),document.hidden?'paused':orbMode,$('#message-input')?.value||'');}
+function setOrb(mode='woz'){orbMode=replyPending&&mode!=='speaking'?'processing':mode;orb.update($('.voice-orb'),document.hidden?'paused':orbMode,$('#message-input')?.value||'');}
 function speak(){clearTimeout(orbTimer);setOrb('speaking');orbTimer=setTimeout(()=>setOrb(room?.ended?'paused':$('#message-input')?.value?'listening':'woz'),2200);}
 function messagesMarkup(messages,forAdmin=false){return messages.map(m=>{
   const own=forAdmin?m.author==='participant':m.side==='participant';
   const label=forAdmin?(m.scriptKey==='branch'?'자동 분기':{script:'기본 대본',admin:'관리자',participant:'참여자'}[m.author]):own?'나':'바리스타';
   const decision=m.branchDecision,details=forAdmin&&decision?`<p class="branch-details">${e(decision.group==='super'?'원리 안내':'구체화 안내')} · ${e(decision.category||'공통 질문')}${decision.matches.length?' · '+e(decision.matches.map(m=>m.keyword).join(', ')):''}</p>`:'';
-  return `<article class="message ${own?'from-participant':'from-barista'} ${m.kind==='menu'?'menu-message':''} ${openingPending&&!forAdmin?'message-arriving':''}" data-message="${e(m.id)}"><span class="message-author">${label}${forAdmin?` · ${e(new Date(m.at).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',second:'2-digit'}))}`:''}</span>${m.kind==='menu'?coffeeMenuMarkup(m.menu,e):`<p class="bubble">${e(m.text)}</p>`}${details}</article>`;
+  return `<article class="message ${own?'from-participant':'from-barista'} ${m.kind==='menu'?'menu-message':''} ${(openingPending||replyPending)&&!forAdmin&&!own?'message-arriving':''}" data-message="${e(m.id)}"><span class="message-author">${label}${forAdmin?` · ${e(new Date(m.at).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',second:'2-digit'}))}`:''}</span>${m.kind==='menu'?coffeeMenuMarkup(m.menu,e):`<p class="bubble">${e(m.text)}</p>`}${details}</article>`;
 }).join('');}
 function renderMessages(next,forAdmin=false){
   const log=$('#messages');if(!log)return;const hadMessages=!!log.children.length,nearEnd=log.scrollHeight-log.scrollTop-log.clientHeight<110;
@@ -134,13 +134,14 @@ async function sendParticipantMessage(text){
   renderMessages({...room,messages:[...room.messages,{id:draftId,side:'participant',text:text.trim()}]});
   input.value='';input.style.height='';
   try{
-    await presentReply({load:()=>loadCommand('message',{text}),isCurrent,
+    await presentReply({load:()=>loadCommand('message',{text}),knownIds:known,isCurrent,
       onAccepted:next=>{
         const accepted=next.messages.find(m=>m.side==='participant'&&!known.has(m.id)),draft=$(`[data-message="${draftId}"]`);
         if(accepted&&draft)draft.dataset.message=accepted.id;else draft?.remove();
-        renderMessages({...room,messages:next.messages.filter(m=>m.side==='participant'||known.has(m.id))});
+        updateParticipant({...room,messages:next.messages.filter(m=>m.side==='participant'||known.has(m.id))});
       },
-      onReply:next=>{replyPending=false;updateParticipant(next);}
+      onMessage:message=>updateParticipant({...room,messages:[...room.messages,message]}),
+      onComplete:next=>{replyPending=false;updateParticipant(next);}
     });
   }catch(error){if(isCurrent()){$(`[data-message="${draftId}"]`)?.remove();input.value=text;setOrb('listening');}throw error;}
   finally{if(isCurrent()){replyPending=false;if(orbMode==='processing')setOrb(input.value?'listening':'woz');}}

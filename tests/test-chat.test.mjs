@@ -9,6 +9,7 @@ import { createTestChat } from '../src/test-chat.js';
 import { createRoom } from '../server/chat-model.js';
 import { createChatStore } from '../server/chat-store.js';
 import { createChatHandler } from '../server/chat-handler.js';
+import { POST_COFFEE_NAME, LOWKEY_BLEND_SPECTRUM, coffeeMenu, coffeeMenuMarkup, LOWKEY_BLEND_ASSET } from '../src/coffee-menu.js';
 const script=JSON.parse(await readFile(new URL('../data/chat-script.json',import.meta.url),'utf8'));
 const config={menus:[{name:'Lowkey Champagne Blend'},null],script};
 
@@ -32,10 +33,23 @@ test('TEST setup only reads menus, sends no session cookie, and does not call an
   const base='http://127.0.0.1:'+server.address().port+'/?action=';
   try{
     const response=await fetch(base+'test-config');assert.equal(response.status,200);assert.equal(response.headers.get('set-cookie'),null);
-    const data=await response.json();assert.equal(createTestChat(data.config).snapshot().isTest,true);
+    const data=await response.json();const chat=createTestChat(data.config);assert.equal(chat.snapshot().isTest,true);
+    assert.deepEqual(data.config.menus[1],{name:POST_COFFEE_NAME,spectrum:LOWKEY_BLEND_SPECTRUM});
+    for(const text of ['상큼할 것 같아요','고소해요','아몬드 같아요','식으니 달아요'])chat.send(text,chat.snapshot().stage);
+    const post=chat.snapshot();assert.equal(post.stage,'post');assert.equal(post.ended,false);
+    assert.deepEqual(post.messages.at(-1).menu,{name:POST_COFFEE_NAME,spectrum:LOWKEY_BLEND_SPECTRUM});
+    assert.equal(chat.send('초콜릿 맛일 것 같아요',post.stage).ended,true);
     const oldClient=await fetch(base+'join',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:'TEST'})});assert.equal(oldClient.status,410);
     assert.deepEqual(calls,['getSettings']);
   }finally{await new Promise(r=>server.close(r));}
+});
+
+test('the post-test menu uses its Figma color asset without changing the first coffee profile',()=>{
+  const post=coffeeMenu(POST_COFFEE_NAME),first=coffeeMenu('Lowkey Champagne Blend');
+  assert.notEqual(post.spectrum,first.spectrum);
+  const markup=coffeeMenuMarkup(post,value=>value);
+  assert.ok(markup.includes(LOWKEY_BLEND_ASSET));assert.match(markup,/width="219" height="30"/);
+  assert.equal(coffeeMenuMarkup(first,value=>value).includes(LOWKEY_BLEND_ASSET),false);
 });
 
 test('legacy TEST cleanup removes only positively identified TEST records and their index entries',async()=>{

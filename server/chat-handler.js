@@ -2,7 +2,7 @@ import { createHmac, timingSafeEqual, randomUUID, randomBytes } from 'node:crypt
 import { readFile } from 'node:fs/promises';
 import { createChatStore } from './chat-store.js';
 import { ChatError, createRoom, applyCommand, publicRoom, exportRoom, upgradeRoom, archiveRoom } from './chat-model.js';
-import { coffeeMenu, FIRST_COFFEE_NAME } from '../src/coffee-menu.js';
+import { coffeeMenu, FIRST_COFFEE_NAME, POST_COFFEE_NAME } from '../src/coffee-menu.js';
 
 const presetCodes=Array.from({length:10},(_,i)=>'P'+String(i+1).padStart(2,'0'));
 const randomCode=()=>{const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ234567';return Array.from(randomBytes(10),b=>alphabet[b%alphabet.length]).join('');};
@@ -20,7 +20,7 @@ export function createChatHandler({env=process.env,store=createChatStore(env),sc
   const secret=env.CHAT_SESSION_SECRET||env.FW_SESSION_SECRET,password=env.CHAT_ADMIN_PASSWORD||env.FW_ADMIN_KEY;
   const settings=async()=>{
     const saved=await store.getSettings();if(saved)return saved;
-    return {firstMenu:FIRST_COFFEE_NAME,postMenu:''};
+    return {firstMenu:FIRST_COFFEE_NAME,postMenu:POST_COFFEE_NAME};
   };
   const currentRoom=async id=>{
     for(let i=0;i<8;i++){
