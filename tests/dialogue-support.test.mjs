@@ -59,10 +59,10 @@ test('response cues preserve negation and corrections without confusing Korean s
 
 test('follow-up retains its context and original Poor/Super group through one optional elaboration',()=>{
   for(const [reply,intent,expected] of [
-    ['아몬드보다는 땅콩 같아요','correction','땅콩'],['아직 모르겠어요','uncertain','이름을 붙이지 않고'],
-    ['아니요','reject','설명에 맞추어'],['다음으로 갈게요','skip','다음 시음'],['네','agree','고소한 느낌'],
+    ['아몬드보다는 땅콩 같아요','correction','바뀐 느낌'],['아직 모르겠어요','uncertain','이름을 붙이지 않아도'],
+    ['아니요','reject','안내와 달라도'],['다음으로 갈게요','skip','다음 시음'],['네','agree','그 느낌'],
     ['무슨 말인지 모르겠어요','clarify','쉽게 말하면'],['병이 왜 초록색인가요?','question','준비되어 있지 않아'],
-    ['입안이 매끈해요','unrecognized','입안이 매끈해요']
+    ['입안이 매끈해요','unrecognized','지금 느낀 인상']
   ]){
     const room=first('고소해요'),original=structuredClone(room),command={type:'message',text:reply,stage:room.stage,requestId:randomUUID()};
     const result=applyCommand(room,command,actor);
@@ -72,6 +72,8 @@ test('follow-up retains its context and original Poor/Super group through one op
     assert.equal(next.stage,'cooled');assert.equal(bridge.responseContext.intent,intent);assert.ok(bridge.text.includes(expected));
     assert.equal(next.messages.at(-1).text,script.cooled);assert.deepEqual(next.branchDecision,original.branchDecision);
     assert.equal(next.messages.filter(m=>m.scriptKey==='branch').length,1);assert.deepEqual(room,original);
+    assert.doesNotMatch(bridge.text,/라고 (?:말씀|답변)|쪽으로 (?:느낌을 표현|표현을 바꿔)/);
+    assert.ok(next.messages.some(m=>m.author==='participant'&&m.text===reply));
     assert.equal(applyCommand(next,command,actor),next);
   }
   const superRoom=first('헤이즐넛 같아요'),next=send(send(superRoom,'아직 잘 모르겠어요'),'아직 잘 모르겠어요');

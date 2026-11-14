@@ -17,7 +17,7 @@ function start(){
 test('broad predictions invite elaboration regardless of length, without suggesting flavor answers',()=>{
   for(const text of ['뭔가 달콤할 거 같아요..','글쎄요 뭔가 달콤하고 살짝 쌉쌀할 거 같아요.','달콤하고 쓸 것 같아요','달콤하고 상큼해요','은은하게 달 것 같아요','잘 모르겠지만 달콤할 것 같아요','고소해요','상큼할 것 같아요','맛있겠어요','부드러울 것 같아요','메뉴 이름을 보니 왠지 달콤할 것 같은데 지금 생각으로는 아무래도 달콤한 맛이 날 것 같아요']){
     const reply=predictionPrompt(text,BRANCH_RULES);
-    assert.ok(reply,text);assert.ok(reply.text.includes(text));
+    assert.ok(reply,text);assert.ok(!reply.text.includes(text),'Do not echo the participant sentence');
     assert.ok(reply.text.includes('떠오르지 않으면 넘어가도 괜찮아요.'));
     // No answer examples or source teaching before the participant tastes.
     assert.doesNotMatch(reply.text,/꿀|캐러멜|레몬|아몬드|WCR|정답/);

@@ -2,8 +2,36 @@
 // RP3 classification stays in branch-rules.js; these rules only shape the conversation around it.
 import { ELABORATION_PROMPTS, selectElaborationQuestion } from './elaboration-prompts.js';
 export const DIALOGUE_SUPPORT = {
-  version:'rp3-dialogue-2026-11-14-v4',
+  version:'rp3-dialogue-2026-11-14-v5',
   elaboration:ELABORATION_PROMPTS,
+  acknowledgments:{
+    prediction:'한 가지 더 여쭤볼게요.',
+    branchPrompt:'그 느낌을 조금 더 살펴볼게요.',
+    cooledPrompt:'조금 더 비교해 볼게요.',
+    uncertain:'정확한 이름이 아니어도 괜찮아요.',
+    rejected:'안내와 다르게 느껴져도 괜찮아요.',
+    prior:'아까의 느낌과 비교해 볼게요.',
+    poor:'그 느낌을 구분하는 데 참고해 보세요.',
+    super:'왜 그런 향이 나는지 살펴볼게요.',
+    mixed:'느낌을 하나씩 살펴볼게요.',
+    unmatched:'느낌을 조금씩 좁혀볼게요.',
+    negative:'직접 느낀 것과 비교하면서 참고해 주세요.',
+    first:'좋아요.',
+    firstUncertain:'괜찮아요. 직접 마셔보면서 느껴볼게요.',
+    firstSkip:'좋아요. 바로 시음해 볼게요.',
+    cooled:'좋아요.',
+    cooledSkip:'좋아요. 여기까지 살펴볼게요.',
+    follow:{
+      described:'좋아요. 그 느낌을 기억해 주세요.',
+      correction:'네, 바뀐 느낌으로 이어가 볼게요.',
+      agree:'좋아요. 그 느낌을 두고 비교해 볼게요.',
+      uncertain:'괜찮아요. 지금은 이름을 붙이지 않아도 돼요.',
+      reject:'안내와 달라도 괜찮아요.',
+      skip:'좋아요. 다음 시음으로 넘어갈게요.',
+      question:'그 질문에 대한 설명은 아직 준비되어 있지 않아요.',
+      unrecognized:'네, 지금 느낀 인상을 기억해 주세요.'
+    }
+  },
   prediction:{
     // This is a bounded prompting rule, not the PDF's Poor/Super classification.
     references:['초콜릿','초코','요거트','요구르트','우유','두유','사탕','잼','크림','버터','식빵','토스트','쿠키','비스킷','누룽지','옥수수','호두','망고','귤','살구','자두','바나나','수박'],
@@ -107,11 +135,13 @@ export function replyContext(text,rules){
 
 export function supportedBranch(text,decision,rules,support=DIALOGUE_SUPPORT){
   const context=replyContext(text,rules),content=support.categories[decision.category];
-  const intro=context.intent==='uncertain'?`${asQuote(text)} 말씀하셨네요. 아직 뚜렷하게 정하기 어려워도 괜찮아요.`
+  let intro=context.intent==='uncertain'?`${asQuote(text)} 말씀하셨네요. 아직 뚜렷하게 정하기 어려워도 괜찮아요.`
     :context.negative.length?`${quote(text)}라는 말씀이군요. 언급하신 표현을 구분하는 참고 정보로 안내할게요.`
     :`${asQuote(text)} 표현하셨네요.`;
+  const ack=support.acknowledgments;
+  if(ack)intro=context.intent==='uncertain'?ack.uncertain:context.negative.length?ack.negative:!content?ack.unmatched:decision.categories.length>1?ack.mixed:ack[decision.group];
   if(!content)return {text:`${intro}\n\n${rules.common}`,sources:[],responseContext:{...context,type:'common-question'}};
-  const mixed=decision.categories.length>1?` 여러 계열을 함께 언급하셔서 먼저 나온 ${rules.categories.find(c=>c.id===decision.category).label}부터 살펴볼게요.`:'';
+  const mixed=!ack&&decision.categories.length>1?` 여러 계열을 함께 언급하셔서 먼저 나온 ${rules.categories.find(c=>c.id===decision.category).label}부터 살펴볼게요.`:'';
   const question=decision.group==='poor'?`${content.question} 가까운 게 없어도 괜찮아요.`:'이 설명과 닮은 점이나 다른 점이 있나요? 아직 모르겠다면 그대로 말씀해 주세요.';
   const sources=decision.group==='poor'?[{...support.sources.lexicon,detail:content.poorSection}]:content.superSources.map(id=>support.sources[id]);
   return {text:`${intro}${mixed}\n\n${content[decision.group]}\n\n${question}`,sources,responseContext:{...context,type:decision.group==='poor'?'source-information':'why-principle'}};
@@ -137,7 +167,14 @@ export function followUpBridge(text,initialText,decision,rules,support=DIALOGUE_
     comparison=true;
   }
   else acknowledgment=`${asQuote(text)} 답변해 주셨네요. 그 표현을 그대로 남겨둘게요.`;
-  const next=comparison?'조금 식힌 뒤 다시 마시면서, 방금 표현한 느낌이 유지되는지 살펴보세요.':'이제 커피를 조금 식힌 후 다시 드셔 보세요. 새로운 느낌이 생기는지 살펴볼게요.';
+  if(support.acknowledgments){
+    acknowledgment=context.intent==='clarify'&&content
+      ?`쉽게 말하면, ${decision.group==='super'?content.plain:content.poor.replace('WCR 감각 사전에서 ','').replace('WCR 감각 사전은 ','')}`
+      :support.acknowledgments.follow[context.intent]||support.acknowledgments.follow[context.intent==='clarify'?'question':'unrecognized'];
+  }
+  const next=support.acknowledgments
+    ?comparison?'조금 식힌 커피도 드셔 보세요. 같은 느낌이 남아 있는지 살펴볼게요.':'커피를 조금 식힌 후 다시 드셔 보세요.'
+    :comparison?'조금 식힌 뒤 다시 마시면서, 방금 표현한 느낌이 유지되는지 살펴보세요.':'이제 커피를 조금 식힌 후 다시 드셔 보세요. 새로운 느낌이 생기는지 살펴볼게요.';
   return {text:`${acknowledgment}\n\n${next}`,sources,responseContext:{...context,type:'follow-up',initialGroup:decision?.group||null}};
 }
 
@@ -161,7 +198,8 @@ export function predictionPrompt(text,rules,support=DIALOGUE_SUPPORT){
   const selected=selectElaborationQuestion(text,'pre',support.elaboration);
   const question=selected?.question||(selected?policy.genericQuestion:policy.questions[category?.id]||policy.genericQuestion);
   const invitation=selected?.question?support.elaboration.invitation:policy.invitation;
-  return {text:`${reflectStage(text,'prediction')}\n\n${question} ${invitation}`,
+  const intro=support.acknowledgments?(context.intent==='uncertain'?support.acknowledgments.uncertain:support.acknowledgments.prediction):reflectStage(text,'prediction');
+  return {text:`${intro}\n\n${question} ${invitation}`,
     responseContext:{...context,type:'prediction-elaboration',reason:'broad-or-unspecified-prediction',...selected?.metadata}};
 }
 
@@ -185,10 +223,11 @@ export function tastingPrompt(text,stage,decision,rules,support=DIALOGUE_SUPPORT
   if(context.intent==='skip'||asksForInformation||concrete)return null;
   const unchanged=/^(?:맛(?:은|이)?\s*)?(?:(?:아까|이전|식기\s*전)(?:와|과|랑)?\s*)?(?:그대로(?:예요|에요|야)?|똑같(?:아요|네요|아|은\s*것\s*같아요)|같아요|변화(?:가|는)?\s*없(?:어요|네요)|차이(?:가|는)?\s*없(?:어요|네요)|달라진\s*(?:게|것이)\s*없어요)[.!\s]*$/u.test(normalize(text));
   if(stage==='cooled'&&unchanged)return null;
-  let intro=reflectStage(text),sources=[];
-  if(context.intent==='uncertain')intro='정확한 맛 이름이 아니어도 괜찮아요.';
-  else if(context.intent==='agree')intro='그 느낌을 조금 더 들려주세요.';
-  else if(context.intent==='reject')intro='안내한 표현과 다르게 느끼셨군요. 직접 느낀 인상을 들려주세요.';
+  const ack=support.acknowledgments;
+  let intro=ack?ack[stage==='cooled'?'cooledPrompt':'branchPrompt']:reflectStage(text),sources=[];
+  if(context.intent==='uncertain')intro=ack?.uncertain||'정확한 맛 이름이 아니어도 괜찮아요.';
+  else if(context.intent==='agree')intro=ack?.branchPrompt||'그 느낌을 조금 더 들려주세요.';
+  else if(context.intent==='reject')intro=ack?.rejected||'안내한 표현과 다르게 느끼셨군요. 직접 느낀 인상을 들려주세요.';
   else if(context.intent==='clarify'){
     const content=support.categories[decision?.category];
     if(stage==='branch'&&content){
@@ -197,21 +236,26 @@ export function tastingPrompt(text,stage,decision,rules,support=DIALOGUE_SUPPORT
     }else intro='느낌을 정확한 용어로 맞힐 필요는 없어요. 직접 느낀 인상을 들려주세요.';
   }
   const selected=selectElaborationQuestion(text,stage,support.elaboration,history);
-  if(selected?.priorLabel)intro+=` 앞서 말씀하신 ${selected.priorLabel}에 대해 여쭤볼게요.`;
+  if(selected?.priorLabel){
+    if(ack&&context.intent!=='clarify')intro=ack.prior;
+    else if(!ack)intro+=` 앞서 말씀하신 ${selected.priorLabel}에 대해 여쭤볼게요.`;
+  }
   const question=selected?.question||(stage==='cooled'?support.tasting.cooledQuestion:support.tasting.branchQuestion);
   return {text:`${intro}\n\n${question} ${support.tasting.invitation}`,sources,
     responseContext:{...context,type:'tasting-elaboration',phase:stage,reason:'broad-or-unspecified-tasting',initialGroup:decision?.group||null,...selected?.metadata}};
 }
 
-export function tastingReflection(text,rules){
+export function tastingReflection(text,rules,support=DIALOGUE_SUPPORT){
   const context=predictionContext(text,rules);
+  if(support.acknowledgments)return context.intent==='skip'?support.acknowledgments.cooledSkip:['uncertain','clarify'].includes(context.intent)?support.acknowledgments.uncertain:support.acknowledgments.cooled;
   if(context.intent==='skip')return '지금 느낀 인상은 여기까지 남겨둘게요.';
   if(context.intent==='uncertain'||context.intent==='clarify')return '아직 이름을 붙이기 어려워도 괜찮아요. 지금의 인상을 그대로 남겨둘게요.';
   return reflectStage(text);
 }
 
-export function predictionBridge(text,rules){
+export function predictionBridge(text,rules,support=DIALOGUE_SUPPORT){
   const context=predictionContext(text,rules);
+  if(support.acknowledgments)return context.intent==='skip'?support.acknowledgments.firstSkip:['uncertain','clarify'].includes(context.intent)?support.acknowledgments.firstUncertain:support.acknowledgments.first;
   if(context.intent==='skip')return '예상은 여기까지 하고, 직접 마셔볼게요.';
   if(context.intent==='uncertain'||context.intent==='clarify')return '아직 구체적으로 떠오르지 않아도 괜찮아요. 직접 마시면서 느껴볼게요.';
   if(context.intent==='agree')return '좋아요. 지금 떠올린 예상을 두고 직접 마셔볼게요.';
